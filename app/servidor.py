@@ -3,7 +3,7 @@ las acciones (abrir juegos y carpetas, respaldar, activar/desactivar mods).
 
 Se abre con "Abrir administrador de juegos" (pythonw, sin ventana negra). Se apaga solo unos
 minutos despues de cerrar la pagina."""
-import os, re, sys, json, time, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, webbrowser
+import os, re, sys, json, time, gzip, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -451,9 +451,15 @@ class Manejador(BaseHTTPRequestHandler):
             cuerpo = json.dumps(cuerpo, ensure_ascii=False).encode('utf-8')
         elif isinstance(cuerpo, str):
             cuerpo = cuerpo.encode('utf-8')
+        comprimido = False
+        if tipo.startswith('application/json') and len(cuerpo) > 20000 and 'gzip' in self.headers.get('Accept-Encoding', ''):
+            cuerpo, comprimido = gzip.compress(cuerpo, 5), True   # la lista de juegos pesa ~190 KB: viaja en ~30
         self.send_response(codigo)
         self.send_header('Content-Type', tipo)
         self.send_header('Content-Length', str(len(cuerpo)))
+        if comprimido:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
         if 'Cache-Control' not in (extra or {}):   # si el pedido trae su propio cache, no se pisa con no-store
             self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
