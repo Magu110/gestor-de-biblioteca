@@ -495,15 +495,24 @@ function ponerVolumen(v) {
 
 // "anterior" (boton, F8, gesto, teclas): pasados estos segundos vuelve al principio del tema o de la seccion; antes, al anterior
 const UMBRAL_ANTERIOR = 2;
+// YouTube y Spotify tardan en informar la posicion despues de un seek y un segundo toque leia la vieja:
+// la posicion se calcula desde el ultimo salto que hicimos nosotros, con el reloj.
+let saltoAnt = null;   // { t: performance.now(), a: segundo al que se salto }
+function posicionReal() {
+  if (saltoAnt && performance.now() - saltoAnt.t < 4000) return saltoAnt.a + (audio.paused ? 0 : (performance.now() - saltoAnt.t) / 1000);
+  return audio.currentTime;
+}
+function saltarA(seg) { saltoAnt = { t: performance.now(), a: seg }; audio.currentTime = seg; }
 function controlReproductor(que) {
+  if (que !== 'ant') saltoAnt = null;
   // con secciones de YouTube, anterior y siguiente andan de seccion en seccion (en la ultima, siguiente pasa al otro video).
   // Si lo que suena ya es una seccion suelta, como en la lista de fondo, pasan de tema como siempre.
   const c = rep.yt && (que === 'sig' || que === 'ant') && ytActual()?.desde == null ? ytCaps() : null;
   if (c?.length) {
-    const ahora = audio.currentTime, k = capIdx(c, ahora);
+    const ahora = posicionReal(), k = capIdx(c, ahora);
     if (que === 'sig' && k + 1 < c.length) { audio.currentTime = c[k + 1].t; return; }
-    if (que === 'ant' && ahora - c[k].t > UMBRAL_ANTERIOR) { audio.currentTime = c[k].t; return; }
-    if (que === 'ant' && k > 0) { audio.currentTime = c[k - 1].t; return; }
+    if (que === 'ant' && ahora - c[k].t > UMBRAL_ANTERIOR) return saltarA(c[k].t);
+    if (que === 'ant' && k > 0) return saltarA(c[k - 1].t);
   }
   if (que === 'mudo') {
     const v = +$('#rep-volumen').value;
@@ -513,7 +522,8 @@ function controlReproductor(que) {
   if (que === 'play') return audio.paused ? audio.play() : audio.pause();
   if (que === 'sig') return rep.lista ? siguienteLista() : tocar(rep.disco, rep.formato, proximo(1));
   if (que === 'ant') {
-    if (audio.currentTime > UMBRAL_ANTERIOR) return (audio.currentTime = 0);
+    if (posicionReal() > UMBRAL_ANTERIOR) return saltarA(0);
+    saltoAnt = null;
     if (rep.lista) return anteriorLista();
     const k = proximo(-1);
     if (rep.azar) { rep.i = -1; }   // que no vuelva a guardarse en el historial

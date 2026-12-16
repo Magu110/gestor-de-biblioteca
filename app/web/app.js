@@ -19,7 +19,8 @@ cargar(false, true).then(() => {
     let svg = await (await fetch(claro ? '/web/intro-claro.svg' : '/web/intro.svg')).text();
     const W = caja.clientWidth || innerWidth, H = caja.clientHeight || innerHeight, dx = W / 2 - 960, dy = H / 2 - 540;   // sin la barra de desplazamiento (innerWidth la cuenta y el SVG quedaba achicado)
     // el logo aterriza justo sobre el del encabezado (que cambia con el ancho de la ventana): el marco del logo del SVG mide 951 x 215
-    await document.fonts.ready;   // con la letra definitiva: antes la barra mide distinto y el logo caia corrido
+    await Promise.all([document.fonts.load('700 23px Unbounded'), document.fonts.ready]).catch(() => { });   // fonts.ready solo no alcanza si la letra todavia no se pidio
+    // con la letra definitiva: antes la barra mide distinto y el logo caia corrido
     const m = $('.barra .marca')?.getBoundingClientRect(), b = $('.barra')?.getBoundingClientRect();
     // (el recuadro que se ve del logo es 4 px mas grande que su caja, por el borde)
     const k = m?.width ? (m.width + 8) / 941 : 0.205;

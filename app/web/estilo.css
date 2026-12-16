@@ -1775,6 +1775,7 @@ html.vt-tema::view-transition-old(root), html.vt-tema::view-transition-new(root)
 
 /* 15/12 (quinta tanda) */
 /* la apertura: tapa todo desde el primer momento y al final se funde con la app */
+html { scrollbar-gutter: stable; }   /* la barra de desplazamiento reservada desde el principio: la intro mide siempre igual y nada salta cuando aparece */
 #intro { position: fixed; inset: 0; z-index: 9999; background: #0d1630; overflow: hidden; transition: opacity .55s var(--ease); cursor: pointer; }
 html.claro #intro { background: #fff7f2; }
 #intro > svg { display: block; width: 100%; height: 100%; }   /* la regla general de svg (18px) no va aca */

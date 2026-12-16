@@ -93,7 +93,7 @@ function pintarTuyos(propios) {
   if (propios.length) html += titulo('Último fijado', subir) + [...g.querySelectorAll('.fnd')].map(e => e.outerHTML).join('');
   else if (!q) html += titulo('Último fijado', subir) + `<li class="vacio-mods">Todavía no fijaste fondos tuyos. Tocá el botoncito de una captura de abajo, subí una foto o un video, o soltalo acá.</li>`;
   html += grupos.map(x => titulo(esc(x.nombre), `<small>${x.total} captura${x.total === 1 ? '' : 's'}</small>`) + `<li class="fnd-capturas"><ul>${x.fotos.map(f => `
-    <li class="fnd-captura"><img src="${urlCaptura(x.id, f.n)}" alt="" loading="lazy" decoding="async">
+    <li class="fnd-captura"><img src="${urlMiniatura(x.id, f.n)}" alt="" loading="lazy" decoding="async">
       <button type="button" class="captura-a-fondo" data-captura-fondo="${esc(x.id)}" data-n="${f.n}" title="Ponerla de fondo de pantalla" aria-label="Ponerla de fondo de pantalla">${icono('fondos')}</button></li>`).join('')}</ul></li>`).join('');
   if (!fnd.capturas) html += `<li class="vacio-mods">Buscando tus capturas…</li>`;
   else if (q && !propios.length && !grupos.length) html = `<li class="vacio-mods">No hay fondos con eso.</li>`;

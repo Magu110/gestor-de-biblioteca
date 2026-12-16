@@ -242,7 +242,7 @@ function panelConfig() {
       </div>
       <p class="nota">Usá una de tus capturas como fondo (en la ficha y arriba de todo) o como portada en los estantes. ${a.fondo || a.portada ? '' : 'Hoy se usa el arte de Steam.'}</p>
       ${recientes.length ? `<ul class="elegir-capturas">${recientes.map((x, i) => `
-        <li style="--k:${i}"><img src="${urlCaptura(j.id, x.n)}" alt="Captura del ${esc(fechaLarga(x.fecha))}" loading="lazy" decoding="async">
+        <li style="--k:${i}"><img src="${urlMiniatura(j.id, x.n)}" alt="Captura del ${esc(fechaLarga(x.fecha))}" loading="lazy" decoding="async">
           <span><button class="boton chico" data-config="fondo" data-valor="${esc(x.ruta)}">Fondo</button><button class="boton chico fantasma" data-config="portada" data-valor="${esc(x.ruta)}">Portada</button></span></li>`).join('')}</ul>
       ${todas.length > recientes.length ? `<p class="nota">Las ${recientes.length} más nuevas de ${todas.length}.</p>` : ''}` : ''}
     </section>`);
@@ -342,6 +342,7 @@ async function ocultarJuego(ocultar) {
 /* ---------- capturas ---------- */
 const urlCaptura = (id, n) => `/captura?id=${encodeURIComponent(id)}&n=${n}&t=${encodeURIComponent(TOKEN)}`;
 const urlVideo = (id, n) => urlCaptura(id, n) + '&video=1';
+const urlMiniatura = (id, n) => urlCaptura(id, n) + '&chica=1';   // jpg chico, para grillas y collage
 
 // Cada vez que abris la ficha salen otras: unas al azar de todas las que sacaste (se ordenan por fecha).
 function elegirCapturas() {
@@ -369,7 +370,7 @@ function panelCapturas() {
     ${c.carpeta ? `<div class="capturas-pie"><span></span><button class="boton fantasma" data-carpeta="${esc(c.carpeta)}">${icono('carpeta')} Abrir la carpeta</button></div>` : ''}`;
   const fotos = c.elegidas.map((x, i) => `
     <button type="button" class="captura${i === 0 ? ' principal' : ''}" data-captura="${i}" style="--k:${i}" aria-label="Ver en grande la captura del ${esc(fechaLarga(x.fecha))}">
-      <img src="${urlCaptura(j.id, x.n)}" alt="" decoding="async">
+      <img src="${urlMiniatura(j.id, x.n)}" alt="" decoding="async">
       <span class="captura-fecha">${esc(fechaCorta(x.fecha))}</span>
     </button>`).join('');
   const muestra = c.elegidas.length, resto = c.total - muestra;

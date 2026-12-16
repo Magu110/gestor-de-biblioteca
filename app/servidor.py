@@ -616,6 +616,10 @@ class Manejador(BaseHTTPRequestHandler):
                 p = imgs[n]['ruta']
                 if q.get('video') == '1':
                     return self._enviar_video(p)
+                if q.get('chica') == '1':   # para las grillas
+                    m = fondos.miniatura(p)
+                    if m != p:
+                        return self._enviar_archivo(m, 'image/jpeg', 'private, max-age=600')
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})

@@ -123,10 +123,10 @@ def capturas(j):
                 except OSError:
                     continue
                 imgs.append({'ruta': p, 'fecha': int(st.st_mtime), 'bytes': st.st_size})
-    imgs.sort(key=lambda x: x['fecha'], reverse=True)
+    imgs.sort(key=lambda x: (x['fecha'], x['ruta']), reverse=True)   # con el nombre de desempate: si no, las del mismo segundo cambian de orden
     hub = os.path.join(detector.CAPTURAS_JUEGOS, j['nombre'])
     carpeta = hub if os.path.isdir(hub) else ((j.get('capturas') or [None])[0])
-    lista_videos.sort(key=lambda x: x['fecha'], reverse=True)
+    lista_videos.sort(key=lambda x: (x['fecha'], x['ruta']), reverse=True)
     r = {'imagenes': imgs, 'total': len(imgs), 'videos': len(lista_videos), 'lista_videos': lista_videos, 'carpeta': carpeta}
     _cache_capturas[j['id']] = (time.time(), r)
     return r

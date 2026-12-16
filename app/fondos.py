@@ -285,3 +285,20 @@ def borrar(fid):
     import respaldos
     respaldos.a_la_papelera(d)
     _lista[0] = None
+
+
+def miniatura(origen, ancho=480):
+    """Copia chica (jpg de 480 px) de una captura, para las grillas: las originales pueden medir 12000 px
+    y el navegador tardaba en dibujarlas (y calentaba la compu). Se hace una vez; sin ffmpeg, la original."""
+    if not FFMPEG:
+        return origen
+    import hashlib
+    destino = os.path.join(CACHE, 'mini', hashlib.sha1(os.path.normcase(origen).encode('utf-8')).hexdigest()[:20] + '.jpg')
+    try:
+        if not os.path.isfile(destino) or os.path.getmtime(destino) < os.path.getmtime(origen):
+            os.makedirs(os.path.dirname(destino), exist_ok=True)
+            subprocess.run([FFMPEG, '-v', 'quiet', '-y', '-i', origen, '-frames:v', '1', '-vf', f'scale={ancho}:-2', '-q:v', '4', destino],
+                           timeout=30, creationflags=plataforma.SIN_VENTANA)
+    except (OSError, subprocess.SubprocessError):
+        return origen
+    return destino if os.path.isfile(destino) else origen

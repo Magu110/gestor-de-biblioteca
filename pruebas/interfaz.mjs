@@ -207,6 +207,7 @@ async function esperarQuieto(maxMs = 15000) {
   await esperar(`!document.querySelector('#avisos > *')`, 16000, 'avisos').catch(() => { });
   await ev(`document.fonts.ready.then(() => true)`);
   await esperar(`[...document.images].filter(i => { const r = i.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }).every(i => i.complete)`, 10000, 'imagenes').catch(() => { });
+  await ev(`Promise.all([...document.images].filter(i => i.complete && i.naturalWidth).map(i => i.decode().catch(() => { }))).then(() => true)`).catch(() => { });
   await dormir(250);
 }
 // lleva todo a su estado final: las animaciones que terminan, terminadas; las que no terminan (giros, latidos), quietas en el cuadro 0
@@ -353,7 +354,9 @@ async function recorrido(base) {
       if (p === 'mods' && como === 'minecraft') await esperar(`!document.querySelector('#ficha .panel .cargando')`, 20000).catch(() => { });
       await paso(`${nombre}-${p}`);
     }
-    await clic('#ficha [data-cerrar]'); await dormir(400);
+    await clic('#ficha [data-cerrar]'); await dormir(700);   // la app devuelve el foco a la portada a los 500 ms
+    // al cerrar, el foco vuelve a la portada (o no, segun el tiempo): sin foco la proxima foto no depende de eso
+    await ev(`(document.activeElement?.blur(), true)`);
   }
 
   // musica: inicio, Musica local, Lista de fondo, YouTube, Spotify y un disco
@@ -379,6 +382,8 @@ async function recorrido(base) {
   await clic('#fondos [data-fondo-origen="propio"]');
   // las capturas por juego llegan aparte y cargan de a poco: se espera a que esten todas
   await esperar(`!document.querySelector('#fondos .fondos-grilla').textContent.includes('Buscando') && [...document.querySelectorAll('#fondos .fondos-grilla img')].every(i => (i.loading = 'eager', i.complete))`, 30000, 'capturas en Tuyos');
+  // "complete" no quiere decir pintada: se espera a que esten decodificadas
+  await ev(`Promise.all([...document.querySelectorAll('#fondos .fondos-grilla img')].map(i => i.decode().catch(() => { }))).then(() => true)`);
   await dormir(300);
   await paso('fondos-tuyos');
   await clic('#fondos [data-fondo-origen="workshop"]');
