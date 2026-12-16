@@ -454,7 +454,8 @@ class Manejador(BaseHTTPRequestHandler):
         self.send_response(codigo)
         self.send_header('Content-Type', tipo)
         self.send_header('Content-Length', str(len(cuerpo)))
-        self.send_header('Cache-Control', 'no-store')
+        if 'Cache-Control' not in (extra or {}):   # si el pedido trae su propio cache, no se pisa con no-store
+            self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         for k, v in (extra or {}).items():
             self.send_header(k, v)
