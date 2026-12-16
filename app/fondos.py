@@ -1,6 +1,6 @@
 """Wallpaper Engine: ver los fondos que tenes, cual esta puesto, ponerlo y sacarlo.
 Las vistas previas animadas pesan: se guarda una imagen quieta (primer cuadro) una sola vez y la animada se pide al pasar el mouse."""
-import os, json, shutil, subprocess
+import os, json, shutil, subprocess, time
 import steam, detector, plataforma
 
 WE = os.path.join(steam.STEAM, 'steamapps', 'common', 'wallpaper_engine')
@@ -122,9 +122,17 @@ def vista(fid, animada=False):
     return quieta if os.path.isfile(quieta) else prev
 
 
-def _pid():
+# listar procesos tarda casi medio segundo: se recuerda unos segundos (se olvida al arrancar o pausar)
+_visto = {'t': 0.0, 'pid': None}
+
+
+def _pid(fresco=False):
     """El proceso de Wallpaper Engine (o None si esta cerrado)."""
-    return next((pid for nombre, pid in plataforma.procesos() if nombre in ('wallpaper64.exe', 'wallpaper32.exe')), None)
+    ahora = time.monotonic()
+    if fresco or ahora - _visto['t'] > 3:
+        _visto['pid'] = next((pid for nombre, pid in plataforma.procesos() if nombre in ('wallpaper64.exe', 'wallpaper32.exe')), None)
+        _visto['t'] = ahora
+    return _visto['pid']
 
 
 def corriendo():
@@ -143,7 +151,7 @@ def pausado():
 
 def pausar(si):
     _control('pause' if si else 'play')
-    _pausa['pid'] = _pid() if si else None
+    _pausa['pid'] = _pid(True) if si else None
     return pausado()
 
 
@@ -154,8 +162,9 @@ def mostrar():
 
 
 def arrancar():
-    if hay() and not corriendo():
+    if hay() and _pid(True) is None:
         subprocess.Popen([os.path.join(WE, 'wallpaper64.exe')], cwd=WE, creationflags=plataforma.SIN_VENTANA)
+        _visto['t'] = 0.0
 
 
 def _control(*args):
