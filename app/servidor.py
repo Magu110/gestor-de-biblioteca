@@ -25,6 +25,11 @@ _adios = [0.0]
 
 def log(msg):
     os.makedirs(detector.DATOS, exist_ok=True)
+    try:   # si pasa de 256 KB se guarda como servidor.log.1 (pisa el anterior) y se empieza otro
+        if os.path.getsize(LOG) > 256 * 1024:
+            os.replace(LOG, LOG + '.1')
+    except OSError:
+        pass
     with open(LOG, 'a', encoding='utf-8') as f:
         f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
 
