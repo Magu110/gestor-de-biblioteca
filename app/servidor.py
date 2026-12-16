@@ -41,7 +41,23 @@ def _medir_fondo(lista):
         _estado['midiendo'] = False
 
 
+def _renovar_fondo():
+    try:
+        juegos(refrescar=True)
+    except Exception:
+        log(traceback.format_exc())
+    finally:
+        _estado['renovando'] = False
+
+
 def juegos(refrescar=False):
+    # pasados los 2 minutos, se devuelve la lista que hay y se renueva por detras (sin frenar el pedido);
+    # con t en 0 (portadas nuevas) o refrescar, se renueva en el momento como siempre
+    if not refrescar and _estado['juegos'] and _estado['t'] and time.time() - _estado['t'] > 120:
+        if not _estado.get('renovando'):
+            _estado['renovando'] = True
+            threading.Thread(target=_renovar_fondo, daemon=True).start()
+        return _estado['juegos']
     with _lock:
         if refrescar or not _estado['juegos'] or time.time() - _estado['t'] > 120:
             lista = detector.detectar()
