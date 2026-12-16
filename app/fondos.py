@@ -1,6 +1,6 @@
 """Wallpaper Engine: ver los fondos que tenes, cual esta puesto, ponerlo y sacarlo.
 Las vistas previas animadas pesan: se guarda una imagen quieta (primer cuadro) una sola vez y la animada se pide al pasar el mouse."""
-import os, json, shutil, subprocess, time
+import os, json, shutil, subprocess, time, threading
 import steam, detector, plataforma
 
 WE = os.path.join(steam.STEAM, 'steamapps', 'common', 'wallpaper_engine')
@@ -60,10 +60,38 @@ def listar():
     firma = _firma()
     if _lista[0] != firma:
         _lista[0], _lista[1] = firma, _leer_todos()
+        if not _limpio[0]:
+            _limpio[0] = True
+            threading.Thread(target=_limpiar_vistas, daemon=True).start()
     ya = puestos()
     fondos = [{**x, 'puesto': x['_ruta'] in ya} for x in _lista[1]]
     fondos.sort(key=lambda x: (not x['puesto'], -x['fecha']))
     return {'hay': True, 'fondos': [{k: v for k, v in x.items() if k != '_ruta'} for x in fondos]}
+
+
+_limpio = [False]   # la limpieza de vistas corre una sola vez por arranque
+
+
+def _limpiar_vistas():
+    """Borra de cache/fondos las imagenes quietas de fondos que ya no estan (cache regenerable, no datos tuyos)."""
+    try:
+        if not os.path.isdir(WORKSHOP) or not os.path.isdir(CACHE):   # sin la carpeta del workshop no se sabe que sobra: no se toca nada
+            return
+        hay_ids = {e.name for e, _ in _carpetas()}
+        base = os.path.join(WE, 'projects', 'defaultprojects')   # los que vienen con Wallpaper Engine tambien se respetan
+        if os.path.isdir(base):
+            hay_ids |= {e.name for e in os.scandir(base) if e.is_dir()}
+        if not hay_ids:
+            return
+        for e in os.scandir(CACHE):
+            nombre, ext = os.path.splitext(e.name)
+            if e.is_file() and ext.lower() == '.jpg' and nombre not in hay_ids:
+                try:
+                    os.remove(e.path)
+                except OSError:
+                    pass
+    except OSError:
+        pass
 
 
 def _de_otros():
