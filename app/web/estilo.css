@@ -928,7 +928,7 @@ textarea.opinion-texto:focus { border-color: var(--violeta); }
 .rep-abrir:hover #rep-tema { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--linea); }
 .rep-abrir:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
 #rep-tapa { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; transition: transform .3s var(--ease); }
-.musica-sonando #rep-tapa { animation: latido 1.9s ease-in-out infinite; }   /* la tapa late suave, como un parlante */
+.musica-sonando #rep-tapa { animation: latido 1.9s ease-in-out infinite; will-change: transform; }   /* la tapa late suave, como un parlante */
 @keyframes latido { 50% { transform: scale(1.045); } }
 .rep-info { display: grid; gap: 3px; min-width: 0; }
 .rep-info.cambia { animation: tema-entra .5s var(--ease) both; }
@@ -1526,7 +1526,7 @@ html.claro #destacado { --texto: #eef3ff; --tenue: #c9d4ee; --voz: #ffe6ef; --vo
 /* fluidez (15/12): la barra de progreso avanza con transform (sin recalcular el diseño) y su brillo late con opacidad (sin redibujar) */
 .rep-progreso { width: 100%; transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .25s linear; will-change: transform; }
 .rep-progreso::after { content: ""; position: absolute; inset: 0; box-shadow: 0 0 16px 1px rgba(167, 139, 250, 1); opacity: 0; }
-.musica-sonando .rep-progreso::after { animation: brillo-op 2.4s ease-in-out infinite alternate; }
+.musica-sonando .rep-progreso::after { animation: brillo-op 2.4s ease-in-out infinite alternate; will-change: opacity; }   /* calor: capa propia, la sombra no se repinta */
 @keyframes brillo-op { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .musica-sonando .rep-progreso::after { animation: none; } }
 
@@ -1541,6 +1541,8 @@ html.claro #destacado { --texto: #eef3ff; --tenue: #c9d4ee; --voz: #ffe6ef; --vo
   animation: marco-gira 9s linear infinite; }
 @keyframes marco-gira { to { --giro-marco: 360deg; } }
 body:not(.musica-sonando) .yt-marco { animation-play-state: paused; }
+/* calor: escondida la caja no se ve (opacidad 0): el borde no gira ni se redibuja */
+.yt-caja[data-modo="escondido"] .yt-marco { animation-play-state: paused; }
 .yt-m-titulo { font-size: 12.5px; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texto); }
 .yt-m-titulo { font-weight: 700; justify-self: start; max-width: 100%; }
 .yt-caja.cambia .yt-m-titulo { animation: yt-texto-entra .5s var(--ease) both; }
