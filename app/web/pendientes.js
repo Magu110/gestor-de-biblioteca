@@ -1,6 +1,8 @@
 // Pendientes: ventana escondida. Se abre con el cartelito de obra al final de la pagina.
+// pendientes.json es solo local (no va a GitHub): sin el archivo, el cartelito no aparece.
 (() => {
   const dlg = document.getElementById('pendientes');
+  fetch('/web/pendientes.json', { cache: 'no-store' }).then(r => { if (r.ok) document.getElementById('btn-pendientes').hidden = false; }).catch(() => { });
   const lista = dlg.querySelector('ol');
   let items = [], por = 'tokens';
   const barritas = n => '▮'.repeat(n) + '▯'.repeat(5 - n);

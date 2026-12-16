@@ -37,7 +37,7 @@ Página local para ver, abrir, respaldar y modear los juegos de la PC. Empezado 
 - Colores del modo oscuro: azul, violeta y verde.
 - Un solo botón, **Actualizar**. La supercarpeta `MaguFiles\Juegos` se rehace sola cuando cambia algo (huella en `datos\supercarpeta.json`), avisa qué se sumó o quitó y lo anota en el registro. Probado.
 
-**La lista completa de lo que falta revisar y las ideas está en `PENDIENTES.md`.**
+**La lista completa de lo que falta revisar y las ideas está en `PENDIENTES.md` (solo local, no se sube a GitHub).**
 
 ## Falta (resumen)
 

@@ -4,7 +4,7 @@ Este documento sirve para retomar el proyecto: cómo está armado, de qué depen
 
 - Para usarlo: `README.md`.
 - Para saber dónde quedó: `ESTADO.md`.
-- Para ver lo que falta y las ideas: `PENDIENTES.md`.
+- Para ver lo que falta y las ideas: `PENDIENTES.md` (solo local, no se sube a GitHub).
 
 ## Reglas del usuario (no negociables)
 

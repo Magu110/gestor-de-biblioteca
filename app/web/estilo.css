@@ -457,6 +457,7 @@ main { padding: 0 clamp(16px, 4vw, 48px) 80px; }
 #btn-pendientes { display: flex; align-items: center; gap: 8px; margin: 48px 0 24px auto; height: 38px; width: 38px; justify-content: center; padding: 0; border: 1px dashed #46517a; border-radius: 8px; background: none; color: #7d87b0; font: 500 14px var(--f-titulo); cursor: pointer; transition: color .2s, background .2s; }
 #btn-pendientes:hover, #btn-pendientes:focus-visible { color: #e8b04a; border-color: #e8b04a; background: rgba(232,176,74,.06); }
 #btn-pendientes svg { width: 24px; height: 24px; }
+#btn-pendientes[hidden] { display: none; }
 #pendientes { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(520px, 100vw); padding: 0; border: 0; border-left: 1px solid var(--linea); background: var(--noche); color: var(--texto); overflow: auto; }
 #pendientes[open] { animation: pend-entra .35s var(--ease) both; }
 @keyframes pend-entra { from { transform: translateX(40px); opacity: 0; } }
