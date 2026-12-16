@@ -1960,9 +1960,8 @@ body.musica-sonando .fuente-titulo[data-fuente="musica"] .ft-ico b { animation: 
 .marca .lista:not(.historico) .tinta {
   background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .85) 50%, transparent 58%) 100% 0 / 300% 100% no-repeat, var(--grad-marca) 0 0 / 100% 100% no-repeat;
   -webkit-background-clip: text; background-clip: text;
-  animation: marca-brillo 9s calc(var(--k) * 70ms + 1.5s) ease-in-out infinite;
 }
-@keyframes marca-brillo { 0%, 72% { background-position: 100% 0, 0 0; } 86%, 100% { background-position: 0% 0, 0 0; } }
+/* calor: el barrido lo corre encabezado.js solo mientras pasa (1,26 s cada 9 s); entre barridos no recalcula nada */
 
 /* el icono: tres cajas de juego en abanico */
 .marca-icono { --m1: #6f8fe0; transition: --m1 1.4s var(--ease);
