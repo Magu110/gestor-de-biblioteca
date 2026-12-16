@@ -120,10 +120,28 @@ def historial(cuenta=None):
     return res
 
 
+_appinfo_memo = {}   # la deteccion lo lee cada 2 minutos: sin completo, se recuerda mientras el archivo no cambie
+
+
 def appinfo(buscar=None, completo=False):
     """{appid: {'nombre', 'tipo'}} leyendo appcache/appinfo.vdf (binario). buscar: set de appids (str).
     Con completo, tambien 'comun': la seccion common entera (arte, juego padre...)."""
     ruta = os.path.join(STEAM, 'appcache', 'appinfo.vdf')
+    if completo:
+        return _appinfo(ruta, buscar, True)
+    try:
+        st = os.stat(ruta)
+    except OSError:
+        return {}
+    clave = (st.st_mtime_ns, st.st_size, None if buscar is None else frozenset(buscar))
+    if clave not in _appinfo_memo:
+        if len(_appinfo_memo) > 4:
+            _appinfo_memo.clear()
+        _appinfo_memo[clave] = _appinfo(ruta, buscar, False)
+    return {k: dict(v) for k, v in _appinfo_memo[clave].items()}
+
+
+def _appinfo(ruta, buscar, completo):
     try:
         data = open(ruta, 'rb').read()
     except OSError:
