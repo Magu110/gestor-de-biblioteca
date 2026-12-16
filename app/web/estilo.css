@@ -2036,3 +2036,32 @@ html:not(.sin-intro) .marca-icono { animation: none; }
 
 .fnd-seccion .fnd-subir { margin-left: auto; }
 .fondos-soltar { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+/* 16/12: dentro de la ventana de Tauri (sin barra de Windows). El encabezado es la barra: se arrastra desde
+   cualquier lugar libre y doble clic maximiza (encabezado.js). Los tres botones de la ventana quedan fijos arriba
+   a la derecha, por encima de todo; las fichas y Fondos arrancan debajo de esa franja, como en la app de Brave. */
+.ventana-botones { display: none; }
+html.tauri .ficha .cerrar { right: auto; left: 16px; }
+html.tauri .musica-barra { justify-content: flex-start; gap: 8px; }
+html.tauri .musica-barra .barra-der { flex-direction: row-reverse; }
+/* los botones de la ventana con el estilo de la app: una pastilla con tres botones redondos, separada del borde
+   (y de la barra de desplazamiento). Cerrar se pone rojo suave, no el rojo de Windows */
+html.tauri .ventana-botones { display: flex; gap: 2px; position: fixed; top: 10px; right: 22px; z-index: 10001; padding: 3px;
+  border-radius: 999px; background: color-mix(in srgb, var(--noche-2, #121a3a) 82%, transparent); border: 1px solid color-mix(in srgb, var(--texto) 10%, transparent);
+  backdrop-filter: blur(8px); }
+html.tauri .ventana-botones button { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--tenue); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+html.tauri .ventana-botones button:hover { background: color-mix(in srgb, var(--texto) 12%, transparent); color: var(--texto); }
+html.tauri .ventana-botones button:active { transform: scale(.9); }
+html.tauri .ventana-botones [data-ventana="cerrar"]:hover { background: color-mix(in srgb, #ff5d6c 80%, transparent); color: #fff; }
+html.tauri .ventana-botones svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; fill: none; }
+html.tauri .barra { padding-right: calc(clamp(16px, 4vw, 48px) + 110px); }
+html.tauri .ficha, html.tauri #fondos { top: var(--tauri-alto, 50px); }
+html.tauri #fondos { height: calc(100vh - var(--tauri-alto, 50px)); }
+
+/* barra de desplazamiento fina y redondeada, del color del texto (sirve en modo oscuro y claro); sin flechas */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--texto) 18%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--texto) 38%, transparent); border-width: 2px; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-corner { background: transparent; }

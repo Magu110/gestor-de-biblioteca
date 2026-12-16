@@ -187,3 +187,33 @@ function pintarIcono(j) {
   clearTimeout(b._giro); b._giro = setTimeout(poner, 300);   // la tapa cambia justo cuando la caja esta de canto
 }
 marcaIcono();
+
+// 16/12: dentro de la ventana de Tauri no hay barra de Windows: el encabezado hace de barra y estos son sus botones
+if (window.__TAURI__) (() => {
+  document.documentElement.classList.add('tauri');
+  const v = window.__TAURI__.window.getCurrentWindow();
+  const svg = d => `<svg viewBox="0 0 11 11" aria-hidden="true">${d}</svg>`;
+  document.body.insertAdjacentHTML('beforeend', `<div class="ventana-botones">
+    <button type="button" data-ventana="min" title="Minimizar" aria-label="Minimizar">${svg('<path d="M0 5.5h11"/>')}</button>
+    <button type="button" data-ventana="max" title="Maximizar" aria-label="Maximizar">${svg('<rect x="1" y="1" width="9" height="9" rx="2"/>')}</button>
+    <button type="button" data-ventana="cerrar" title="Cerrar" aria-label="Cerrar">${svg('<path d="M0 0l11 11M11 0L0 11"/>')}</button></div>`);
+  document.querySelector('.ventana-botones').addEventListener('click', e => {
+    const q = e.target.closest('[data-ventana]')?.dataset.ventana;
+    if (q === 'min') v.minimize(); else if (q === 'max') v.toggleMaximize(); else if (q === 'cerrar') v.close();
+  });
+  // arrastrar desde lo libre del encabezado (no desde botones, buscador ni menus); doble clic maximiza
+  const libre = e => e.button === 0 && !e.target.closest('button, input, a, label, select, [role="button"], .resultados, .anuncio-tema');
+  const barra = document.querySelector('.barra');
+  barra.addEventListener('mousedown', e => { if (libre(e)) { e.detail === 2 ? v.toggleMaximize() : v.startDragging(); } });
+})();
+// la pastilla de la ventana a la altura de los botones del encabezado (sol y actualizar); las fichas arrancan debajo
+if (window.__TAURI__) (() => {
+  const alinear = () => {
+    const ref = $('#btn-actualizar')?.getBoundingClientRect(), p = $('.ventana-botones');
+    if (!ref?.height || !p) return;
+    const top = Math.max(6, Math.round(ref.top + ref.height / 2 - p.offsetHeight / 2));
+    p.style.top = top + 'px';
+    document.documentElement.style.setProperty('--tauri-alto', top + p.offsetHeight + 8 + 'px');
+  };
+  alinear(); addEventListener('resize', alinear); document.fonts.ready.then(alinear);
+})();
