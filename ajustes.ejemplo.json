@@ -1,0 +1,12 @@
+{
+  "_ayuda": {
+    "opinionCorta": "Hasta cuantos caracteres una opinion se considera corta. Las cortas aparecen tambien arriba en la ficha, debajo del nombre del juego; las largas, solo en la pestaña Opinion.",
+    "estrellas": "Cuantas estrellas tiene la calificacion.",
+    "capturasVistaPrevia": "Cuantas capturas (elegidas al azar) se muestran en la pestaña Capturas.",
+    "cuentaSteam": "Numero de tu cuenta de Steam (la carpeta de Steam\\userdata). Las horas y fechas salen solo de esa cuenta, para no mezclar los juegos de otras personas de la familia de Steam. 0 = la que tiene la sesion iniciada."
+  },
+  "opinionCorta": 140,
+  "estrellas": 7,
+  "capturasVistaPrevia": 5,
+  "cuentaSteam": 0
+}

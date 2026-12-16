@@ -1,0 +1,945 @@
+"""Administrador de juegos: servidor local (solo responde en esta PC) que sirve la pagina y hace
+las acciones (abrir juegos y carpetas, respaldar, activar/desactivar mods).
+
+Se abre con "Abrir administrador de juegos" (pythonw, sin ventana negra). Se apaga solo unos
+minutos despues de cerrar la pagina."""
+import os, re, sys, json, time, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
+
+PUERTO = 47820
+WEB = os.path.join(AQUI, 'web')
+TOKEN = secrets.token_urlsafe(24)
+ARMAR = os.path.join(respaldos.U, 'Atención del dispositivo', 'Personalización del dispositivo', 'Iconización', 'Scripts', 'armar-juegos.ps1')
+LOG = os.path.join(detector.DATOS, 'servidor.log')
+
+_estado = {'juegos': [], 't': 0, 'midiendo': False, 'sugerencias': []}
+_lock = threading.Lock()
+_ultimo_latido = [time.time()]
+_hubo_pagina = [False]
+_adios = [0.0]
+
+
+def log(msg):
+    os.makedirs(detector.DATOS, exist_ok=True)
+    with open(LOG, 'a', encoding='utf-8') as f:
+        f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
+
+
+# ---------- estado ----------
+def _medir_fondo(lista):
+    try:
+        for j in lista:
+            detector.completar_tamanos(j)
+        detector._guardar_cache()
+    except Exception:
+        log(traceback.format_exc())
+    finally:
+        _estado['midiendo'] = False
+
+
+def juegos(refrescar=False):
+    with _lock:
+        if refrescar or not _estado['juegos'] or time.time() - _estado['t'] > 120:
+            lista = detector.detectar()
+            # lo ya medido (cache) se completa al instante; lo demas, en segundo plano
+            pendientes = []
+            for j in lista:
+                listo = True
+                for r in ([j['instalacion']] + j.get('peso_extra', []) if j['instalado'] and not j['bytes'] and j['instalacion'] else []) + j['partidas'] + ([j['restos']] if j.get('restos') else []):
+                    if not detector.medida_cacheada(r, 24 * 3600):
+                        listo = False
+                if listo:
+                    detector.completar_tamanos(j)
+                else:
+                    pendientes.append(j)
+            _estado.update(juegos=lista, t=time.time())
+            try:
+                _estado['sugerencias'] = detector.sugerencias(lista)
+            except Exception:
+                _estado['sugerencias'] = []
+            if pendientes and not _estado['midiendo']:
+                _estado['midiendo'] = True
+                threading.Thread(target=_medir_fondo, args=(pendientes,), daemon=True).start()
+            try:
+                revisar_supercarpeta(lista)
+            except Exception:
+                log(traceback.format_exc())
+            if not _estado.get('arte_buscado'):   # una vez por arranque: baja de Steam las portadas que falten
+                _estado['arte_buscado'] = True
+                threading.Thread(target=_bajar_arte, args=(lista,), daemon=True).start()
+        return _estado['juegos']
+
+
+def _bajar_arte(lista):
+    try:
+        if arte.completar(lista):
+            _estado['t'] = 0   # la proxima vez que la pagina pida la lista, ya trae las portadas nuevas
+    except Exception:
+        log(traceback.format_exc())
+
+
+# ---------- la supercarpeta MaguFiles\Juegos se rehace sola cuando cambia la lista ----------
+HUELLA = os.path.join(detector.DATOS, 'supercarpeta.json')
+_super = {'trabajando': False, 'aviso': None}
+
+
+def _lista_nombres(n):
+    return n[0] if len(n) == 1 else ', '.join(n[:-1]) + ' y ' + n[-1]
+
+
+def revisar_supercarpeta(lista):
+    """Compara las carpetas de cada juego con las de la ultima vez. Si algo cambio (juego instalado o
+    desinstalado, partidas, mods o capturas nuevas), rehace los accesos directos en segundo plano.
+    Si no cambio nada, no toca el disco."""
+    datos = detector.datos_supercarpeta(lista)
+    huella = hashlib.sha1(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+    nombres = [d['nombre'] for d in datos if any(d[k] for k in d if k != 'nombre')]
+    try:
+        with open(HUELLA, encoding='utf-8') as f:
+            previa = json.load(f)
+    except (OSError, ValueError):
+        previa = None
+
+    def guardar():
+        os.makedirs(detector.DATOS, exist_ok=True)
+        with open(HUELLA, 'w', encoding='utf-8') as f:
+            json.dump({'huella': huella, 'nombres': nombres}, f, ensure_ascii=False)
+
+    if previa and previa.get('huella') == huella:
+        return
+    if previa is None:   # primera vez: la supercarpeta ya estaba armada, solo se anota como esta
+        guardar()
+        return
+    if _super['trabajando']:
+        return
+    _super['trabajando'] = True
+
+    def tarea():
+        try:
+            armar_supercarpeta()
+            guardar()
+            nuevos = sorted(set(nombres) - set(previa.get('nombres', [])))
+            idos = sorted(set(previa.get('nombres', [])) - set(nombres))
+            partes = []
+            if nuevos:
+                partes.append(('se sumó ' if len(nuevos) == 1 else 'se sumaron ') + _lista_nombres(nuevos))
+            if idos:
+                partes.append(('se quitó ' if len(idos) == 1 else 'se quitaron ') + _lista_nombres(idos))
+            _super['aviso'] = ('Accesos directos de MaguFiles\\Juegos al día: ' + '; '.join(partes) + '.') if partes \
+                else 'Accesos directos de MaguFiles\\Juegos al día.'
+            respaldos.anotar('(todos)', 'supercarpeta al día', '; '.join(partes) or 'cambiaron carpetas de partidas, mods o capturas')
+        except Exception:
+            log(traceback.format_exc())
+        finally:
+            _super['trabajando'] = False
+    threading.Thread(target=tarea, daemon=True).start()
+
+
+def buscar(jid):
+    for j in juegos():
+        if j['id'] == jid:
+            return j
+    raise LookupError('No encontré ese juego. Tocá Actualizar.')
+
+
+def ubicacion(j, uid):
+    for u in j['mods']:
+        if u['id'] == uid:
+            return u
+    raise LookupError('No encontré esa carpeta de mods.')
+
+
+def rutas_permitidas():
+    ok = {os.path.normcase(respaldos.RAIZ), os.path.normcase(detector.ADMIN), os.path.normcase(minecraft.MC),
+          os.path.normcase(detector.CAPTURAS_JUEGOS),
+          os.path.normcase(os.path.join(respaldos.U, 'MaguFiles', 'Juegos'))}
+    for j in juegos():
+        for r in [j['instalacion'], j.get('restos')] + j['partidas'] + j['respaldo'] + j.get('peso_extra', []) + j.get('capturas', []):
+            if r:
+                ok.add(os.path.normcase(r))
+        for u in j['mods']:
+            ok.add(os.path.normcase(u['ruta']))
+            if u.get('desactivados'):
+                ok.add(os.path.normcase(u['desactivados']))
+    for d in musica.discos():
+        ok.add(os.path.normcase(d['carpeta']))
+    ok.add(os.path.normcase(musica.MUSICA))
+    return ok
+
+
+def permitida(ruta):
+    """La ruta es (o esta adentro de) una carpeta que el administrador conoce."""
+    n = os.path.normcase(os.path.normpath(ruta))
+    return any(n == r or n.startswith(r + os.sep) for r in rutas_permitidas())
+
+
+# ---------- acciones ----------
+def abrir_juego(j):
+    directo = j.get('abrir_directo')
+    if directo and os.path.isfile(directo):   # como el acceso directo: sin Steam, asi no lo actualiza
+        subprocess.Popen([directo], cwd=os.path.dirname(directo))
+    elif j.get('steam') and j['tienda'] == 'steam':
+        plataforma.abrir(f"steam://rungameid/{j['steam']}")
+    elif j.get('xbox'):
+        plataforma.abrir_app_xbox(j['xbox'])
+    elif j.get('epic'):
+        plataforma.abrir(f"com.epicgames.launcher://apps/{j['epic']}?action=launch&silent=true")
+    elif j.get('exe') and os.path.isfile(j['exe']):
+        subprocess.Popen([j['exe']], cwd=os.path.dirname(j['exe']))
+    else:
+        raise ValueError('No sé cómo abrir este juego. Abrilo desde su launcher.')
+
+
+AUDIO_TIPOS = {'.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4'}
+
+
+def instalar(j, donde, recordar=False):
+    """Abre la tienda para instalar el juego. Nunca instala ni borra nada por su cuenta."""
+    nombre = urllib.parse.quote(j['nombre'])
+    appid = str(j.get('steam') or j.get('arte_id') or '')
+    if donde == 'steam':
+        if not appid.isdigit():
+            plataforma.abrir(f'steam://openurl/https://store.steampowered.com/search/?term={nombre}')
+        elif appid in steam.historial(detector.CUENTA['id']) or appid in {str(a) for a in steam.apps_con_licencia()}:
+            # lo tenes en tu cuenta, o Steam te lo presta (biblioteca familiar): la ventana de instalar
+            plataforma.abrir(f'steam://install/{appid}')
+        else:   # no esta en tu cuenta (o es de la familia): su pagina en la tienda, con el boton de instalar o comprar
+            plataforma.abrir(f'steam://store/{appid}')
+    elif donde == 'xbox':
+        plataforma.abrir(f"ms-windows-store://pdp/?PFN={j['pfn']}" if j.get('pfn') else f'ms-windows-store://search/?query={nombre}')
+    elif donde == 'epic':
+        webbrowser.open(f'https://store.epicgames.com/es-ES/browse?q={nombre}')
+    elif donde == 'gog':
+        webbrowser.open(f'https://www.gog.com/es/games?query={nombre}')
+    else:
+        raise ValueError('Esa tienda no la conozco.')
+    if recordar and not j['instalado'] and j['tienda'] != donde and not j.get('solo_steam'):
+        detector.configurar(j, 'tienda', donde)
+        juegos(refrescar=True)
+    return donde
+
+
+def _adentro(ruta, base):
+    r, b = os.path.normcase(os.path.abspath(ruta)), os.path.normcase(os.path.abspath(base))
+    return r != b and r.startswith(b + os.sep)
+
+
+def mods_dentro(j):
+    """Lo que hay de mods DENTRO de la carpeta de instalacion (al desinstalar, la tienda la puede borrar):
+    cada mod reconocido (no la carpeta entera del juego) y las carpetas de desactivados o guardados a mano."""
+    inst = j.get('instalacion')
+    if not j['instalado'] or not inst:
+        return []
+    fuentes = []
+    for u in j['mods']:
+        if u.get('id') == 'workshop':
+            continue
+        des = u.get('desactivados')
+        if des and os.path.isdir(des) and _adentro(des, inst):
+            fuentes.append(des)
+        if not u.get('existe') or u.get('soloVer'):   # "Archivos del juego" y similares son el juego, no tus mods
+            continue
+        mismo = os.path.normcase(u['ruta']) == os.path.normcase(inst)
+        if not (mismo or _adentro(u['ruta'], inst)):   # fuera de la instalacion (como .minecraft): no corre riesgo
+            continue
+        if u.get('filtro') or mismo:
+            for i in mods.listar(u, j['mods']):   # mods sueltos (.asi en la carpeta del juego): solo esos archivos
+                if i['activo']:
+                    fuentes.append(os.path.join(u['ruta'], i['nombre']))
+        else:
+            fuentes.append(u['ruta'])            # carpeta propia de mods (modloader, cleo, ~mods...)
+    for des, _items in mods.guardados_a_mano(j['mods']):
+        if _adentro(des, inst):
+            fuentes.append(des)
+    vistas, res = set(), []
+    for f in fuentes:   # sin repetidos ni cosas que ya estan dentro de otra de la lista
+        k = os.path.normcase(f)
+        if k not in vistas and not any(k.startswith(os.path.normcase(o) + os.sep) for o in fuentes if o != f):
+            vistas.add(k)
+            res.append(f)
+    return res
+
+
+def _peso(ruta):
+    if os.path.isfile(ruta):
+        return os.path.getsize(ruta)
+    total = 0
+    for r, _, fs in os.walk(ruta):
+        for f in fs:
+            try:
+                total += os.path.getsize(os.path.join(r, f))
+            except OSError:
+                pass
+    return total
+
+
+def copiar_mods(j):
+    """Copia (no mueve) los mods de adentro de la instalacion a Respaldos\\Mods\\<juego>\\Antes de desinstalar <fecha>,
+    con las mismas subcarpetas. Las originales no se tocan: se borran con el juego o aparte, cuando quieras."""
+    fuentes = mods_dentro(j)
+    if not fuentes:
+        return None
+    total = sum(_peso(f) for f in fuentes)
+    libre = shutil.disk_usage(respaldos.RAIZ if os.path.isdir(respaldos.RAIZ) else os.path.expanduser('~')).free
+    if total * 1.1 > libre:
+        raise ValueError(f'No hay lugar para copiar los mods ({total / 2**30:.1f} GB). Liberá espacio y probá de nuevo.')
+    destino = os.path.join(respaldos.RAIZ, 'Mods', respaldos._seguro(j['nombre']), time.strftime('Antes de desinstalar %Y-%m-%d %H%M'))
+    for f in fuentes:
+        rel = os.path.relpath(f, j['instalacion'])
+        d = os.path.join(destino, rel)
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+        if os.path.isdir(f):
+            shutil.copytree(f, d, dirs_exist_ok=True)
+        else:
+            shutil.copy2(f, d)
+    respaldos.anotar(j['nombre'], 'copia de mods', f'Antes de desinstalar: {len(fuentes)} elementos, {total / 2**20:,.0f} MB'.replace(',', '.'), destino)
+    return {'destino': destino, 'bytes': total, 'cantidad': len(fuentes)}
+
+
+def spotify_instalado():
+    """La app de Spotify registra el enlace spotify: (de la Microsoft Store o del instalador)."""
+    return plataforma.protocolo_registrado('spotify')
+
+
+def buscar_musica(donde, q):
+    q = q.strip()
+    if not q:
+        raise ValueError('Escribí qué buscar.')
+    c = urllib.parse.quote(q)
+    if donde == 'spotify':
+        if spotify_instalado():
+            plataforma.abrir(f'spotify:search:{c}')
+            return 'la app de Spotify'
+        webbrowser.open(f'https://open.spotify.com/search/{c}')
+        return 'Spotify en el navegador'
+    if donde == 'youtube':
+        webbrowser.open(f'https://www.youtube.com/results?search_query={c}')
+        return 'YouTube'
+    raise ValueError('No sé dónde buscar eso.')
+
+
+def abrir_carpeta(ruta, seleccionar=False):
+    if not permitida(ruta):
+        raise PermissionError('Esa carpeta no es de ningún juego conocido.')
+    if not os.path.exists(ruta):
+        raise FileNotFoundError('Esa carpeta todavía no existe.')
+    plataforma.mostrar_en_carpeta(ruta, seleccionar or os.path.isfile(ruta))
+
+
+def detalle(j):
+    ubics = []
+    for u in j['mods']:
+        try:
+            items = mods.listar(u, j['mods']) if u['existe'] or (u.get('desactivados') and os.path.isdir(u['desactivados'])) else []
+        except OSError as e:
+            items, u = [], {**u, 'error': str(e)}
+        ubics.append({**u, 'items': items})
+    for n, (des, items) in enumerate(mods.guardados_a_mano(j['mods'])):
+        ubics.append({'id': f'a-mano-{n}', 'nombre': 'Guardados a mano', 'ruta': des, 'existe': True, 'soloVer': True, 'items': items,
+                      'nota': 'Cosas que guardaste vos en la carpeta de desactivados (mods viejos, archivos originales, paquetes). '
+                              'Como no sé de qué carpeta salió cada una, no las muevo solo: si querés volver a usar algo, abrí la carpeta y copialo a mano.'})
+    return {
+        'juego': j,
+        'mods': ubics,
+        'respaldos': respaldos.listar(j['nombre']),
+        'respaldos_mods': respaldos.listar(j['nombre'], 'Mods')[:30],
+        'registro': respaldos.leer_registro(j['nombre'], 30),
+        'carpeta_respaldos': os.path.join(respaldos.RAIZ, 'Partidas', respaldos._seguro(j['nombre'])),
+        'capturas': personal.resumen_capturas(j) if j.get('capturas') else None,
+        'opinion': personal.opiniones().get(j['id']),
+    }
+
+
+def datos_minecraft(version=None):
+    j = next((x for x in juegos() if x['id'] == 'minecraft'), None)
+    if not j:
+        return {'hay': False}
+    version = version or minecraft.version_actual()
+    u = next((x for x in j['mods'] if x.get('minecraft')), None)
+    items = mods.listar(u, j['mods']) if u else []
+    ids = {}
+    for i in items:
+        info = i.get('mc') or {}
+        i['estado'], i['motivo'] = minecraft.evaluar(info, i['nombre'], version)
+        if i['activo'] and info.get('id'):
+            ids.setdefault(info['id'], []).append(i['nombre'])
+    for i in items:
+        info = i.get('mc') or {}
+        if i['activo'] and len(ids.get(info.get('id'), [])) > 1:
+            i['duplicado'] = [n for n in ids[info['id']] if n != i['nombre']]
+    activos = [i for i in items if i['activo']]
+    try:
+        mods.guardar_cache_jar()
+    except OSError:
+        pass
+    return {
+        'hay': True, 'version': version, 'versiones': minecraft.para_jugar(), 'perfiles': minecraft.perfiles(),
+        'ubicacion': u['id'] if u else None, 'items': items, 'conjuntos': mods.conjuntos(detector.ADMIN),
+        'resumen': {
+            'activos': len(activos),
+            'no': sum(1 for i in activos if i['estado'] in ('no', 'dudoso')),
+            'duplicados': sum(1 for v in ids.values() if len(v) > 1),
+            'sin_dato': sum(1 for i in activos if i['estado'] is None),
+        },
+    }
+
+
+def subir_mod(j, u, nombre, datos):
+    if u.get('soloVer'):
+        raise ValueError('En esta carpeta no se instalan mods desde acá.')
+    nombre = os.path.basename(nombre)
+    if not nombre or nombre.startswith('.'):
+        raise ValueError('Nombre de archivo no válido.')
+    os.makedirs(u['ruta'], exist_ok=True)
+    if u.get('filtro') and not any(nombre.lower().endswith(f) for f in u['filtro']):
+        raise ValueError('Acá van solo archivos ' + ', '.join(u['filtro']) + '.')
+    if nombre.lower().endswith('.zip') and not u.get('filtro'):
+        destino = os.path.join(u['ruta'], os.path.splitext(nombre)[0])
+        if os.path.exists(destino):
+            raise FileExistsError(f'Ya existe «{os.path.basename(destino)}» en la carpeta de mods.')
+        tmp = destino + '.zip.parcial'
+        with open(tmp, 'wb') as f:
+            f.write(datos)
+        try:
+            with zipfile.ZipFile(tmp) as z:
+                for m in z.namelist():
+                    if m.startswith('/') or '..' in m.replace('\\', '/').split('/'):
+                        raise ValueError('El .zip tiene rutas raras: descomprimilo a mano.')
+                z.extractall(destino)
+        finally:
+            os.remove(tmp)
+        respaldos.anotar(j['nombre'], 'instalar mod', f'{nombre} descomprimido en {destino}')
+        return destino
+    destino = os.path.join(u['ruta'], nombre)
+    if os.path.exists(destino):
+        raise FileExistsError(f'Ya hay un «{nombre}» en esa carpeta.')
+    with open(destino, 'wb') as f:
+        f.write(datos)
+    respaldos.anotar(j['nombre'], 'instalar mod', f'{nombre} copiado a {u["ruta"]}')
+    return destino
+
+
+def armar_supercarpeta():
+    r = plataforma.powershell('-ExecutionPolicy', 'Bypass', '-File', ARMAR, timeout=300)
+    salida = (r.stdout or b'').decode('utf-8', 'replace').strip().splitlines()
+    if r.returncode != 0:
+        raise RuntimeError('armar-juegos.ps1 falló: ' + (r.stderr or b'').decode('utf-8', 'replace')[-400:])
+    return salida[-1] if salida else 'Listo.'
+
+
+def disco():
+    t, usado, libre = shutil.disk_usage('C:\\')
+    return {'total': t, 'libre': libre}
+
+
+# ---------- HTTP ----------
+class Manejador(BaseHTTPRequestHandler):
+    server_version = 'AdministradorDeJuegos/1'
+
+    def log_message(self, *a):
+        pass
+
+    def _host_ok(self):
+        return self.headers.get('Host', '') in (f'127.0.0.1:{PUERTO}', f'localhost:{PUERTO}')
+
+    def _enviar(self, codigo, cuerpo, tipo='application/json; charset=utf-8', extra=None):
+        if isinstance(cuerpo, (dict, list)):
+            cuerpo = json.dumps(cuerpo, ensure_ascii=False).encode('utf-8')
+        elif isinstance(cuerpo, str):
+            cuerpo = cuerpo.encode('utf-8')
+        self.send_response(codigo)
+        self.send_header('Content-Type', tipo)
+        self.send_header('Content-Length', str(len(cuerpo)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+    def _enviar_video(self, p, tipo=None):
+        total = os.path.getsize(p)
+        ini, fin = 0, total - 1
+        rango = self.headers.get('Range', '')
+        m = re.match(r'bytes=(\d*)-(\d*)', rango)
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                ini = int(m.group(1))
+                fin = min(int(m.group(2)) if m.group(2) else total - 1, total - 1)
+            else:
+                ini = max(0, total - int(m.group(2)))
+        fin = min(fin, ini + 4 * 2**20 - 1)   # de a 4 MB como mucho: el navegador pide el resto cuando lo necesita
+        self.send_response(206 if rango else 200)
+        self.send_header('Content-Type', tipo or mimetypes.guess_type(p)[0] or 'video/mp4')
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(fin - ini + 1))
+        if rango:
+            self.send_header('Content-Range', f'bytes {ini}-{fin}/{total}')
+        self.send_header('Cache-Control', 'private, max-age=600')
+        self.end_headers()
+        with open(p, 'rb') as f:
+            f.seek(ini)
+            restante = fin - ini + 1
+            while restante > 0:
+                trozo = f.read(min(256 * 1024, restante))
+                if not trozo:
+                    break
+                self.wfile.write(trozo)
+                restante -= len(trozo)
+
+    def _error(self, e):
+        msg = str(e) or e.__class__.__name__
+        if isinstance(e, PermissionError) and getattr(e, 'winerror', None) == 5:
+            msg = 'Windows no dejó escribir en esa carpeta (falta permiso). Probá abrirla y hacerlo a mano.'
+        elif isinstance(e, PermissionError) and getattr(e, 'winerror', None) == 32:
+            msg = 'Un archivo está en uso. Cerrá el juego (o su launcher) y probá de nuevo.'
+        if not isinstance(e, (ValueError, LookupError, FileNotFoundError, FileExistsError, PermissionError)):
+            log(traceback.format_exc())
+        self._enviar(400, {'error': msg})
+
+    def do_GET(self):
+        if not self._host_ok():
+            return self._enviar(403, {'error': 'host'})
+        url = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(url.query))
+        ruta = url.path
+        try:
+            if ruta in ('/', '/index.html'):
+                with open(os.path.join(WEB, 'index.html'), encoding='utf-8') as f:
+                    html = f.read().replace('__TOKEN__', TOKEN)
+                return self._enviar(200, html, 'text/html; charset=utf-8')
+            if ruta.startswith('/web/'):
+                archivo = os.path.normpath(os.path.join(WEB, ruta[5:]))
+                if not archivo.startswith(WEB + os.sep) or not os.path.isfile(archivo):
+                    return self._enviar(404, {'error': 'no existe'})
+                tipo = 'font/woff2' if archivo.endswith('.woff2') else 'application/manifest+json' if archivo.endswith('.webmanifest') else (mimetypes.guess_type(archivo)[0] or 'application/octet-stream')
+                if tipo.startswith('text/') or tipo.endswith('javascript'):
+                    tipo += '; charset=utf-8'
+                return self._enviar(200, open(archivo, 'rb').read(), tipo)
+            if ruta.startswith('/arte/'):
+                _, _, jid, clase = ruta.split('/')
+                p = buscar(urllib.parse.unquote(jid))['_arte'].get(clase)
+                if not p:
+                    return self._enviar(404, {'error': 'sin arte'})
+                return self._enviar(200, open(p, 'rb').read(), mimetypes.guess_type(p)[0] or 'image/jpeg',
+                                    {'Cache-Control': 'max-age=86400'})
+            if ruta == '/mc-icono':
+                j = buscar('minecraft')
+                u = next(x for x in j['mods'] if x.get('minecraft'))
+                nombre = os.path.basename(q.get('archivo', ''))
+                base = u['ruta'] if q.get('activo') == '1' else u['desactivados']
+                info = mods.info_jar(os.path.join(base, nombre)) or {}
+                if not info.get('icono'):
+                    return self._enviar(404, {'error': 'sin icono'})
+                return self._enviar(200, mods.icono_jar(os.path.join(base, nombre), info['icono']), 'image/png',
+                                    {'Cache-Control': 'max-age=3600'})
+            if ruta == '/spotify/entrar':   # se navega (no es fetch): token en la direccion
+                if q.get('t') != TOKEN:
+                    return self._enviar(403, {'error': 'token'})
+                return self._enviar(302, b'', 'text/plain', {'Location': spotify.url_entrar()})
+            if ruta == '/spotify/vuelta':   # viene de Spotify: se valida con el "state" guardado
+                try:
+                    spotify.vuelta(q.get('code'), q.get('state'))
+                    destino = '/?spotify=ok'
+                except Exception as e:
+                    destino = '/?spotify=' + urllib.parse.quote(str(e)[:200] or q.get('error', 'error'))
+                return self._enviar(302, b'', 'text/plain', {'Location': destino})
+            if ruta == '/fondo-vista':   # <img>: token en la direccion
+                if q.get('t') != TOKEN:
+                    return self._enviar(403, {'error': 'token'})
+                p = fondos.vista(q.get('id', ''), q.get('animada') == '1')
+                with open(p, 'rb') as f:
+                    return self._enviar(200, f.read(), mimetypes.guess_type(p)[0] or 'image/jpeg', {'Cache-Control': 'max-age=86400'})
+            if ruta in ('/musica/tema', '/musica/tapa'):   # las <audio> e <img> no mandan encabezados: token en la direccion
+                if q.get('t') != TOKEN:
+                    return self._enviar(403, {'error': 'token'})
+                if ruta == '/musica/tapa':
+                    p = musica.ruta_tapa(q.get('id', ''))
+                    with open(p, 'rb') as f:
+                        return self._enviar(200, f.read(), mimetypes.guess_type(p)[0] or 'image/jpeg', {'Cache-Control': 'max-age=86400'})
+                p = musica.ruta_tema(q.get('id', ''), q.get('f', ''), int(q.get('n', -1)))
+                return self._enviar_video(p, AUDIO_TIPOS.get(os.path.splitext(p)[1].lower()))
+            if ruta == '/captura':
+                # las <img> no mandan encabezados: el token viaja en la direccion
+                if q.get('t') != TOKEN:
+                    return self._enviar(403, {'error': 'token'})
+                c = personal.capturas(buscar(q.get('id', '')))
+                imgs = c['lista_videos'] if q.get('video') == '1' else c['imagenes']
+                n = int(q.get('n', -1))
+                if not 0 <= n < len(imgs):
+                    return self._enviar(404, {'error': 'no existe'})
+                p = imgs[n]['ruta']
+                if q.get('video') == '1':
+                    return self._enviar_video(p)
+                with open(p, 'rb') as f:
+                    return self._enviar(200, f.read(), mimetypes.guess_type(p)[0] or 'image/png', {'Cache-Control': 'private, max-age=600'})
+            if self.headers.get('X-Token') != TOKEN:
+                return self._enviar(403, {'error': 'Recargá la página (F5).'})
+            if ruta == '/api/musica':
+                return self._enviar(200, {'discos': musica.para_pagina(juegos()), 'carpeta': musica.MUSICA,
+                                          'para_bajar': musica.para_bajar_pagina(juegos()),
+                                          'spotify_app': spotify_instalado()})
+            if ruta == '/api/juegos':
+                lista = juegos(q.get('refrescar') == '1')
+                aviso, _super['aviso'] = _super['aviso'], None   # el aviso se muestra una sola vez
+                return self._enviar(200, {'juegos': lista, 'midiendo': _estado['midiendo'], 'disco': disco(),
+                                          'sugerencias': _estado['sugerencias'], 'actualizado': _estado['t'],
+                                          'supercarpeta': {'trabajando': _super['trabajando'], 'aviso': aviso},
+                                          'opiniones': personal.opiniones(), 'ajustes': personal.ajustes(),
+                                          'cuenta_steam': steam.cuentas().get(detector.CUENTA['id'] or '', {}).get('nombre')})
+            if ruta == '/api/juego':
+                return self._enviar(200, detalle(buscar(q.get('id', ''))))
+            if ruta == '/api/spotify':
+                return self._enviar(200, spotify.estado())
+            if ruta == '/api/spotify/token':
+                return self._enviar(200, {'token': spotify.token()})
+            if ruta == '/api/spotify/lista':
+                return self._enviar(200, {'temas': spotify.lista(q.get('id', ''))})
+            if ruta == '/api/spotify/datos':
+                return self._enviar(200, spotify.datos())
+            if ruta == '/api/spotify/album':
+                return self._enviar(200, spotify.album(q.get('id', '')))
+            if ruta == '/api/spotify/buscar':
+                return self._enviar(200, spotify.buscar(q.get('q', '')))
+            if ruta == '/api/youtube/capitulos':
+                return self._enviar(200, {'capitulos': youtube.capitulos(q.get('v', ''))})
+            if ruta == '/api/ventana':
+                return self._enviar(200, {'instalada': bool(app_instalada())})
+            if ruta == '/api/youtube':
+                return self._enviar(200, {'resultados': youtube.buscar(q.get('q', ''))})
+            if ruta == '/api/fondos/capturas':   # en "Tuyos": las ultimas capturas de cada juego, para ponerlas de fondo
+                grupos = []
+                for j in juegos():
+                    if not j.get('capturas'):
+                        continue
+                    c = personal.capturas(j)
+                    if c['imagenes']:
+                        grupos.append({'id': j['id'], 'nombre': j['nombre'], 'total': c['total'],
+                                       'fotos': [{'n': i, 'fecha': x['fecha']} for i, x in enumerate(c['imagenes'][:5])]})
+                grupos.sort(key=lambda g: -g['fotos'][0]['fecha'])
+                return self._enviar(200, {'grupos': grupos})
+            if ruta == '/api/fondos':
+                return self._enviar(200, {**fondos.listar(), 'corriendo': fondos.corriendo(), 'pausado': fondos.pausado()})
+            if ruta == '/api/modrinth':
+                return self._enviar(200, {'resultados': modrinth.buscar(q.get('q', ''), q.get('tipo', 'mod'), q.get('version', ''))})
+            if ruta == '/api/minecraft':
+                return self._enviar(200, datos_minecraft(q.get('version')))
+            if ruta == '/api/registro':
+                return self._enviar(200, respaldos.leer_registro(None, 100))
+            return self._enviar(404, {'error': 'no existe'})
+        except Exception as e:
+            self._error(e)
+
+    def do_POST(self):
+        if not self._host_ok():
+            return self._enviar(403, {'error': 'host'})
+        url = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(url.query))
+        ruta = url.path
+        if ruta == '/api/adios' and q.get('t') == TOKEN:
+            _adios[0] = time.time()
+            return self._enviar(200, {})
+        if self.headers.get('X-Token') != TOKEN:
+            return self._enviar(403, {'error': 'Recargá la página (F5).'})
+        largo = int(self.headers.get('Content-Length') or 0)
+        try:
+            if ruta == '/api/fondos/subir':
+                if largo > 4 * 1024 ** 3:
+                    raise ValueError('El archivo es demasiado grande.')
+                nombre = os.path.basename(q.get('nombre', ''))
+                tmp = os.path.join(fondos.CACHE, 'subiendo' + os.path.splitext(nombre)[1].lower())
+                os.makedirs(fondos.CACHE, exist_ok=True)
+                with open(tmp, 'wb') as f:
+                    resto = largo
+                    while resto:
+                        b = self.rfile.read(min(resto, 1 << 20))
+                        if not b:
+                            break
+                        f.write(b); resto -= len(b)
+                try:
+                    fid = fondos.crear(tmp, os.path.splitext(nombre)[0], mover=True)
+                finally:
+                    if os.path.exists(tmp):
+                        os.remove(tmp)
+                return self._enviar(200, {'ok': True, 'id': fid})
+            if ruta == '/api/subir':
+                if largo > 2 * 1024 ** 3:
+                    raise ValueError('El archivo es demasiado grande.')
+                datos = self.rfile.read(largo)
+                j = buscar(q.get('id', ''))
+                destino = subir_mod(j, ubicacion(j, q.get('ubicacion', '')), q.get('nombre', ''), datos)
+                return self._enviar(200, {'ok': True, 'destino': destino})
+            d = json.loads(self.rfile.read(largo) or b'{}') if largo else {}
+            if ruta == '/api/latido':
+                _ultimo_latido[0] = time.time(); _hubo_pagina[0] = True; _adios[0] = 0
+                return self._enviar(200, {})
+            if ruta == '/api/cerrar':
+                threading.Timer(0.5, lambda: os._exit(0)).start()
+                return self._enviar(200, {})
+            if ruta == '/api/abrir':
+                abrir_juego(buscar(d['id']))
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/bajar-musica':   # le pide a Steam que baje una banda sonora tuya
+                if not any(x['id'] == str(d.get('id')) for x in musica.para_bajar()):
+                    raise ValueError('Esa banda sonora no está entre las tuyas para bajar.')
+                plataforma.abrir(f"steam://install/{d['id']}")
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/buscar-musica':   # abre la busqueda en Spotify o YouTube: no pide cuenta ni clave
+                return self._enviar(200, {'donde': buscar_musica(d.get('donde'), str(d.get('q', ''))[:120])})
+            if ruta == '/api/instalar':   # abre la tienda: la tienda pregunta donde y cuando
+                j = buscar(d['id'])
+                donde = d.get('donde') or (j['tienda'] if j['tienda'] != 'otra' else None)
+                if not donde:
+                    raise ValueError('Elegí desde qué tienda instalarlo.')
+                return self._enviar(200, {'donde': instalar(j, donde, d.get('recordar'))})
+            if ruta == '/api/configurar':   # pestaña Configuracion: anota en el catalogo, no toca archivos
+                j = buscar(d['id'])
+                detector.configurar(j, d['campo'], d.get('valor') or '')
+                que = {'tienda': 'tienda', 'abrirDirecto': 'cómo se abre', 'fondo': 'fondo', 'portada': 'portada',
+                       'partidaAgregar': 'carpeta de partidas agregada', 'partidaQuitar': 'carpeta de partidas quitada'}.get(d['campo'], d['campo'])
+                respaldos.anotar(j['nombre'], 'configuración', f"{que}: {d.get('valor') or 'como estaba originalmente'}")
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/desinstalar':
+                # Nunca borra nada por su cuenta: abre la ventana de desinstalar de Steam (que pregunta)
+                # o la lista de aplicaciones de Windows para los demas.
+                j = buscar(d['id'])
+                if not j['instalado']:
+                    raise ValueError('Este juego no está instalado.')
+                copia = copiar_mods(j)   # primero se guardan los mods: si falla, no se abre nada
+                if j['tienda'] == 'steam' and str(j.get('steam') or '').isdigit():
+                    plataforma.abrir(f"steam://uninstall/{j['steam']}")
+                    return self._enviar(200, {'modo': 'steam', 'copia': copia})
+                plataforma.abrir('ms-settings:appsfeatures')
+                return self._enviar(200, {'modo': 'windows', 'copia': copia})
+            if ruta == '/api/ocultar':   # solo lo esconde de la pagina: no toca ningun archivo del juego
+                j = buscar(d['id'])
+                cat = detector.leer_catalogo()
+                lista = [x for x in cat.get('ocultos', []) if x != j['id']]
+                if d.get('ocultar', True):
+                    lista.append(j['id'])
+                cat['ocultos'] = sorted(lista)
+                detector.guardar_catalogo(cat)
+                j['oculto'] = bool(d.get('ocultar', True))
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/carpeta':
+                abrir_carpeta(d['ruta'], d.get('seleccionar'))
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/mod':
+                j = buscar(d['id'])
+                r = mods.alternar(j['nombre'], ubicacion(j, d['ubicacion']), d['nombre'], bool(d['activar']))
+                return self._enviar(200, {'ok': True, **r})
+            if ruta == '/api/fondos/poner':
+                fondos.poner(d['id'])
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/ventana/instalar':   # en la ventana suelta Brave no ofrece instalar: se abre en una pestaña comun
+                nav = navegador()
+                if not nav:
+                    raise LookupError('No encontré Brave ni Edge.')
+                subprocess.Popen([nav, '--new-window', f'http://127.0.0.1:{PUERTO}/?instalar=1'])
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/spotify/client':
+                spotify.poner_client_id(d.get('client_id'))
+                return self._enviar(200, spotify.estado())
+            if ruta == '/api/spotify/salir':
+                spotify.salir()
+                return self._enviar(200, spotify.estado())
+            if ruta == '/api/fondos/borrar':
+                fondos.borrar(d['id'])
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/fondos/desde-captura':
+                j = buscar(d['id'])
+                c = personal.capturas(j)
+                lista = c['lista_videos'] if d.get('video') else c['imagenes']
+                x = lista[int(d['n'])]
+                fid = fondos.de_archivo(x['ruta']) or fondos.crear(x['ruta'], f"{j['nombre']} {time.strftime('%Y-%m-%d', time.localtime(x.get('fecha') or time.time()))}")
+                if d.get('poner'):
+                    fondos.poner(fid)
+                return self._enviar(200, {'ok': True, 'id': fid})
+            if ruta == '/api/fondos/arrancar':
+                fondos.arrancar()
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/fondos/pausa':
+                return self._enviar(200, {'ok': True, 'pausado': fondos.pausar(bool(d.get('pausar')))})
+            if ruta == '/api/fondos/mostrar':
+                fondos.mostrar()
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/fondos/sacar':
+                fondos.sacar()
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/mc/conjunto':
+                j = buscar('minecraft')
+                u = next(x for x in j['mods'] if x.get('minecraft'))
+                que = d.get('accion')
+                if que == 'guardar':
+                    return self._enviar(200, {'conjuntos': mods.guardar_conjunto(detector.ADMIN, u, d.get('nombre'))})
+                if que == 'borrar':
+                    return self._enviar(200, {'conjuntos': mods.borrar_conjunto(detector.ADMIN, d.get('nombre'))})
+                r = mods.usar_conjunto(j['nombre'], detector.ADMIN, u, d.get('nombre'))
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True, **r})
+            if ruta == '/api/mod/papelera':
+                j = buscar(d['id'])
+                r = mods.a_papelera(j['nombre'], ubicacion(j, d['ubicacion']), d['nombre'], bool(d.get('activo', True)))
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True, **r})
+            if ruta == '/api/modrinth/instalar':
+                j = buscar('minecraft')
+                tipo = d.get('tipo', 'mod')
+                u = next((x for x in j['mods'] if (x.get('minecraft') if tipo == 'mod' else x.get('mcpack') == {'shader': 'shader', 'resourcepack': 'recursos'}.get(tipo))), None)
+                if not u:
+                    raise LookupError('No encontré la carpeta para eso.')
+                nombre, url_f, vmod = modrinth.archivo_para(d['proyecto'], tipo, d.get('version', ''))
+                nombre = os.path.basename(nombre)
+                destino = os.path.join(u['ruta'], nombre)
+                if os.path.exists(destino) or (u.get('desactivados') and os.path.exists(os.path.join(u['desactivados'], nombre))):
+                    raise FileExistsError(f'Ya tenés «{nombre}».')
+                os.makedirs(u['ruta'], exist_ok=True)
+                modrinth.bajar(url_f, destino)
+                respaldos.anotar(j['nombre'], 'bajar de Modrinth', destino)
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True, 'nombre': nombre, 'version': vmod})
+            if ruta == '/api/mod/crear-carpeta':
+                j = buscar(d['id'])
+                u = ubicacion(j, d['ubicacion'])
+                if os.path.isdir(u['ruta']):
+                    raise FileExistsError('Esa carpeta ya existe.')
+                os.makedirs(u['ruta'])
+                respaldos.anotar(j['nombre'], 'crear carpeta de mods', u['ruta'])
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/mod/respaldar-carpeta':
+                j = buscar(d['id'])
+                return self._enviar(200, {'ok': True, 'respaldo': respaldos.respaldar_carpeta(j['nombre'], ubicacion(j, d['ubicacion'])['ruta'])})
+            if ruta == '/api/respaldar':
+                j = buscar(d['id'])
+                return self._enviar(200, {'ok': True, 'respaldo': respaldos.respaldar_partidas(j['nombre'], j['partidas'])})
+            if ruta == '/api/restaurar':
+                j = buscar(d['id'])
+                return self._enviar(200, {'ok': True, **respaldos.restaurar(j['nombre'], d['archivo'], j['partidas'])})
+            if ruta == '/api/respaldo/papelera':
+                j = buscar(d['id'])
+                respaldos.borrar_respaldo(j['nombre'], d['archivo'], d.get('tipo', 'Partidas'))
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/opinion':
+                j = buscar(d['id'])
+                return self._enviar(200, {'ok': True, 'opinion': personal.guardar_opinion(j['id'], d.get('texto'), d.get('estrellas'))})
+            if ruta == '/api/sugerencia':
+                if d['accion'] == 'aceptar':
+                    detector.agregar_partida(d['nombre'], d['ruta'])
+                else:
+                    detector.descartar_sugerencia(d['ruta'])
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True})
+            return self._enviar(404, {'error': 'no existe'})
+        except Exception as e:
+            self._error(e)
+
+
+def vigilante(srv):
+    """Apaga el servidor cuando ya no hay ninguna pagina abierta."""
+    inicio = time.time()
+    while True:
+        time.sleep(5)
+        ahora = time.time()
+        if _adios[0] and ahora - _adios[0] > 15 and _ultimo_latido[0] < _adios[0]:
+            break
+        if _hubo_pagina[0] and ahora - _ultimo_latido[0] > 300:
+            break
+        if not _hubo_pagina[0] and ahora - inicio > 600:
+            break
+    detector._guardar_cache()
+    os._exit(0)
+
+
+NOMBRE_APP = 'Juegos'   # el "name" de web\app.webmanifest: asi se llama el acceso que Brave crea al instalarla
+
+
+def app_instalada():
+    """Si la pagina esta instalada como app de Brave (asi tiene la barra de arriba propia, sin la de Windows),
+    devuelve [brave.exe, --profile-directory=..., --app-id=...] sacado del acceso directo que Brave creo al instalarla."""
+    menu = plataforma.menu_inicio()
+    if not menu:   # fuera de Windows no hay accesos .lnk: se abre con --app
+        return None
+    for carpeta in ('Brave Apps', 'Aplicaciones de Brave'):
+        lnk = os.path.join(menu, carpeta, NOMBRE_APP + '.lnk')
+        if not os.path.isfile(lnk):
+            continue
+        guardado = os.path.join(AQUI, '..', 'datos', 'ventana.json')
+        try:
+            with open(guardado, encoding='utf-8') as f:
+                v = json.load(f)
+            if v.get('mtime') == os.path.getmtime(lnk) and os.path.isfile(v['exe']):
+                return v['comando']
+        except (OSError, ValueError, KeyError):
+            pass
+        ps = ('$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $s.TargetPath; $s.Arguments')
+        r = plataforma.powershell('-Command', ps, text=True, timeout=20, env=dict(os.environ, LNK=lnk))
+        partes = r.stdout.strip().splitlines()
+        if len(partes) < 2 or '--app-id=' not in partes[1]:
+            continue
+        exe, args = partes[0].strip(), partes[1].split()
+        comando = [exe] + [a for a in args if a.startswith(('--profile-directory=', '--app-id='))]
+        primera = not os.path.isfile(guardado)
+        try:
+            with open(guardado, 'w', encoding='utf-8') as f:
+                json.dump({'mtime': os.path.getmtime(lnk), 'exe': exe, 'comando': comando}, f)
+        except OSError:
+            pass
+        if primera:   # recien instalada: los accesos directos pasan a usar su identificador (asi se agrupan en la barra de tareas)
+            plataforma.powershell_suelto('-ExecutionPolicy', 'Bypass', '-File', os.path.join(AQUI, '..', 'instalar-accesos.ps1'))
+        return comando
+    return None
+
+
+def abrir_ventana(url):
+    # Instalada como app de Brave: se abre asi (la barra de arriba es la de la pagina).
+    instalada = app_instalada()
+    if instalada:
+        subprocess.Popen(instalada + ['--autoplay-policy=no-user-gesture-required'])
+        return
+    # Si no, Brave (o Edge) con --app.
+    nav = navegador()
+    if nav:
+        subprocess.Popen([nav, f'--app={url}', '--window-size=1440,900', '--autoplay-policy=no-user-gesture-required'])
+    else:
+        webbrowser.open(url)
+
+
+navegador = plataforma.navegador
+
+
+class Servidor(ThreadingHTTPServer):
+    # En Windows, SO_REUSEADDR deja que DOS servidores usen el mismo puerto a la vez: se apaga para
+    # que abrir el administrador de nuevo reuse el que ya esta prendido en vez de sumar otro.
+    allow_reuse_address = False
+    allow_reuse_port = False
+    daemon_threads = True
+
+
+def main():
+    global PUERTO
+    if '--puerto' in sys.argv:   # --puerto N: otro puerto (para pruebas); sin la opcion, el de siempre
+        PUERTO = int(sys.argv[sys.argv.index('--puerto') + 1])
+    url = f'http://127.0.0.1:{PUERTO}/'
+    try:
+        srv = Servidor(('127.0.0.1', PUERTO), Manejador)
+    except OSError:   # ya esta abierto: solo mostrar la ventana
+        if '--sin-ventana' not in sys.argv:
+            abrir_ventana(url)
+        return
+    threading.Thread(target=juegos, daemon=True).start()   # empieza a detectar mientras abre la ventana
+    if '--siempre' not in sys.argv:   # --siempre: no se apaga solo (para pruebas)
+        threading.Thread(target=vigilante, args=(srv,), daemon=True).start()
+    if '--sin-ventana' not in sys.argv:
+        abrir_ventana(url)
+    log('servidor abierto')
+    srv.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,180 @@
+/* Gestor de biblioteca: el encabezado. La marca y su icono, el modo claro, la barra de la ventana e instalar como app. */
+'use strict';
+
+/* ---------- la marca: cada letra entra como las estrellas y hace una ola al pasarle el mouse ---------- */
+function armarMarca() {
+  const m = $('#btn-historico');
+  const t = m.textContent.trim();
+  m.setAttribute('aria-label', t + ': modo histórico');
+  m.innerHTML = [...t].map((c, k) => `<span class="letra" aria-hidden="true" style="--k:${k}"><span class="tinta">${c}</span></span>`).join('');
+  m.classList.add('partida');
+  const ajustar = () => $$('.letra', m).forEach(l => {   // un solo degradado repartido entre todas las letras
+    l.style.setProperty('--ancho', m.scrollWidth + 'px');
+    l.style.setProperty('--x', -l.offsetLeft + 'px');
+  });
+  ajustar();
+  document.fonts.ready.then(ajustar);
+  setTimeout(() => m.classList.add('lista'), 1300);
+  m.addEventListener('mouseenter', () => {
+    if (!m.classList.contains('lista') || m.classList.contains('ola')) return;
+    m.classList.add('ola');
+    setTimeout(() => m.classList.remove('ola'), 1100);
+  });
+}
+armarMarca();
+mostrarModo(false);
+
+function pintarDisco(inst) {
+  const d = estado.disco;
+  if (!d) return;
+  const usado = d.total - d.libre;
+  const orden = [...inst].filter(j => j.bytes).sort((a, b) => b.bytes - a.bytes);
+  const grandes = orden.slice(0, 6), resto = orden.slice(6);
+  const enJuegos = orden.reduce((s, j) => s + j.bytes, 0);
+  const restoB = resto.reduce((s, j) => s + j.bytes, 0);
+  const colores = ['#3ee6a8', '#38c6d9', '#4f9dff', '#7b84ff', '#a78bfa', '#c58af0'];
+  const pct = b => (b / d.total * 100).toFixed(3) + '%';
+  const segs = grandes.map((j, i) => `<span style="width:${pct(j.bytes)};background:${colores[i]}" title="${esc(j.nombre)}: ${peso(j.bytes)}"></span>`);
+  if (restoB) segs.push(`<span style="width:${pct(restoB)};background:#5a6fb0" title="Otros ${resto.length} juegos: ${peso(restoB)}"></span>`);
+  segs.push(`<span class="otros" style="width:${pct(Math.max(0, usado - enJuegos))}" title="Todo lo demás: ${peso(usado - enJuegos)}"></span>`);
+  segs.push(`<span class="libre" style="width:${pct(d.libre)}" title="Libre: ${peso(d.libre)}"></span>`);
+  const leyenda = grandes.map((j, i) => `<span><i style="background:${colores[i]}"></i>${esc(j.nombre)} ${peso(j.bytes)}</span>`).join('') +
+    (restoB ? `<span><i style="background:#5a6fb0"></i>Otros ${resto.length} juegos ${peso(restoB)}</span>` : '') +
+    `<span><i style="background:#2b3f72"></i>Todo lo demás</span>`;
+  $('#disco').innerHTML = `
+    <div class="disco-texto"><span>Los juegos ocupan <strong>${peso(enJuegos)}</strong> del disco C:</span><span><strong>${peso(d.libre)}</strong> libres de ${peso(d.total)}</span></div>
+    <div class="disco-barra" role="img" aria-label="Juegos ${peso(enJuegos)}, libres ${peso(d.libre)} de ${peso(d.total)}">${segs.join('')}</div>
+    <div class="disco-leyenda">${leyenda}</div>`;
+}
+
+function pintarSugerencias() {
+  const s = estado.sugerencias;
+  const el = $('#sugerencias');
+  el.hidden = !s.length;
+  if (!s.length) return;
+  el.innerHTML = `<h3>¿Estas carpetas son partidas?</h3>
+    <p>Encontré carpetas con el nombre de un juego que todavía no están anotadas. Si decís que sí, se suman a sus partidas y a sus respaldos.</p>
+    ${s.map((x, i) => `<div class="sugerencia"><b>${esc(x.nombre)}</b><code>${esc(x.ruta)}</code>
+      <button class="boton" data-sug="aceptar" data-i="${i}">Sí, son partidas</button>
+      <button class="boton fantasma" data-sug="descartar" data-i="${i}">No</button></div>`).join('')}`;
+}
+
+// tolera siglas ("hk", "gtasa") y letras salteadas ("holow", "silksng") desde 4 letras
+function coincide(nombre, q) {
+  nombre = nombre.toLowerCase(); q = q.toLowerCase();
+  if (nombre.includes(q)) return true;
+  const sin = q.replace(/\s+/g, '');
+  const iniciales = nombre.split(/[^a-z0-9]+/).filter(Boolean).map(w => w[0]).join('');
+  if (iniciales.startsWith(sin)) return true;
+  if (sin.length < 4) return false;
+  let k = 0; for (const c of nombre) if (c === sin[k] && ++k === sin.length) return true;
+  return false;
+}
+
+/* ---------- modo claro (rojos, rosados y naranjas) ---------- */
+// el modo nuevo se abre como un circulo desde el boton del sol
+function ponerClaro(si) {
+  if (!document.startViewTransition || quieto.matches) return aplicarClaro(si);
+  const r = $('#btn-claro').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const radio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const h = document.documentElement;
+  h.classList.add('vt-tema');
+  const vt = document.startViewTransition(() => aplicarClaro(si));
+  vt.ready.then(() => h.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radio}px at ${x}px ${y}px)`] },
+    { duration: 650, easing: 'cubic-bezier(.2, .8, .2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => { });
+  vt.finished.finally(() => h.classList.remove('vt-tema'));
+}
+function aplicarClaro(si) {
+  const h = document.documentElement;
+  h.classList.add('cambiando-tema'); h.classList.toggle('claro', si);
+  localStorage.modoClaro = si ? '1' : '0';
+  const b = $('#btn-claro'); b.setAttribute('aria-pressed', si); b.title = b.ariaLabel = si ? 'Modo oscuro' : 'Modo claro';
+  setTimeout(() => h.classList.remove('cambiando-tema'), 500);
+  $('meta[name="theme-color"]')?.setAttribute('content', si ? '#fff7f2' : '#0d1630');   // la barra de la ventana, del mismo color
+}
+$('#btn-claro').addEventListener('click', () => ponerClaro(!document.documentElement.classList.contains('claro')));
+if (document.documentElement.classList.contains('claro')) aplicarClaro(true);   // al abrir, sin el circulo
+
+/* =====================================================================================
+   La barra de arriba de la ventana. Abierta como ventana suelta del navegador, Windows le pone su barra
+   con el titulo. Instalada como app de Brave (web\app.webmanifest, con window-controls-overlay), esa barra
+   desaparece: el encabezado de la pagina pasa a ser la barra (se arrastra desde ahi) y los botones de
+   minimizar, maximizar y cerrar quedan arriba a la derecha, sobre el mismo fondo.
+   ===================================================================================== */
+let ofertaApp = null;
+addEventListener('beforeinstallprompt', ev => {
+  ev.preventDefault();   // sin el cartel del navegador: lo ofrecemos con un aviso propio
+  ofertaApp = ev;
+});
+addEventListener('appinstalled', () => { localStorage.ofertaApp = 9; });
+// en la barra propia, el titulo de la ventana no se ve: el encabezado avisa si la ventana esta activa (atenua un poco si no)
+if (navigator.windowControlsOverlay) {
+  const marcarWco = () => document.body.classList.toggle('con-wco', navigator.windowControlsOverlay.visible);
+  navigator.windowControlsOverlay.addEventListener('geometrychange', marcarWco);
+  marcarWco();
+}
+addEventListener('blur', () => document.body.classList.add('ventana-inactiva'));
+addEventListener('focus', () => document.body.classList.remove('ventana-inactiva'));
+
+// ---------- instalar como app: en la ventana suelta Brave no lo ofrece, asi que se abre una pestaña comun para eso ----------
+const pidioInstalar = new URLSearchParams(location.search).has('instalar');
+const conBarraPropia = () => matchMedia('(display-mode: window-controls-overlay)').matches;
+if (pidioInstalar) {
+  history.replaceState(null, '', '/');
+  musicaArrancada = true;   // esta pestaña es solo para instalar: sin musica de arranque
+  const ofrecer = () => aviso('Tocá «Instalar» y aceptá: se abre la app sin la barra de Windows. Después podés cerrar esta pestaña.',
+    { ms: 120000, accion: { texto: 'Instalar', fn: instalarApp } });
+  if (ofertaApp) ofrecer(); else addEventListener('beforeinstallprompt', () => setTimeout(ofrecer, 100), { once: true });
+}
+async function instalarApp() {
+  if (ofertaApp) {
+    const r = await ofertaApp.prompt?.().then(() => ofertaApp.userChoice).catch(() => null);
+    ofertaApp = null;
+    if (r?.outcome === 'accepted') { aviso('Listo. Desde ahora el acceso directo la abre como app.', { ms: 10000 }); if (pidioInstalar) setTimeout(() => window.close(), 2500); }
+    return;
+  }
+  try { await api('/api/ventana/instalar', {}); aviso('Se abrió Brave en una ventana común: tocá «Instalar» ahí.', { ms: 9000 }); }
+  catch (e) { fallo(e); }
+}
+if (!pidioInstalar && !conBarraPropia()) setTimeout(async () => {
+  const v = await api('/api/ventana').catch(() => null); if (!v) return;
+  const n = +(localStorage.ofertaApp || 0);
+  if (!v.instalada && n < 3) {
+    localStorage.ofertaApp = n + 1;
+    aviso('¿Sacamos la barra de Windows de arriba? Instalada como app, el encabezado pasa a ser la barra de la ventana.', { ms: 15000, accion: { texto: 'Instalar', fn: instalarApp } });
+  } else if (v.instalada && navigator.windowControlsOverlay && !navigator.windowControlsOverlay.visible && +(localStorage.ofertaFlecha || 0) < 2) {
+    localStorage.ofertaFlecha = +(localStorage.ofertaFlecha || 0) + 1;
+    aviso('Para esconder la barra de Windows: tocá una vez la flechita ˄ de arriba a la derecha.', { ms: 12000 });
+  }
+}, 2500);
+
+// el boton de actualizar, al terminar: un tilde, o "+N" si aparecieron juegos nuevos
+function marcarActualizado(n) {
+  const b = $('#btn-actualizar');
+  b.dataset.hecho = n ? '+' + n : '✓';
+  b.classList.remove('hecho'); void b.offsetWidth; b.classList.add('hecho');
+  clearTimeout(b._hecho); b._hecho = setTimeout(() => b.classList.remove('hecho'), n ? 2600 : 1600);
+}
+
+// La marca: al lado, tres cajas de juego en abanico; adelante, la portada del juego que pasa por el destacado
+// (cambia con un giro cuando cambia el juego). Tocandola se abre su ficha.
+function marcaIcono() {
+  let b = $('#marca-icono'); if (b) return b;
+  $('.marca-caja').insertAdjacentHTML('beforebegin', `<button type="button" id="marca-icono" class="marca-icono" aria-label="Ver la ficha del juego">
+    <span class="mi-caja mi-c"></span><span class="mi-caja mi-b"></span><span class="mi-caja mi-a"></span></button>`);
+  return $('#marca-icono');
+}
+const tapaCaja = j => !j ? '' : j.arte?.portada ? `url('${urlArte(j, 'portada')}')`
+  : `linear-gradient(160deg, hsl(${tono(j.nombre)} 55% 45%), hsl(${tono(j.nombre)} 50% 16%))`;
+function pintarIcono(j) {
+  const b = marcaIcono(); if (!j) return;
+  b.dataset.ficha = j.id; b.title = 'Ver la ficha de ' + j.nombre; b.setAttribute('aria-label', b.title);
+  const ids = rot.ids || [], k = Math.max(0, ids.indexOf(j.id));
+  const atras = [1, 2].map(d => estado.juegos.find(x => x.id === ids[(k + d) % (ids.length || 1)]) || j);
+  const [c, bb, a] = $$('.mi-caja', b);
+  const poner = () => { a.style.backgroundImage = tapaCaja(j); bb.style.backgroundImage = tapaCaja(atras[0]); c.style.backgroundImage = tapaCaja(atras[1]); };
+  if (!a.style.backgroundImage || MENOS_MOVIMIENTO) return poner();
+  a.classList.remove('gira'); void a.offsetWidth; a.classList.add('gira');
+  clearTimeout(b._giro); b._giro = setTimeout(poner, 300);   // la tapa cambia justo cuando la caja esta de canto
+}
+marcaIcono();

@@ -1,0 +1,296 @@
+/* Gestor de biblioteca: los toques y teclas de toda la pagina, y el latido que mantiene vivo el servidor.
+   Va despues de juegos y ficha, y antes de la musica: su click (que atiende cualquier boton) tiene que ir primero. */
+'use strict';
+
+/* ---------- acciones ---------- */
+async function alternarMod(input) {
+  const { juego } = estado.ficha;
+  const activar = input.checked, nombre = input.dataset.mod, ubic = input.dataset.ubic;
+  const fila = input.closest('.mod');
+  fila.classList.add('moviendo');
+  try {
+    await api('/api/mod', { id: juego.id, ubicacion: ubic, nombre, activar });
+    aviso(`${activar ? 'Activado' : 'Desactivado'}: ${nombre}. Se guardó una copia antes.`, {
+      accion: { texto: 'Deshacer', fn: () => api('/api/mod', { id: juego.id, ubicacion: ubic, nombre, activar: !activar }).then(refrescarMods).catch(fallo) },
+    });
+    await refrescarMods();
+  } catch (e) {
+    input.checked = !activar; fila.classList.remove('moviendo'); fallo(e);
+  }
+}
+async function refrescarMods() {
+  await recargarFicha();
+}
+
+async function copiar(boton) {
+  try {
+    await navigator.clipboard.writeText(boton.dataset.copiar);
+    boton.classList.add('hecho'); boton.innerHTML = icono('ok');
+    setTimeout(() => { boton.classList.remove('hecho'); boton.innerHTML = icono('copiar'); }, 1400);
+    aviso('Ruta copiada.', { ms: 1800 });
+  } catch { aviso('No se pudo copiar. Seleccioná la ruta con el mouse y apretá Ctrl+C.', { error: true }); }
+}
+
+async function subirArchivos(zona, archivos) {
+  const { juego } = estado.ficha;
+  for (const f of archivos) {
+    zona.textContent = `Instalando ${f.name}…`;
+    try {
+      await api(`/api/subir?id=${encodeURIComponent(juego.id)}&ubicacion=${encodeURIComponent(zona.dataset.soltar)}&nombre=${encodeURIComponent(f.name)}`, f);
+      aviso(`Instalado: ${f.name}`);
+    } catch (e) { fallo(e); }
+  }
+  await recargarFicha();
+}
+
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('[data-descartar], [data-arranque], button, [data-ficha]');
+  if (t && 'arranque' in t.dataset) {
+    ev.stopPropagation();
+    const si = marcarArranque(t.dataset.discoId, t.dataset.arranque);
+    refrescarListaSonando();   // si esta sonando una lista del amanecer, la toma ya
+    t.classList.toggle('si', si); t.setAttribute('aria-pressed', si);
+    t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+    return refrescarArranqueDisco(t.dataset.discoId);
+  }
+  if (t && 'descartar' in t.dataset) { ev.stopPropagation(); return controlReproductor('cerrar'); }
+  if (!t) { if (ev.target.id === 'ficha-fondo') cerrarFicha(); return; }
+  const j = estado.ficha?.juego;
+  if (t.dataset.ficha && musicaAbierta()) cerrarMusica();
+  if (t.dataset.ficha) return abrirFicha(t.dataset.ficha, t.dataset.fichaPestana || 'resumen');
+  if (t.dataset.disco) return musicaAbierta() ? irMusica('disco', t.dataset.disco, t.classList.contains('otro-disco')) : abrirDisco(t.dataset.disco);
+  if (t.dataset.musicaIr) return irMusica(t.dataset.musicaIr);
+  if ('musicaVolver' in t.dataset) return volverMusica();
+  if ('retomar' in t.dataset) return retomar();
+  if ('flotante' in t.dataset) return ponerFlotante(rep.vista === 'oculto');
+  if (t.dataset.buscarEn) return buscarMusica(t.dataset.buscarEn, t.dataset.q);
+  if (t.dataset.yt) return ytDesdeBusqueda(+t.dataset.yt);
+  if (t.dataset.albaTodo) {
+    albaTodo(t.dataset.albaTodo);
+    refrescarListaSonando();
+    const y = $('#musica').scrollTop; pintarDiscoMusica(t.dataset.albaTodo); $('#musica').scrollTop = y;
+    return;
+  }
+  if (t.dataset.playDisco) return playDisco(t.dataset.playDisco);
+  if ('playFondo' in t.dataset) return playFondo();
+  if (t.dataset.temaFondo) return playFondo(+t.dataset.temaFondo);
+  if ('modoAlba' in t.dataset) { rep.alba = !rep.alba; localStorage.albaMusica = rep.alba ? '1' : '0'; return refrescarPlay(); }
+  if (t.dataset.bajarMusica) {
+    try { await api('/api/bajar-musica', { id: t.dataset.bajarMusica }); aviso('Steam va a bajar la banda sonora. Cuando termine, tocá Actualizar.'); }
+    catch (e) { fallo(e); }
+    return;
+  }
+  if (t.dataset.mini) {
+    const que = t.dataset.mini; esconderMenuMini(true);
+    if (que === 'sacar') return ponerVista('oculto');
+    if (que === 'descartar') return controlReproductor('cerrar');
+    if (que === 'esquina') return ponerVista('mini');
+    if (que === 'barra') return ponerVista('barra');
+    return abrirMusica();
+  }
+  if (t.dataset.formato) { localStorage.formatoMusica = t.dataset.formato; return pintarDiscoMusica(t.dataset.discoId); }
+  if ('cerrarMusica' in t.dataset) return cerrarMusica();
+  if ('mostrarRep' in t.dataset) { ponerVista('barra'); return t.setAttribute('hidden', ''); }
+  if (t.dataset.tema) {
+    let k = +t.dataset.tema;
+    rep.lista = null;
+    if ('todo' in t.dataset) {
+      rep.disco = null;   // un disco nuevo: arranca el azar de cero
+      if (rep.azar) k = Math.floor(Math.random() * discoPorId(t.dataset.discoId).formatos[t.dataset.temaFormato].length);
+    }
+    return tocar(t.dataset.discoId, t.dataset.temaFormato, k);
+  }
+  if (t.dataset.rep) return controlReproductor(t.dataset.rep);
+  if (t.id === 'btn-disquito') return tironArriba ? (tironArriba = false) : rep.disco ? toqueMini('arriba') : (musicaAbierta() ? cerrarMusica() : abrirMusica());
+  if (t.id === 'rep-mini') { if (arrastre.recien) return (arrastre.recien = false); return toqueMini(); }
+  if (t.id === 'btn-historico') return cambiarModo();
+  if (t.id === 'btn-mas-antes') { estado.verAntes = !estado.verAntes; return pintar(false); }
+  if (t.id === 'btn-ver-ocultos') { estado.verOcultos = !estado.verOcultos; return pintar(false); }
+  if (t.dataset.instalar) return ocupado(t, () => instalarJuego(t.dataset.instalar, t.dataset.donde));
+  if (t.dataset.config) return ocupado(t, () => configurar(t.dataset.config, t.dataset.valor || ''));
+  if (t.dataset.video) return abrirVisor(+t.dataset.video, true);
+  if (t.dataset.ocultar) return ocupado(t, () => ocultarJuego(t.dataset.ocultar === '1'));
+  if (t.dataset.desinstalar) return ocupado(t, async () => {
+    const conMods = estado.ficha.mods.some(u => !u.soloVer && u.id !== 'workshop' && u.items.length
+      && j.instalacion && u.ruta.toLowerCase().startsWith(j.instalacion.toLowerCase()));
+    const ok = await confirmar(`¿Desinstalar ${j.nombre}?`, (conMods
+      ? 'Primero copio tus mods a MaguFiles\\Juegos\\Respaldos\\Mods, así se conservan. Si son pesados puede tardar un rato.\n\n' : '')
+      + (j.tienda === 'steam'
+        ? 'Después se abre la ventana de Steam para desinstalarlo. Steam te vuelve a preguntar antes de borrar nada.'
+        : 'Después se abre la lista de aplicaciones de Windows. Ahí buscás el juego y lo desinstalás vos.'), 'Seguir', true);
+    if (!ok) return;
+    if (conMods) aviso('Copiando tus mods…', { ms: 60000 });
+    const r = await api('/api/desinstalar', { id: t.dataset.desinstalar });
+    $$('.aviso').forEach(a => a.remove());
+    const copia = r.copia ? `Copié ${r.copia.cantidad} mods (${peso(r.copia.bytes)}) a Respaldos. ` : '';
+    aviso(copia + (r.modo === 'steam' ? 'Steam te va a preguntar si lo desinstala. Después tocá Actualizar.' : 'Buscá el juego en la lista de Windows. Después tocá Actualizar.'), {
+      ms: 9000, accion: r.copia ? { texto: 'Ver copia', fn: () => api('/api/carpeta', { ruta: r.copia.destino }).catch(fallo) } : null,
+    });
+  });
+  if (t.dataset.rotar) return rotar(+t.dataset.rotar, true);
+  if (t.dataset.conjuntoUsar) return ocupado(t, async () => {
+    const n = t.dataset.conjuntoUsar;
+    if (!await confirmar(`¿Usar «${n}»?`, 'Quedan activos solo los mods de ese conjunto; los demás pasan a desactivados. Antes se guarda una copia de toda la carpeta.', 'Usar este conjunto')) return;
+    const r = await api('/api/mc/conjunto', { accion: 'usar', nombre: n });
+    aviso(`«${n}»: ${r.prendidos} activados, ${r.apagados} desactivados.${r.faltan.length ? ` Faltan ${r.faltan.length} que ya no están: ${r.faltan.slice(0, 3).join(', ')}${r.faltan.length > 3 ? '…' : ''}.` : ''}`, { ms: 9000 });
+    await refrescarMods();
+  });
+  if (t.dataset.conjuntoBorrar) return ocupado(t, async () => {
+    await api('/api/mc/conjunto', { accion: 'borrar', nombre: t.dataset.conjuntoBorrar }); await cargarMinecraft();
+  });
+  if (t.dataset.modPapelera) return ocupado(t, async () => {
+    if (!await confirmar('¿Mandarlo a la Papelera?', `«${t.dataset.modPapelera}» va a la Papelera de Windows (se puede recuperar) y antes se guarda una copia en Respaldos.`, 'Mandar a la Papelera', true)) return;
+    await api('/api/mod/papelera', { id: j.id, ubicacion: t.dataset.ubic, nombre: t.dataset.modPapelera, activo: t.dataset.activo === '1' });
+    aviso(`A la Papelera: ${t.dataset.modPapelera}.`); await refrescarMods();
+  });
+  if (t.dataset.modrinth) return ocupado(t, async () => {
+    const r = await api('/api/modrinth/instalar', { proyecto: t.dataset.modrinth, tipo: estado.mrTipo || 'mod', version: estado.mc.version });
+    aviso(`Instalado: ${t.dataset.titulo} ${r.version}.`); await refrescarMods();
+  });
+  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); await api('/api/abrir', { id: t.dataset.jugar }); aviso('Abriendo el juego…'); });
+  if ('cerrar' in t.dataset) return cerrarFicha();
+  if (t.dataset.pestana) {
+    const cambiar = () => { estado.pestana = t.dataset.pestana; pintarFicha(false); };
+    return document.startViewTransition && !MENOS_MOVIMIENTO ? document.startViewTransition(cambiar) : cambiar();
+  }
+  if (t.dataset.copiar) return copiar(t);
+  if (t.dataset.captura) return abrirVisor(+t.dataset.captura);
+  if ('mezclarCapturas' in t.dataset) { elegirCapturas(); return pintarFicha(false); }
+  if (t.dataset.visorPaso) return mostrarCaptura(visor.i + +t.dataset.visorPaso);
+  if ('visorCerrar' in t.dataset) return $('#visor').close();
+  if ('visorFondo' in t.dataset) return ocupado(t, async () => {
+    const x = visor.lista[visor.i];
+    if (!await confirmar('¿Usarla como fondo de pantalla?', 'Se suma a tus fondos de Wallpaper Engine y se pone ahora. Después la podés cambiar o borrar desde la ventana de fondos.', 'Usar como fondo')) return;
+    aviso('Armando el fondo…', { ms: 20000 });
+    await api('/api/fondos/desde-captura', { id: estado.ficha.juego.id, n: x.n, video: !!x.video, poner: true });
+    $$('.aviso').forEach(a => a.remove()); aviso('Listo: es tu fondo de pantalla.');
+    fnd.lista = null; fotoFondoPuesto();   // la ventana de fondos y el boton de arriba la muestran ya
+  });
+  if ('visorCarpeta' in t.dataset) return api('/api/carpeta', { ruta: visor.lista[visor.i].ruta, seleccionar: true }).catch(fallo);
+  if ('editarOpinion' in t.dataset) return editarOpinion();
+  if ('cancelarOpinion' in t.dataset) return cancelarOpinion();
+  if ('guardarOpinion' in t.dataset) return guardarOpinion(t);
+  if (t.dataset.estrella) return elegirEstrella(+t.dataset.estrella);
+  if (t.dataset.carpeta) return api('/api/carpeta', { ruta: t.dataset.carpeta, seleccionar: 'seleccionar' in t.dataset }).catch(fallo);
+  if ('respaldar' in t.dataset) return ocupado(t, async () => {
+    t.lastChild.textContent = ' Guardando…';
+    const r = await api('/api/respaldar', { id: j.id });
+    aviso('Respaldo guardado: ' + r.respaldo.split('\\').pop());
+    await recargarFicha();
+  });
+  if (t.dataset.restaurar) {
+    const ok = await confirmar('¿Restaurar este respaldo?', `Las partidas de ${j.nombre} vuelven a como estaban en ese momento. Antes se guarda un respaldo de cómo están ahora.\n\nCerrá el juego antes de seguir.`, 'Restaurar');
+    if (ok) return ocupado(t, async () => { await api('/api/restaurar', { id: j.id, archivo: t.dataset.restaurar }); aviso('Partidas restauradas.'); await recargarFicha(); });
+    return;
+  }
+  if (t.dataset.papelera) {
+    const ok = await confirmar('¿Mandar a la Papelera?', `El respaldo «${t.dataset.papelera}» va a la Papelera de reciclaje. Lo podés recuperar desde ahí mientras no la vacíes.`, 'Mandar a la Papelera', true);
+    if (ok) return ocupado(t, async () => { await api('/api/respaldo/papelera', { id: j.id, archivo: t.dataset.papelera }); aviso('Respaldo en la Papelera.'); await recargarFicha(); });
+    return;
+  }
+  if (t.dataset.crear) {
+    const u = estado.ficha.mods.find(m => m.id === t.dataset.crear);
+    const ok = await confirmar('¿Crear la carpeta de mods?', `Se crea esta carpeta vacía:\n${u.ruta}\n\n${u.nota || ''}`, 'Crear carpeta');
+    if (ok) return ocupado(t, async () => { await api('/api/mod/crear-carpeta', { id: j.id, ubicacion: u.id }); aviso('Carpeta creada.'); await recargarFicha(); });
+    return;
+  }
+  if (t.dataset.respaldarCarpeta) return ocupado(t, async () => {
+    const r = await api('/api/mod/respaldar-carpeta', { id: j.id, ubicacion: t.dataset.respaldarCarpeta });
+    aviso('Copia guardada: ' + r.respaldo.split('\\').pop());
+    await recargarFicha();
+  });
+  if (t.dataset.mcfiltro) { estado.mcFiltro = t.dataset.mcfiltro; return pintarMinecraft(); }
+  if ('mcNoSirven' in t.dataset) { estado.mcVerNoSirven = !estado.mcVerNoSirven; return pintarMinecraft(); }
+  if (t.dataset.sug) {
+    const s = estado.sugerencias[+t.dataset.i];
+    return ocupado(t, async () => { await api('/api/sugerencia', { accion: t.dataset.sug, nombre: s.nombre, ruta: s.ruta }); await cargar(true); });
+  }
+  if (t.id === 'btn-actualizar') return ocupado(t, async () => {
+    const antes = new Set([...estado.juegos, ...(estado.ocultos || [])].map(j => j.id));
+    await cargar(true);
+    const n = estado.juegos.filter(j => !antes.has(j.id)).length;
+    marcarActualizado(n);
+    aviso(n ? `Lista actualizada: ${n} ${n === 1 ? 'juego nuevo' : 'juegos nuevos'}.` : 'Lista actualizada.');
+  });
+});
+
+document.addEventListener('change', ev => {
+  if (ev.target.matches('[data-mod]')) alternarMod(ev.target);
+  if (ev.target.id === 'mc-version') { estado.mcVersion = ev.target.value; cargarMinecraft(); }
+  if (ev.target.id === 'modrinth-tipo') { estado.mrTipo = ev.target.value; buscarModrinth(); }
+});
+
+document.addEventListener('dragover', ev => {
+  const z = ev.target.closest('[data-soltar]');
+  if (z) { ev.preventDefault(); z.classList.add('encima'); }
+});
+document.addEventListener('dragleave', ev => { ev.target.closest?.('[data-soltar]')?.classList.remove('encima'); });
+document.addEventListener('drop', ev => {
+  const z = ev.target.closest('[data-soltar]');
+  ev.preventDefault();
+  if (!z) return;
+  z.classList.remove('encima');
+  if (ev.dataTransfer.files.length) subirArchivos(z, [...ev.dataTransfer.files]);
+});
+
+$('#buscar').addEventListener('input', ev => { estado.busqueda = ev.target.value; filtrar(); pintarResultados(); });
+// Enter abre el primer juego que quedo a la vista; Esc borra y suelta el buscador
+$('#buscar').addEventListener('keydown', ev => {
+  const lis = $$('#resultados li[data-k]');
+  if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && lis.length) {
+    ev.preventDefault(); res.sel = (res.sel + (ev.key === 'ArrowDown' ? 1 : -1) + lis.length) % lis.length; marcarResultado();
+  } else if (ev.key === 'Enter') {
+    const li = lis[res.sel];
+    if (li) { ev.preventDefault(); elegirResultado(+li.dataset.k); }
+    else { const b = $('.estante .tapa:not([hidden]) [data-ficha]'); if (b && estado.busqueda.trim()) { ev.preventDefault(); b.click(); } }
+  }
+  else if (ev.key === 'Escape') { ev.target.value = ''; estado.busqueda = ''; filtrar(); pintarResultados(); ev.target.blur(); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.id === 'opinion-texto') {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); return guardarOpinion($('[data-guardar-opinion]')); }
+    if (ev.key === 'Escape') { ev.preventDefault(); return cancelarOpinion(); }
+    return;
+  }
+  if ($('#visor').open) {
+    if (ev.key === 'ArrowRight') mostrarCaptura(visor.i + 1);
+    if (ev.key === 'ArrowLeft') mostrarCaptura(visor.i - 1);
+    if (ev.key === '+' || ev.key === '=') zoomVisor(visor.z * 1.25);
+    if (ev.key === '-') zoomVisor(visor.z * 0.8);
+    return;
+  }
+  if (ev.key === 'Escape' && !$('#confirmar').open) cerrarFicha();
+  if (ev.key === '/' && document.activeElement.tagName !== 'INPUT') { ev.preventDefault(); $('#buscar').focus(); }
+  // atajos: solo si no estas escribiendo ni hay una ventana abierta
+  const tag = document.activeElement.tagName;
+  if (ev.ctrlKey || ev.altKey || ev.metaKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || $('dialog[open]')) return;
+  const hayMusica = !!audio.src;
+  if (ev.key === ' ' && hayMusica && tag !== 'BUTTON') { ev.preventDefault(); controlReproductor('play'); }
+  else if (ev.key === 'ArrowRight' && ev.shiftKey && hayMusica) { ev.preventDefault(); controlReproductor('sig'); }
+  else if (ev.key === 'ArrowLeft' && ev.shiftKey && hayMusica) { ev.preventDefault(); controlReproductor('ant'); }
+  else if (ev.key.toLowerCase() === 'u' && $('#ficha').hidden) {
+    const ult = [...estado.juegos].sort(ORDENES.ultima)[0];
+    if (ult) { ev.preventDefault(); abrirFicha(ult.id); }
+  }
+});
+$$('[data-filtro-estante]').forEach(b => b.addEventListener('click', () => { estado.filtro = localStorage.filtroEstante = b.dataset.filtroEstante; pintarControlesEstante(); filtrar(); reacomodar(); }));
+$('#orden-estante').addEventListener('change', ev => { estado.orden = localStorage.ordenEstante = ev.target.value; pintar(false); filtrar(); reacomodar(); });
+pintarControlesEstante();
+
+/* ---------- mantener vivo el servidor mientras la pagina esta abierta ---------- */
+const latido = () => api('/api/latido', {}).catch(() => {});
+latido();
+setInterval(latido, 20000);
+addEventListener('pagehide', () => navigator.sendBeacon('/api/adios?t=' + encodeURIComponent(TOKEN)));
+addEventListener('pageshow', latido);
+
+document.addEventListener('submit', ev => {
+  const bm = ev.target.closest('form[data-buscar-musica]');
+  if (bm) { ev.preventDefault(); return buscarMusica(bm.dataset.buscarMusica, bm.elements.q.value); }
+  const f = ev.target.closest('form[data-form]');
+  if (!f) return;
+  ev.preventDefault();
+  const valor = f.elements.valor.value.trim().replace(/^"|"$/g, '');
+  ocupado(f.querySelector('button:not([type=button])'), () => configurar(f.dataset.form, valor));
+});
+$('#visor').addEventListener('close', () => { const v = $('#visor-video'); v.pause(); v.removeAttribute('src'); v.load(); });

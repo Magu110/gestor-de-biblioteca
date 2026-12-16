@@ -1,0 +1,9 @@
+[Desktop Entry]
+# ejemplo: cambiá RUTA por la carpeta donde clonaste el repositorio y copialo a ~/.local/share/applications/
+Type=Application
+Name=Gestor de biblioteca
+Comment=Tus juegos, música y fondos en una sola página
+Exec=/RUTA/iniciar.sh
+Icon=/RUTA/app/web/icono-256.png
+Terminal=false
+Categories=Game;

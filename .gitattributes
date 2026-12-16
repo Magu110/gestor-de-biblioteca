@@ -1,0 +1,21 @@
+# finales de linea coherentes: en el repositorio todo queda en LF
+# (no se renormalizo nada de golpe: la regla se aplica a medida que cada archivo se vuelve a guardar)
+* text=auto eol=lf
+
+# lo que solo corre en Windows va con CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# el lanzador de Linux tiene que quedar en LF siempre
+*.sh text eol=lf
+*.desktop text eol=lf
+
+# binarios
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.zip binary

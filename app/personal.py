@@ -1,0 +1,141 @@
+"""Lo personal de cada juego: tu opinion con estrellas, los ajustes que podes cambiar a mano
+y las capturas de pantalla para la pestaña Capturas.
+
+- opiniones.json (en la carpeta del proyecto, NO en datos\\ porque eso es cache): {id: {texto, estrellas, fecha}}
+- ajustes.json   (en la carpeta del proyecto): numeros que se pueden cambiar a mano, ver "_ayuda" adentro."""
+import os, json, time, threading
+import detector
+
+ARCH_OPINIONES = os.path.join(detector.ADMIN, 'opiniones.json')
+ARCH_AJUSTES = os.path.join(detector.ADMIN, 'ajustes.json')
+AJUSTES_BASE = {
+    '_ayuda': {
+        'opinionCorta': 'Hasta cuantos caracteres una opinion se considera corta. Las cortas aparecen tambien '
+                        'arriba en la ficha, debajo del nombre del juego; las largas, solo en la pestaña Opinion.',
+        'estrellas': 'Cuantas estrellas tiene la calificacion.',
+        'capturasVistaPrevia': 'Cuantas capturas (elegidas al azar) se muestran en la pestaña Capturas.',
+        'cuentaSteam': 'Numero de tu cuenta de Steam (la carpeta de Steam\\userdata). Las horas y fechas salen solo de esa cuenta, '
+                       'para no mezclar los juegos de otras personas de la familia de Steam. 0 = la que tiene la sesion iniciada.',
+    },
+    'opinionCorta': 140,
+    'estrellas': 7,
+    'capturasVistaPrevia': 5,
+    'cuentaSteam': 0,
+}
+IMAGENES = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')
+VIDEOS = ('.mp4', '.webm', '.mkv', '.mov')
+_lock = threading.Lock()
+
+
+def _leer(ruta, defecto):
+    try:
+        with open(ruta, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defecto
+
+
+def _escribir(ruta, datos):
+    tmp = ruta + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(datos, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, ruta)
+
+
+# ---------- ajustes ----------
+def ajustes():
+    a = _leer(ARCH_AJUSTES, None)
+    if not isinstance(a, dict):
+        _escribir(ARCH_AJUSTES, AJUSTES_BASE)   # la primera vez lo crea, para que se pueda editar a mano
+        a = {}
+    r = {k: v for k, v in AJUSTES_BASE.items() if k != '_ayuda'}
+    for k in r:
+        if isinstance(a.get(k), int) and a[k] > 0:
+            r[k] = a[k]
+    return r
+
+
+# ---------- opiniones ----------
+def opiniones():
+    o = _leer(ARCH_OPINIONES, {})
+    return o if isinstance(o, dict) else {}
+
+
+def guardar_opinion(jid, texto, estrellas):
+    maximo = ajustes()['estrellas']
+    texto = str(texto or '').strip().replace('\r\n', '\n')
+    if len(texto) > 5000:
+        raise ValueError('La opinión es muy larga (máximo 5000 caracteres).')
+    try:
+        estrellas = int(estrellas or 0)
+    except (TypeError, ValueError):
+        raise ValueError('Las estrellas tienen que ser un número.')
+    if not 0 <= estrellas <= maximo:
+        raise ValueError(f'Las estrellas van de 0 a {maximo}.')
+    with _lock:
+        o = opiniones()
+        if not texto and not estrellas:
+            o.pop(jid, None)
+            nueva = None
+        else:
+            nueva = {'texto': texto, 'estrellas': estrellas, 'fecha': int(time.time())}
+            o[jid] = nueva
+        _escribir(ARCH_OPINIONES, o)
+    return nueva
+
+
+# ---------- capturas ----------
+_cache_capturas = {}   # jid -> (momento, resultado): la lista se arma de nuevo como mucho cada 60 s
+
+
+def capturas(j):
+    """Lista de capturas del juego, de la mas nueva a la mas vieja. Solo lee nombres y fechas
+    (como abrir la carpeta en el Explorador): no abre ni mide las imagenes."""
+    c = _cache_capturas.get(j['id'])
+    if c and time.time() - c[0] < 60:
+        return c[1]
+    vistos, imgs, lista_videos = set(), [], []
+    for base in j.get('capturas') or []:
+        # una carpeta, o un archivo suelto (los de Xbox Game Bar y videos anotados a mano)
+        recorrido = [(os.path.dirname(base), [], [os.path.basename(base)])] if os.path.isfile(base) else os.walk(base)
+        for raiz, carpetas, archivos in recorrido:
+            carpetas[:] = [d for d in carpetas if d.lower() != 'thumbnails']   # miniaturas de Steam: repetidas y chicas
+            for a in archivos:
+                ext = os.path.splitext(a)[1].lower()
+                p = os.path.join(raiz, a)
+                if ext in VIDEOS:
+                    if os.path.normcase(p) not in vistos:
+                        vistos.add(os.path.normcase(p))
+                        try:
+                            st = os.stat(p)
+                            lista_videos.append({'ruta': p, 'fecha': int(st.st_mtime), 'bytes': st.st_size})
+                        except OSError:
+                            pass
+                    continue
+                if ext not in IMAGENES:
+                    continue
+                clave = os.path.normcase(p)
+                if clave in vistos:
+                    continue
+                vistos.add(clave)
+                try:
+                    st = os.stat(p)
+                except OSError:
+                    continue
+                imgs.append({'ruta': p, 'fecha': int(st.st_mtime), 'bytes': st.st_size})
+    imgs.sort(key=lambda x: x['fecha'], reverse=True)
+    hub = os.path.join(detector.CAPTURAS_JUEGOS, j['nombre'])
+    carpeta = hub if os.path.isdir(hub) else ((j.get('capturas') or [None])[0])
+    lista_videos.sort(key=lambda x: x['fecha'], reverse=True)
+    r = {'imagenes': imgs, 'total': len(imgs), 'videos': len(lista_videos), 'lista_videos': lista_videos, 'carpeta': carpeta}
+    _cache_capturas[j['id']] = (time.time(), r)
+    return r
+
+
+def resumen_capturas(j):
+    c = capturas(j)
+    n = ajustes()['capturasVistaPrevia']
+    # todas (solo ruta y fecha, hasta 3000): la pagina elige cuales mostrar, al azar, y puede mezclar de nuevo
+    return {'total': c['total'], 'videos': c['videos'], 'carpeta': c['carpeta'], 'muestra': n,
+            'lista_videos': [{'n': i, 'ruta': x['ruta'], 'fecha': x['fecha'], 'bytes': x['bytes']} for i, x in enumerate(c['lista_videos'][:60])],
+            'todas': [{'n': i, 'ruta': x['ruta'], 'fecha': x['fecha']} for i, x in enumerate(c['imagenes'][:3000])]}

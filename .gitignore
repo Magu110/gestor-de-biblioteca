@@ -1,0 +1,20 @@
+# Datos personales: nunca al repositorio
+datos/
+cache/
+Informes/
+ajustes.json
+catalogo.json
+catalogo.json.anterior
+opiniones.json
+horas-extra.json
+*.anterior
+
+# Windows y Python
+desktop.ini
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Pruebas
+pruebas/salida/
+node_modules/

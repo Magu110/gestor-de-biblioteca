@@ -1,0 +1,532 @@
+# Administrador de juegos: guía técnica
+
+Este documento sirve para retomar el proyecto: cómo está armado, de qué depende, qué se cambió y cómo probarlo.
+
+- Para usarlo: `README.md`.
+- Para saber dónde quedó: `ESTADO.md`.
+- Para ver lo que falta y las ideas: `PENDIENTES.md`.
+
+## Reglas del usuario (no negociables)
+
+- No mover carpetas de instalación, partidas ni mods: los juegos y los launchers las buscan en su ruta exacta.
+- No borrar archivos de juegos sin preguntar. Lo único que se borra son respaldos propios, y van a la Papelera.
+- Todo en español (rioplatense, "vos") y fácil de usar.
+- La PC se recalienta (el SSD calienta). Por eso:
+  - nada de recorridos pesados del disco;
+  - como máximo un Edge invisible a la vez;
+  - el trabajo pesado se deja para después.
+- Puede haber otras sesiones de Claude editando los mismos archivos (sobre todo `armar-juegos.ps1`). Releé el archivo antes de reescribirlo. Las versiones viejas quedan en `~\.claude\file-history\`.
+
+## Dependencias
+
+| Qué | Dónde | Para qué |
+|---|---|---|
+| Python 3.14 | `C:\Python314\` (`pythonw.exe` para abrir sin consola) | Servidor y detección. Solo usa la biblioteca estándar. |
+| Pillow (PIL) | instalado en ese Python | Solo `app\armar_portadas.py` y `generar_iconos.py`. El servidor no lo necesita. |
+| Brave (o Edge si no está) | `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe` | Abre la página en modo app (`--app`). Ver `abrir_ventana` en `servidor.py`. |
+| PowerShell 5.1 | el que trae Windows | `instalar-accesos.ps1`, `armar-juegos.ps1`, `poner-icono.ps1`. |
+| Node 24 | opcional | Solo para capturas de prueba: `captura.mjs`, que maneja Edge por CDP. Estaba en el scratchpad de la sesión: si se perdió, se rehace. |
+| Biblioteca de íconos | `%USERPROFILE%\Atención del dispositivo\Personalización del dispositivo\Iconización\` | `Iconos\*.ico`, `Iconos\generar_iconos.py`, `Scripts\poner-icono.ps1`, `Scripts\armar-juegos.ps1`, `Logs\Registro de iconizacion.csv`. |
+
+No hay `pip install` ni `npm install`: el servidor es stdlib puro.
+
+## Estructura
+
+```
+Administrador de juegos\
+  catalogo.json          lista de juegos: lo que no se puede adivinar (partidas, mods, capturas, arte)
+  opiniones.json         opinión y estrellas por id de juego ({texto, estrellas, fecha}). NO es caché: no borrar
+  ajustes.json           números que el usuario cambia a mano (opinionCorta, estrellas, capturasVistaPrevia), con "_ayuda"
+  instalar-accesos.ps1   crea "Administrador de juegos.lnk" en el escritorio y en MaguFiles\Juegos (ícono administrador-juegos.ico)
+  README.md / ESTADO.md / PENDIENTES.md / DESARROLLO.md
+  Informes\              informe del 2026-12-08 (falta el PDF)
+  datos\                 caché: se puede borrar
+    cache-tamanos.json   tamaños medidos de carpetas
+    supercarpeta.json    huella del estado de MaguFiles\Juegos
+    arte\<id>\           portadas bajadas una vez (library_600x900.jpg, library_hero.jpg, logo.png); _web\ = logos de Wikipedia
+    servidor.log         errores
+  app\
+    servidor.py  detector.py  steam.py  arte.py  mods.py  minecraft.py  respaldos.py  personal.py  armar_portadas.py
+    web\index.html  web\estilo.css  web\*.js (11 scripts, en este orden: base.js, juegos.js, ficha.js, acciones.js, musica.js, reproductor.js, youtube.js, spotify.js, fondos.js, encabezado.js, app.js)
+```
+
+Fuera del proyecto, lo que usa o arma:
+
+- `MaguFiles\Juegos\`: la supercarpeta. Tiene una carpeta de accesos `.lnk` por juego y `LEEME.txt`.
+- `MaguFiles\Juegos\Respaldos\`: zips de partidas y mods, más `Registro de cambios.csv`.
+- `Pictures\Capturas de juegos\`: accesos a las capturas de cada juego.
+
+## Cómo funciona cada parte
+
+### servidor.py
+
+- `ThreadingHTTPServer` en `127.0.0.1:47820`.
+- **Seguridad:**
+  - token por sesión, que se inyecta en el HTML (`__TOKEN__`) y se exige en el encabezado `X-Token`;
+  - chequeo del encabezado Host.
+- **Ciclo de vida:**
+  - la página manda un latido cada 20 s y `sendBeacon('/api/adios')` al cerrarse;
+  - sin latido, el servidor se apaga solo.
+- **Banderas:**
+  - `--siempre`: no se apaga solo;
+  - `--sin-ventana`: no abre Edge.
+- **Rutas GET:** `/`, `/web/*`, `/arte/<jid>/<clase>`, `/mc-icono`, `/api/juegos[?refrescar=1]`, `/api/juego`, `/api/minecraft`, `/api/registro`.
+- **Rutas POST:** `/api/adios`, `/api/latido`, `/api/cerrar`, `/api/subir`, `/api/abrir`, `/api/carpeta`, `/api/mod`, `/api/mod/crear-carpeta`, `/api/mod/respaldar-carpeta`, `/api/respaldar`, `/api/restaurar`, `/api/respaldo/papelera`, `/api/sugerencia`.
+- `/api/carpeta` abre en el Explorador solo rutas que estén en una lista permitida: las del juego, las capturas y `CAPTURAS_JUEGOS`.
+- **Supercarpeta automática** (`revisar_supercarpeta`, llamada al final de `juegos()`):
+  1. calcula un SHA1 de `detector.datos_supercarpeta(lista)` y lo compara con `datos\supercarpeta.json`;
+  2. si no hay archivo previo, solo guarda la huella;
+  3. si cambió, corre `armar-juegos.ps1` en un hilo de fondo, guarda la huella nueva y anota "supercarpeta al día" en el registro;
+  4. deja un aviso ("se sumó X; se quitó Y") que `/api/juegos` entrega **una sola vez** dentro de `supercarpeta: {trabajando, aviso}`.
+
+### detector.py
+
+- **Fuentes de juegos:**
+  - **Steam:** vía `steam.py`.
+  - **Xbox/Microsoft Store:** carpeta `C:\XboxGames`, con el AUMID de `Get-StartApps` para abrirlos.
+  - **GOG:** registro de Windows.
+  - **Epic:** manifests.
+  - **`catalogo.json`:** el resto.
+- **Tokens de ruta en el catálogo:**
+
+  | Token | Ruta |
+  |---|---|
+  | `{U}` | perfil del usuario |
+  | `{D}` | Documentos |
+  | `{SG}` | Saved Games |
+  | `{R}` | Roaming |
+  | `{L}` | Local |
+  | `{LL}` | LocalLow |
+  | `{SC}` | `steamapps\common` |
+  | `{OT}` | otros |
+  | `{IMG}` | Imágenes |
+  | `{CJ}` | Capturas de juegos |
+  | `{VC}` | `Videos\Captures` |
+
+  Ver `TOKENS` en el código.
+- **Mods sugeridos por motor** (`mods_por_motor`):
+  - Unreal → `<juego>\Content\Paks\~mods`;
+  - Unity → `BepInEx\plugins`;
+  - lo desactivado va a `_mods_desactivados`.
+- **Restos:** un juego de Steam que Steam ya no tiene instalado, pero cuya carpeta sigue en `common`. La interfaz solo lo muestra si pesa más de 10 MB.
+- **Sugerencias de partidas:** carpetas con nombre de juego (solo por nombres de exe) que no están en el catálogo. Lo descartado queda en `sugerenciasDescartadas`.
+- **Arte** (`rutas_arte`), en orden de búsqueda:
+  1. caché de Steam;
+  2. `datos\arte\<arte|appid|jid>`;
+  3. la última captura como fondo;
+  4. si no hay nada, la tapa de color con la inicial (`imagenTapa` en `app.js`).
+- **Tamaños:** se cachean en `cache-tamanos.json` y se miden en segundo plano. Mientras miden, la página reintenta cada 3,5 s.
+- **Línea de comandos:** `python detector.py --json` imprime `datos_supercarpeta()`. Es lo que lee `armar-juegos.ps1`.
+
+### arte.py
+
+Baja de Steam las portadas, fondos y logos que faltan, una sola vez por juego.
+- Corre en segundo plano, una vez por arranque del servidor (`servidor._bajar_arte`). Cuando termina, la lista se vuelve a armar en el próximo pedido.
+- **Qué juegos:** los que no tienen portada o fondo. Usa el número de Steam del juego, y si no tiene, lo busca por nombre en `appinfo.vdf`, solo entre los de tipo `game`.
+- **De dónde:** el arte nuevo tiene un código (`library_assets_full` en `appinfo.vdf`) y está en `shared.steamstatic.com/store_item_assets`. El viejo tiene nombre fijo y está en `cdn.cloudflare.steamstatic.com`. Si el juego tiene `parent`, prueba también con el arte del juego padre.
+- **Dónde lo guarda:** `datos\arte\<id del juego>\`, con los nombres que espera `steam.portadas()`.
+- `datos\arte\_intentados.json` anota cada intento: no se vuelve a probar el mismo juego hasta dentro de 30 días.
+
+### steam.py
+
+Solo lee archivos de Steam, nunca escribe.
+
+- **`appmanifest_*.acf`:** `SizeOnDisk` y `LastPlayed`.
+- **`localconfig.vdf`** de las 2 cuentas: `LastPlayed` y `Playtime`.
+- **`appinfo.vdf` binario v29** (magic `0x07564429`), con tabla de strings: nombres de juegos.
+- **Portadas:** `appcache\librarycache\<appid>\` (`library_600x900.jpg`, `library_hero.jpg`, `logo.png`). A veces están en subcarpetas con hash.
+
+### mods.py
+
+- **Activar o desactivar:** mueve el archivo entre la carpeta de mods y la de desactivados *del mismo juego*. Antes hace un zip en `Respaldos`.
+- **Origen:** queda anotado en `.origen-mods.json`, un archivo oculto.
+- **Lo desactivado a mano sin origen:** se asigna solo si una única ubicación con filtro lo acepta. Si no, va a "Guardados a mano", que es solo para ver.
+- **Protegidos:** `modloader.asi`, `CLEO.asi`, `cleo_redux.asi`. Las ubicaciones `soloVer` tampoco se tocan.
+- **Minecraft:** lee `fabric.mod.json`, `quilt.mod.json` y `mods.toml` dentro del `.jar`, junto con su ícono.
+
+### minecraft.py
+
+- Lee versiones y perfiles del launcher, y la versión actual.
+- `compatible(spec, version)` compara rangos semver.
+- `evaluar()` devuelve `si`, `no`, `dudoso` o `None`. Es "dudoso" cuando el nombre del archivo indica otra versión *mayor* (por ejemplo, un mod de 1.x en 26.x).
+- Avisa de mods repetidos por id.
+
+### personal.py
+
+- **Ajustes:** `ajustes()` lee `ajustes.json` (y lo crea con `AJUSTES_BASE` si falta), ignorando valores que no sean enteros positivos.
+- **Opiniones:** `guardar_opinion(id, texto, estrellas)` valida (máx. 5000 caracteres, estrellas de 0 al máximo) y escribe de forma atómica (`.tmp` + `os.replace`). Texto vacío y 0 estrellas borra la entrada.
+- **Capturas:** `capturas(j)` recorre las carpetas `j['capturas']` sin entrar en `thumbnails`, junta imágenes (sin repetir), cuenta videos y ordena por fecha. Se cachea 60 s por juego. La carpeta del botón "Ver todas" es `Imágenes\Capturas de juegos\<juego>` si existe.
+- **Rutas del servidor:**
+  - `GET /captura?id=&n=&t=<token>`: el token va en la dirección porque `<img>` no manda encabezados. Solo sirve las imágenes de esa lista, por número, nunca una ruta libre.
+  - `POST /api/opinion {id, texto, estrellas}`.
+  - `/api/juegos` devuelve también `opiniones` y `ajustes`; `/api/juego` devuelve `capturas` (resumen) y `opinion`.
+
+### respaldos.py
+
+- **Raíz:** `MaguFiles\Juegos\Respaldos`. Las carpetas nuevas se iconizan con `poner-icono.ps1`.
+- **Formato:** un zip con un `respaldo.json` de índice adentro.
+- **Restaurar:** primero guarda un respaldo "antes de restaurar" y nunca borra archivos extra.
+- **Papelera:** `SHFileOperationW` con `FOF_ALLOWUNDO`.
+- **Registro:** `Registro de cambios.csv`, separado por `;`.
+
+### Página (app\web)
+
+- **Letras:** Bahnschrift condensada para títulos, Segoe UI para texto.
+- **Tema oscuro:** `--noche #0d1630`, `--acento #3ee6a8` (verde), `--violeta #a78bfa`, `--azul #5aa9ff`.
+- **Animaciones:**
+  - una sola al cargar, que "reparte" las tapas;
+  - View Transitions para abrir la ficha;
+  - se respeta `prefers-reduced-motion`.
+- **Partes:** destacado (último jugado), barra del disco, sugerencias, estantes de instalados y desinstalados, ficha con pestañas (Carpetas, Partidas, Mods, Historial).
+- **Enlace directo:** `#<id>/<pestaña>`.
+- **Botones:** un solo botón, **Actualizar**, que llama a `/api/juegos?refrescar=1`.
+
+### armar-juegos.ps1 (fuera del proyecto)
+
+- Corre `python detector.py --json` y arma `MaguFiles\Juegos\<juego>\`, con accesos a:
+  - Instalación;
+  - Restos de instalación;
+  - Partidas y configuración;
+  - Mods;
+  - Respaldo viejo;
+  - Capturas.
+- También arma `Pictures\Capturas de juegos` y los accesos generales de Steam y Xbox Game Bar.
+- Quita carpetas que solo tengan `.lnk` o `desktop.ini`, salvo `Respaldos`.
+- Escribe `LEEME.txt`.
+
+## Cosas a tener en cuenta
+
+- **Codificación:**
+  - Los `.ps1` deben quedar en UTF-8 **con BOM**, porque PowerShell 5.1 rompe las tildes sin él.
+  - Para correr el detector desde PowerShell hay que usar `[Console]::OutputEncoding=UTF8`.
+- **Escritura de archivos:** los heredocs de bash colapsan las barras invertidas. Los archivos con rutas de Windows se escriben con Write o Edit.
+- **Pruebas con comillas:** probar la API con scripts de Python, no con `curl` y comillas anidadas.
+- **Partidas de Xbox/Microsoft Store:** están en `%LOCALAPPDATA%\Packages\<pkg>\SystemAppData\wgs`, en un contenedor con nombres raros. Se pueden respaldar tal cual, pero no se pueden copiar directo a Steam. Ver `PENDIENTES.md`.
+- **Rendimiento (la PC calienta):**
+  - Nada de animaciones en bucle ni `backdrop-filter` sobre zonas grandes: obligan a la placa de video a redibujar todo el tiempo, y se notaba hasta en el mouse dentro de otros programas.
+  - Para redibujar, usar `poner(el, html)`, que solo toca el DOM si el HTML cambió. Mientras mide pesos, la página vuelve a pedir datos cada 3,5 s.
+- **Portadas de Steam por internet:** `https://cdn.cloudflare.steamstatic.com/steam/apps/<id>/<archivo>`. Para verificar un id: `store.steampowered.com/api/appdetails?appids=<id>`.
+
+## Cómo probar
+
+```
+cd "%USERPROFILE%\MaguFiles\Proyectos\Administrador de juegos\app"
+python servidor.py --sin-ventana --siempre
+```
+
+1. Sacá el token del HTML de `http://127.0.0.1:47820/` (`<meta name="token" content="...">`).
+2. Llamá a la API con el encabezado `X-Token`.
+3. Para cerrar el servidor: POST `/api/cerrar`, con el token.
+
+Para revisar la sintaxis sin abrir nada:
+
+- Python: `python -m py_compile app\*.py`;
+- JavaScript: `node --check` sobre cada `app\web\*.js`; la batería completa es `node pruebas/correr.mjs` (ver `pruebas/LEEME_PRUEBAS.md`);
+- PowerShell: `[scriptblock]::Create((Get-Content -Raw -Encoding UTF8 archivo.ps1))`.
+
+## Historial de cambios
+
+### 08/12/2026
+
+1. **Base:**
+   - detección en Steam, Xbox, GOG y Epic, más el catálogo;
+   - peso y última vez jugado;
+   - abrir juegos;
+   - respaldos (hacer, restaurar y mandar a la Papelera);
+   - mods (activar y desactivar con zip, deshacer, arrastrar para instalar, protegidos);
+   - Minecraft (compatibilidad por versión y mods repetidos).
+2. **Se movió el proyecto:** pasó de `MaguFiles\Juegos\Administrador` a `MaguFiles\Proyectos\Administrador de juegos`.
+3. **`armar-juegos.ps1`:** ahora usa el detector, y se recuperó la parte de Capturas de juegos (que había pisado otra sesión) pasándola a `catalogo.json`.
+4. **Arreglos de detección:**
+   - sugerencias falsas (`speech`, `modloader`);
+   - restos de 365 B por culpa de `desktop.ini`;
+   - Twilight Forest de 1.19.2 marcado como compatible, que llevó a la regla "dudoso";
+   - items de GTA sin origen, que pasaron a solo lectura.
+5. **Accesos, documentación e informe:** accesos directos, `LEEME.md`, el informe y su fila en el índice de Atención del dispositivo.
+6. **Portadas para todos:**
+   - campo `arte` en el catálogo, con descarga única a `datos\arte`;
+   - Minecraft, Hytale y Fortnite armados con `armar_portadas.py`;
+   - The Witcher 2 (20920) y Fallout 3 (22370) pasaron a Steam;
+   - se sumó Jackbox Party Starter.
+7. **Tema oscuro:** azul, violeta y verde, en lugar del violeta con naranja.
+8. **Un solo botón "Actualizar":** la supercarpeta se rehace sola por huella. Probado: avisa una vez y anota en el registro.
+9. **Ícono propio para el acceso directo:** `administrador-juegos.ico`, con el color "indigo" de `generar_iconos.py`, para distinguirlo de los otros íconos del escritorio.
+
+### 09/12/2026
+
+- Se escribió este documento.
+- La ventana se abre con **Brave** (Edge queda de respaldo).
+- Barra de título del color del fondo (`<meta name="theme-color" content="#0d1630">`).
+- Ícono de la ventana: `web\icono-32.png` y `web\icono-256.png`, sacados del mismo dibujo que `administrador-juegos.ico`.
+- Letras nuevas, guardadas en `app/web/fuentes/` (licencia OFL, sin internet): **Unbounded** para la marca y los títulos de sección (`--f-marca`) y **Fraunces** en cursiva para lo personal, como "Lo último que jugaste" y las futuras opiniones (`--f-voz`). El servidor manda los `.woff2` como `font/woff2`.
+- Barra superior: buscador más corto (300 px) y Actualizar convertido en un botón redondo, solo con el ícono, pegado al buscador. Mientras trabaja, el ícono gira.
+- **Pestaña Capturas:** las 5 más nuevas en una grilla (la primera grande) y un visor a pantalla completa con zoom (rueda, doble clic, teclas + y -), arrastre, flechas, y un botón para mostrar el archivo en su carpeta. Pesa poco: solo lista nombres y fechas, y carga 5 imágenes al abrir la pestaña.
+- **Opinión y estrellas** (0 a 7), con la letra Fraunces cursiva en `--voz` (#e6e0ff), y las estrellas del mismo color:
+  - en la portada de "Lo último que jugaste": cita abajo a la derecha, con un degradado oscuro solo detrás;
+  - arriba en la ficha: estrellas, más la opinión si es corta (`ajustes.opinionCorta`). Se esconde con `.ficha.viendo-opinion`;
+  - en las tapas: solo las estrellas llenas, en columna arriba a la derecha (`.tapa-estrellas`);
+  - pestaña Opinión: lapicito abajo a la izquierda, editor con contador de caracteres que avisa si es corta o larga, Ctrl+Enter guarda y Esc cancela. Las estrellas aparecen de a una con una animación (`brillar`).
+- **Arreglo:** en Windows, `SO_REUSEADDR` dejaba prender varios servidores en el mismo puerto (encontré 4 viejos andando). Ahora `Servidor` lo apaga: si el administrador ya está abierto, solo se muestra la ventana. Con `--sin-ventana` tampoco abre ventana en ese caso.
+- **Más liviana (tarde del 09/12):**
+  - La imagen grande de arriba ya no se mueve sin parar: hace un solo acercamiento al cargar (`asentar`).
+  - Se sacaron todos los `backdrop-filter`: la barra de arriba, el fondo de la ficha, los sellos y las fechas de las capturas.
+  - `pintar()` ya no rehace las tapas en cada consulta mientras mide pesos (antes se perdían clics). La portada grande solo actualiza sus números si el juego y la opinión no cambiaron.
+- **Cabecera:**
+  - El logo es el ícono del acceso directo (`icono-256.png`) más "Juegos" en Unbounded 600, en color liso, sin degradado.
+  - El buscador mide 220px.
+  - Se sacó el texto "Lo último que jugaste", que queda solo como `aria-label`.
+- **Portada que rota (noche del 09/12):**
+  - Rota entre lo último que jugaste y los 5 que más jugás, cada 9 s (`ROTAR_MS`).
+  - El puntaje es `(minutos + 60) × 0,5^(días sin jugar / 30)`: las horas pierden la mitad del peso cada 30 días. Si el último jugado está entre los 5, son 5 en total; si no, son 6.
+  - Encima del logo hay unos puntos que se pueden tocar y un texto con el motivo: "Lo último que jugaste", "Lo venís jugando seguido" (jugado en los últimos 14 días) o "De los que más jugaste".
+  - La rotación se frena con el mouse encima, con el foco adentro, con la ficha abierta, con la ventana oculta o con la portada fuera de la pantalla (`IntersectionObserver`). Si Windows pide menos movimiento, no rota sola.
+  - Antes de cambiar, carga la imagen siguiente (`img.decode()`), y el fondo nuevo entra fundiéndose sobre el anterior (`.fondo.entra`).
+  - Lo demás entra con la clase `.entrando`, que se quita a los 1,4 s, para que la actualización de números no repita las animaciones.
+- **Marca:** vuelve el degradado de antes, ahora repartido letra por letra (`armarMarca()` mide cada letra y ajusta `--x` y `--ancho`). Las letras entran con el mismo rebote de las estrellas, y al pasar el mouse hacen una ola.
+- **Más animaciones de una sola vez**, todas con el rebote de `brillar`:
+  - las tapas se reparten con un pequeño rebote;
+  - las estrellas y el sello de Mods de cada tapa aparecen después de su tapa;
+  - los avisos suben rebotando;
+  - el ícono de "copiado" hace pop.
+  - Ninguna queda en bucle.
+- **Juegos que Steam recuerda (noche del 09/12):**
+  - `detector.detectar()` tiene un paso 3: todo lo que figura con horas o con última vez en `localconfig.vdf` y no está ya detectado se suma con `solo_steam: True`.
+  - Solo entra lo de tipo `game` en `appinfo.vdf`. Spacewar (480) se ignora con `NO_SON_JUEGOS`.
+  - Fueron 227 juegos, como Borderlands 2, Metro 2033 y Dishonored. Casi todos tienen portada en `librarycache`.
+  - `datos_supercarpeta()` los saltea, así que no llevan accesos directos.
+  - En la página van en el estante "Jugaste antes", ordenados por horas: se ven 18, el botón muestra el resto y la búsqueda encuentra todos (`body.buscando`).
+  - Detectar sigue tardando alrededor de 1 s: `appinfo.vdf` pesa 4 MB.
+- **Instalados:** se saltean las apps de Steam de tipo `music`, `tool`, `dlc`, `video` y `config`. La banda sonora de Silksong aparecía como juego.
+- **Nombres:** `steam._texto()` lee los nombres viejos en Windows-1252 si no son UTF-8. Por ejemplo, el ® de Far Cry® 3.
+- **Modo histórico:**
+  - Al tocar el título "Juegos" (`#btn-historico`), la portada rota entre los 10 con más horas (instalados o no) y los que tienen 5 estrellas o más (70% de `ajustes.estrellas`).
+  - El orden se mezcla al azar cada vez que se activa y se respeta mientras el grupo no cambie.
+  - Se guarda en `localStorage.modoHistorico`.
+  - Debajo del título dice "Modo histórico", y el degradado corre sin parar por las letras (`fluir`). Es lo único en bucle de la página, y son 6 letras.
+  - Cada letra es `.letra` (rebote y ola) con `.tinta` adentro (degradado): así las dos animaciones no se pisan.
+  - En la portada, los juegos sin instalar muestran "Sin instalar" en vez del peso, y no tienen botón Jugar.
+- **La opinión de la portada** lleva a la ficha, en la pestaña Opinión (`data-ficha-pestana`), sin estilo de botón.
+- **Botón Jugar:** el triángulo trae aire propio a la izquierda dentro del ícono. Con `.boton.grande:has(> svg)` queda más angosto a la izquierda y con menos separación.
+- **Para probar sin cortar la ventana abierta:** `servidor.PUERTO = 47821` antes de `servidor.main()`. Ojo: ese servidor también puede rehacer la supercarpeta.
+- **Solo tu cuenta de Steam (familia de Steam):**
+  - En `userdata` había otra cuenta de otra persona de la familia. `historial()` sumaba las dos.
+  - Ahora `steam.historial(cuenta)` lee una sola: `ajustes.json` → `cuentaSteam`, fijada en tu número de cuenta. Con 0, usa la que tiene la sesión iniciada (`steam.cuentas()` lee `config/loginusers.vdf`).
+  - Las capturas de Steam (`760\remote`) también salen solo de esa cuenta.
+  - Con esto, "Jugaste antes" pasó de 227 a 102 juegos.
+- **Ocultar juegos:**
+  - Botón en la pestaña Historial. `POST /api/ocultar {id, ocultar}` guarda el id en `catalogo.json` → `ocultos`. El detector marca `oculto: true` y la página los separa en `estado.ocultos`.
+  - Van al estante "Ocultos", al final, cerrado. Desde su ficha se vuelven a mostrar.
+  - El aviso tiene "Deshacer".
+- **Instalar:** los no instalados con número de Steam tienen un botón azul `.boton.azul` (`POST /api/instalar` → `steam://install/<appid>`), en la portada y en la ficha (`botonJugar(j)`).
+- **Origen de los datos:** la ficha de los `solo_steam` aclara que las horas y la fecha salen del historial de Steam, con el nombre de la cuenta (`cuenta_steam` en `/api/juegos`).
+- **Horas según las partidas:**
+  - Si un juego no tiene horas de Steam, `detector.minutos_partidas()` las calcula con sus partidas: el tiempo de la partida más avanzada de cada personaje, sumados. Esto pasa con Skyrim de Microsoft Store, por ejemplo.
+  - Lee el encabezado de los `.ess` y `.fos` de Skyrim (`TESV_SAVEGAME`) y Fallout 4 (`FO4_SAVEGAME`), donde el tiempo jugado está como `HHH.MM.SS` después del nombre, el nivel y el lugar. De Oblivion lo saca del nombre del archivo (`Playing Time 100.08.33`).
+  - Guarda el resultado mientras la fecha de la carpeta no cambie.
+  - Marca `origen_horas: 'partidas'`, y la página dice "según tus partidas".
+  - Skyrim quedó en 97,8 h: Pichula, nivel 42.
+- **Último ajuste del 09/12:**
+  - **Título:** la "g" se cortaba porque `background-clip: text` solo pinta dentro de la caja de la letra. Se solucionó con padding y margen negativo en `.tinta`.
+  - **Modo histórico:** colores tornasolados (celeste `#8fd8ff`, violeta oscuro `#6a35d8` y verde oscuro `#1f9f72`), un brillo que late (`latir`, con `filter: drop-shadow` en el botón) y letras que flotan (`flotar`).
+  - **Buscador:** mide 150px y se estira a 260px mientras escribís. Ya no tiene la tecla `/` dibujada: el atajo sigue andando.
+  - **Rotación:** tocar un puntito ya no la frena, porque el foco en `.punto` se ignora. El mouse solo la frena sobre la opinión o los botones.
+  - **Modo histórico:** hasta 15 juegos (`HISTORICO_MAX`). Entran primero los bien valorados y se completa con los de más horas. Los que tienen opinión escrita se quedan 9 s; los demás, 5,5 s (`ROTAR_RAPIDO_MS`).
+  - **Desinstalar:** botón rojo oscuro y chico en Historial, solo para los instalados.
+    - `POST /api/desinstalar` primero copia los mods de adentro de la instalación (`mods_dentro()` + `copiar_mods()`) a `Respaldos\Mods\<juego>\Antes de desinstalar <fecha>\`, con las mismas subcarpetas. Es una copia: las originales no se tocan.
+    - Después abre `steam://uninstall/<appid>`, que pregunta, o la lista de aplicaciones de Windows para los demás.
+    - Las ubicaciones `soloVer` ("Archivos del juego") y las de afuera de la instalación (`.minecraft`) no se copian. Para GTA son 2,3 GB: modloader, cleo, los `.asi` y `_mods_desactivados`.
+
+### 09/12/2026 (a la tarde)
+- **Capturas al azar:** `personal.resumen_capturas` manda la lista de todas (ruta y fecha, hasta 3000) y la página elige `capturasVistaPrevia` al azar con `elegirCapturas()`, ordenadas por fecha y con la grande elegida también al azar. Cada vez que se abre la ficha salen otras; el botón "Mostrar otras" vuelve a mezclar.
+- **Collage de capturas:** con 5, un mosaico en molinete (`grid-template-areas: "a b c" "a b d" "a e d"`). Al aparecer, cada foto se revela de arriba abajo con un flash (`revelar` y `flash`, una sola vez, 90 ms entre cada una). Al pasar el mouse, las demás se apagan. La fecha va sobre un degradado y en la grande queda siempre a la vista.
+- **Visor:**
+  - un toque sin arrastrar lo cierra, sobre la imagen o al costado; espera 230 ms por si es doble clic;
+  - la rueda hace zoom proporcional al giro;
+  - el pellizco del touchpad (`wheel` con `ctrlKey`) hace zoom suave y no agranda toda la página;
+  - con zoom puesto, dos dedos en el touchpad mueven la imagen.
+- **Portadas que faltaban:** nuevo `arte.py`. Ganaron arte 11 juegos (13 MB): AVICII Invector, Biped, GeoGuessr, How to Fish, MISERY, Party Club, Supermarket Together, Trombone Champ, Enter the Gungeon y los dos de Black Ops II. Siguen sin fondo Fortnite y Hytale, que no están en Steam: usan tus capturas. `steam.appinfo(completo=True)` devuelve también la sección `common`.
+- **Skyrim, de Microsoft Store a Steam:** se copiaron las 8 partidas a `My Games\Skyrim Special Edition\Saves`, con respaldo previo y verificadas por MD5, y se sumó esa carpeta al catálogo. `detector.minutos_partidas` ahora junta los personajes de todas las carpetas y se queda con el máximo de cada uno: antes sumaba por carpeta y con la copia hubiera duplicado las horas.
+- **Abrir sin Steam:** campo `abrirDirecto` en el catálogo (ruta al `.exe`, admite `{INST}`). El detector lo resuelve en `abrir_directo`, y `servidor.abrir_juego` lo abre con `Popen` desde su carpeta, antes de probar `steam://rungameid`. GTA SA usa `{INST}/gta-sa.exe`, que es el 1.0 que necesitan los mods: una actualización de Steam lo reemplazaría. El botón Jugar lo explica al pasar el mouse.
+- **Horas de GTA SA según sus partidas:** `_leer_partida` reconoce `GTASAsf*.b` (empiezan con `BLOCK`) y lee el uint32 en `5 + 0x80`, el reloj del juego en ms (`CTimer::m_snTimeInMilliseconds`, sin pausas). Ahora `_armar` usa las horas de las partidas siempre que sean más que las de Steam, no solo cuando Steam tiene 0: GTA SA pasó de 7 min a 19,3 h.
+- **Pestaña Configuración** (`panelConfig`) y **Historial pasa a llamarse Logs** (la clave interna sigue siendo `historial`). Ocultar y Desinstalar se mudaron de Logs a Configuración.
+  - `POST /api/configurar {id, campo, valor}` → `detector.configurar()`. Escribe solo en el catálogo, con `entrada_de()`, que crea la entrada si no existe, y con `abreviar()`, que pone `{D}`, `{INST}` y el resto. Cada cambio queda en el registro como "configuración".
+  - Campos:
+    - `tienda`, solo para juegos no instalados;
+    - `abrirDirecto`, un `.exe`, `.bat` o `.lnk` que tiene que existir;
+    - `fondo` y `portada`, una imagen que pisa el arte de Steam en `_armar`;
+    - `partidaAgregar` y `partidaQuitar`, este último solo para carpetas anotadas en el catálogo (`partidas_catalogo`).
+  - Los juegos de "Jugaste antes" ahora usan su entrada del catálogo si la tienen (`por_steam`), así un fondo elegido no se pierde.
+- **Arte con firma:** `j.arte[parte]` es un CRC del archivo y su fecha (`_firma`), y la página pide `/arte/<id>/<parte>?v=<firma>` (`urlArte`). Si cambia la imagen, el navegador no muestra la vieja guardada.
+- **Instalar desde cualquier tienda:** `servidor.instalar(j, donde, recordar)`.
+  - Steam: `steam://install` si está en tu historial de Steam, y si no, `steam://store`. Sin número de Steam, la búsqueda de la tienda.
+  - Microsoft Store: `ms-windows-store://pdp/?PFN=` cuando el `pfn` sale de la ruta `Packages\<PFN>` de sus partidas, y si no, la búsqueda de la Store.
+  - Epic y GOG: la búsqueda de su tienda en el navegador.
+  - Si no se sabe la tienda, la página pregunta con el diálogo `#tiendas`. Con "Recordar", la guarda en el catálogo.
+- **Videos en Capturas:**
+  - `personal.capturas` junta `lista_videos`, y ahora también acepta archivos sueltos además de carpetas. Antes, los `.mp4` anotados y los de `{VC}/Juego*` se perdían.
+  - `/captura?video=1` responde por pedazos (`_enviar_video`, con `Range`, de a 4 MB como mucho).
+  - El visor muestra un `<video>`: sin zoom, y el toque sobre el video no lo cierra.
+  - Se corrigió la ruta del video de GTA en el catálogo: `{U}/Videos/deVideo`, no `{VC}`.
+- **Minecraft:**
+  - `minecraft.para_jugar()`: el selector "Revisar si sirven para" muestra solo las versiones de tus perfiles del launcher (4) en vez de toda la carpeta `versions` (15). "Última versión" y "Última snapshot" se traducen a la más nueva bajada.
+  - `mods.info_jar` guarda lo leído en `datos\cache_jars.json`, con clave ruta, fecha y tamaño. La pestaña pasó de 1,4 s a 0,2 s en un arranque nuevo.
+- **Visor sin barra fija:** la imagen ocupa toda la pantalla. La barra flota encima con un degradado y, junto con las flechas, se esconde a los 2,2 s sin mover el mouse (clase `quieto` y `despertarVisor()`); al moverlo vuelve. La fecha va en Fraunces derecha, con el "2 de 5" aparte y más chico. Se sumó `fuentes/fraunces.woff2`, la versión derecha, de 66 KB, bajada de Google Fonts: antes solo estaba la cursiva.
+- **Minecraft, los que no sirven se esconden:** con una versión elegida en "Revisar si sirven para", la lista y los números de los filtros dejan afuera los mods con estado `no`. El botón `chip-ver` ("Mostrar los N que no sirven en X") los vuelve a mostrar (`estado.mcVerNoSirven`). Los números grandes de arriba siguen contando todos.
+- **Música de juegos:** nuevo `app/musica.py`.
+  - Busca las apps instaladas de tipo `music` en `appinfo.vdf` y las encuentra en `steamapps/music/<installdir>`. Junta los temas por formato (MP3, FLAC…) recorriendo las subcarpetas. La tapa es `cover.jpg` o, si no hay, el arte de Steam. El juego sale del `parent`.
+  - La lista se rehace como mucho cada 60 s.
+  - Rutas del servidor: `GET /api/musica`, más `/musica/tapa` y `/musica/tema`, que llevan el token en la dirección. `/musica/tema` responde por pedazos, con `_enviar_video(p, tipo)` y `AUDIO_TIPOS`.
+  - Las carpetas de música entran en `rutas_permitidas`.
+  - En la página: el estante `#estante-musica` (tapa y vinilo que asoma con el mouse), el diálogo `#disco-ficha` (`pintarDiscoMusica`; el formato elegido queda en `localStorage.formatoMusica`) y `#reproductor`, fijo abajo, con `<audio>`. Pasa solo al tema siguiente y se para al final del disco. Usa Media Session para los controles de Windows. Cuando suena, `body.con-musica` sube los avisos.
+- **Música, disquito y volumen:**
+  - `#btn-disquito` en la barra de arriba aparece cuando suena algo. Gira mientras suena y se frena en pausa (`animation-play-state`).
+  - Al tocarlo, `irAMusica()` cierra la ficha, baja hasta el estante de música y hace saludar una vez al vinilo del disco que suena.
+  - Volumen con `#rep-volumen` y un botón de silenciar (`ponerVolumen`), guardado en `localStorage.volumenMusica`.
+- **La música pasa al disquito y a una ficha propia:** se sacaron el estante `#estante-musica` y el diálogo `#disco-ficha`.
+  - `#btn-disquito` está siempre que haya música instalada. Apagado (gris y quieto) si no suena; girando, con la tapa en `.disquito-tapa`, si suena.
+  - Al tocarlo se abre `#musica`, una `.ficha` con `#musica-fondo`. La cabecera tiene la tapa grande y el vinilo, que asoma más mientras suena, y abajo van los temas. Si hay más de un disco, se cambia con las miniaturas de `.otros-discos`.
+  - `marcarSonando()` marca el tema sin redibujar la lista. Se cierra con Esc, la cruz o tocando afuera.
+- **Reproductor con tres vistas, azar y más animaciones:**
+  - `ponerVista(v)` maneja `rep.vista` (`barra`, `mini` u `oculto`, guardada en `localStorage.vistaMusica`). Con la barra o el disco minimizado, el disquito de arriba no se muestra; aparece solo con el reproductor oculto o sin nada sonando. Pasó de 36 a 44 px.
+  - `#rep-mini`: un disco de 92 px abajo a la izquierda, con la tapa en el centro y un anillo SVG que marca el avance (`.avance-anillo`, `stroke-dashoffset`). Al tocarlo vuelve la barra.
+  - Tocar la tapa o el nombre en la barra (`data-rep="abrir"`) abre la ficha de música en el formato que suena. Con el reproductor oculto, la ficha muestra el botón "Mostrar el reproductor".
+  - Azar (`data-rep="azar"`, `localStorage.azarMusica`): `proximo()` elige entre los temas que todavía no sonaron (`rep.sonados`). "Anterior" vuelve por `rep.historial`, y al terminar todos se para.
+  - `body.musica-sonando` prende y frena todas las animaciones de música: ecualizador en lugar del número del tema, el vinilo de la ficha que gira, la tapa de la barra que late, la línea de avance que brilla y el nombre que entra deslizando al cambiar de tema. Con "reducir movimiento" no se mueve nada.
+- **Gestos del reproductor, lista del disco y duraciones:**
+  - Con la barra abierta, tocar en cualquier otro lado (un `pointerdown` en captura) o desplazarse (un `scroll` en captura) la minimiza. No cuentan la barra, los diálogos ni los temas de la ficha, y se ignora lo que pase justo después de abrirla.
+  - `viajar(hacia)`: la barra se encoge hasta el disco con Web Animations, al revés para volver, mientras un clon de la tapa (`.tapa-volando`) vuela girando. Con "reducir movimiento" no hay viaje.
+  - El disco minimizado se arrastra manteniéndolo apretado (380 ms). El lugar queda en `localStorage.lugarMini`; si se suelta cerca de la esquina, vuelve a la de siempre.
+  - Se sacó la cruz de la barra: parar está en la ficha, en rojo oscuro ("Parar la música", `.parar-musica`). La barra muestra solo el tema y el disco. Se redibujó `i-mezclar`, que se veía roto.
+  - Ficha: botón "Al azar" (el mismo `data-rep="azar"` de la barra, sincronizado), y "Escuchar todo" con el azar prendido arranca por un tema cualquiera. La lista tiene cabecera (#, Tema, Duración, Peso) y el total del disco ("1 h 57 min").
+  - `musica.duracion(ruta)`: FLAC por STREAMINFO; MP3 por la cabecera Xing, Info o VBRI, o por bitrate si no tiene ninguna. Lee solo la cabecera y lo guarda en `datos/cache_duraciones.json`. Los 106 temas de Silksong tardan 0,13 s la primera vez.
+- **La ficha de música con fuentes:**
+  - `pintarMusica(vista, id)` arma `inicio`, `local`, `spotify`, `youtube` o `disco`. Cada una tiene arriba `barraMusica()`, con el botón para volver (`data-musica-ir`) y la cruz. `abrirMusica()` sin disco va al inicio; con disco, al disco.
+  - En el inicio, `.sonando-ahora` (tapa con vinilo, que gira mientras suena) y las tarjetas `.fuente`. `FUENTES` tiene el nombre y el color de cada fuente, para cuando el reproductor sepa de cuál viene lo que suena.
+  - `marcarSonando()` arma de nuevo el inicio cuando la música empieza o para. Si ya estaba sonando, solo cambia el texto.
+  - `musica._de_la_compu()` lee la carpeta Música de Windows (`musica.MUSICA`, del registro), hasta 3 niveles y 3000 archivos. Cada subcarpeta es un álbum (`origen: 'carpeta'`) y los sueltos van juntos (`origen: 'sueltos'`), todo bajo el formato `Audios`. La carpeta está en `rutas_permitidas`.
+  - El juego de cada disco ahora se calcula en `para_pagina` (por `padre`) y no en el cache. Antes se perdía si la lista de discos se armaba antes que la de juegos.
+  - `/api/buscar-musica {donde, q}` → `buscar_musica()`: `spotify:search:` si `spotify_instalado()` (la clave `HKCR\spotify`); si no, open.spotify.com. YouTube abre su búsqueda en el navegador. `/api/musica` también manda `carpeta` y `spotify_app`.
+  - `musicaDelJuego(j)`: la fila *Música* de la ficha del juego.
+  - `#mini-menu`: sale con el mouse encima 650 ms, o manteniendo el disco apretado sin moverlo (`arrastre.armado`). Se ubica del lado donde haya lugar, con la flecha a la altura del disco (`--flecha`). `menuMiniTimer` es `var`, porque `ponerVista` lo usa antes de que se lea esa línea.
+- **Toques, descartar, anuncio y etiquetas:**
+  - `viajar()` mide la barra, el disco y las dos tapas antes de animar. Antes medía después de empezar y la tapa volaba a un lugar ya encogido. Esto arreglaba "el movimiento del disco está medio roto".
+  - Toques en `#rep-mini` (`toqueMini`, ventana de 330 ms): 1 abre la barra, 2 pausa o sigue, 3 hace "anterior" y 4 hace "siguiente". `gestoMini(icono)` muestra lo que hizo. Volver atrás va con menos toques porque se repiten mucho los temas.
+  - `[data-descartar]`: la crucecita roja dentro de `.disquito` y de `#rep-mini`, más "Descartar" en el menú. El clic la detecta antes que al botón que la contiene. Solo se ve si hay música cargada (`body.hay-musica`).
+  - El menú del disco sale a los 975 ms con el mouse encima (antes, 650).
+  - `#anuncio-tema` al lado del disquito: "Reproduciendo *tema* de *artista*", con la letra de las opiniones y las palabras entrando de a una. Se va a los 6,5 s. Las clases son `pal-tema` y `pal-quien`, porque `.tema` ya es la fila de la lista.
+  - `musica.info_tema(ruta)` lee duración, artista y título: ID3v2 (2.2, 2.3 y 2.4; TPE1, TIT2 y TPE2) y FLAC (VORBIS_COMMENT, saltando las imágenes). El cache guarda un diccionario por tema; las entradas viejas, que eran solo números, se leen de nuevo.
+  - Teclas de música: Media Session con `play`, `pause`, `previoustrack`, `nexttrack` y `stop`.
+  - Spotify y YouTube con íconos redibujados.
+- **Esferas, arranque y el disco junto a las fichas:**
+  - `#esferas` reemplaza al menú con texto. `mostrarEsferas('mini' | 'arriba')` pone botones redondos de solo íconos (`ESFERAS`, con `aria-label`) en arco alrededor del disco. Las del disco de la esquina se abren hacia el centro de la ventana; las del de arriba, en abanico hacia abajo. Cada una sale desde el disco (`--dx`, `--dy`), una después de otra. Mientras están abiertas, la crucecita roja se esconde.
+  - `acomodarMini()`, con un `MutationObserver` sobre el `hidden` de `#ficha` y `#musica`: si la ficha deja lugar a la izquierda, el disco se corre ahí (`.apartado`) y vuelve a su lugar al cerrarla. Si no hay lugar, se esconde (`.tapado`).
+  - `arrancarMusica()`: una vez por ventana (`sessionStorage`) toca al azar los temas de `ARRANQUE`, dentro de `rep.lista`. `proximo()` y `ended` siguen dentro de esa lista; elegir un tema a mano la saca. Si el navegador bloquea el sonido sin un gesto (`NotAllowedError`), `esperarGesto()` arranca con el primer toque o tecla. Brave se abre con `--autoplay-policy=no-user-gesture-required`, que solo cuenta si Brave no estaba ya abierto.
+- **Bandas sonoras para bajar y barra de tareas:**
+  - `steam.apps_con_licencia()` lee `appcache/packageinfo.vdf`, los paquetes de la cuenta: KeyValues binario sin tabla de textos (versión 0x06565528, con token). Se lee de nuevo solo si el archivo cambia.
+  - `musica.para_bajar()` toma las apps de tipo music que están en `librarycache` y entre tus licencias, y saca las que ya están bajadas. La tapa es la imagen cuadrada de `librarycache` (`_tapa_cuadrada`, que lee el tamaño del JPG por sus marcadores).
+  - `/api/musica` también manda `para_bajar`, y `/api/bajar-musica {id}` abre `steam://install/<id>`. En Música local van en "Tuyas en Steam, para bajar". Al tocar Actualizar se vuelve a pedir la música.
+  - Al 09/12 eran 11: Death's Door, Dorfromantik, Firewatch, Gang Beasts, Hollow Knight (dos), Poly Bridge, Psychonauts, Stardew Valley, This War of Mine y UNDERTALE.
+  - Barra de tareas: la ventana es de Brave, con el AppUserModelID `Brave.127.0.0.1_/`. Los accesos lanzan `pythonw` y no tenían ID, así que Windows mostraba la ventana como un botón aparte con el ícono de la página. `instalar-accesos.ps1` ahora le pone ese ID a los accesos del escritorio, de MaguFiles\Juegos y al fijado en la barra. Si cambia la dirección o el puerto de la página, cambia el ID.
+- **Temas marcados para el arranque:**
+  - El amanecer de cada fila (`[data-arranque]`, un span dentro del botón del tema) y `[data-arranque-todo]` guardan en `localStorage.arranqueMusica` un `{idDisco: [títulos]}`. Van por título, para que no dependan del formato. `ARRANQUE_INICIAL` son los 7 de Silksong.
+  - `arrancarMusica()` corre una vez por carga de la página (abrir o F5): `rep.lista` es `[{id, f: 'MP3', i}]`, puede abarcar varios discos, y se recorre al azar sin repetir (`siguienteLista`, `anteriorLista` y `rep.listaHist`). Tocar un tema a mano la apaga (`tocar(..., deLista)`).
+  - `para_pagina` ordena los formatos con MP3 primero (`ORDEN_FORMATOS`), porque antes el selector cambiaba de orden entre discos.
+  - El anillo del disco elegido en `.otros-discos` ahora es un `outline`, porque arriba se cortaba.
+- **Medición del 09/12 (temperatura y disco):**
+  - HWiNFO, sensor 2 del SSD: 52 °C al medir (mínimo 49, máximo 64, promedio 54), con la app abierta y música sonando. Escrituras totales: 15.475 GB (el 08/12 eran 15.392).
+  - El administrador quieto no usa el disco. Con música lee unos 0,3 MB/s, y unos MB de golpe al empezar cada tema (el navegador carga de a 4 MB).
+  - Al arrancar lee unos 18 MB. Revisar los 163 juegos tarda 1,2 s, con los tamaños guardados por 24 h; recorrer las carpetas enteras pasa como mucho una vez por día.
+  - Lo que más usaba el disco en ese momento era VS Code.
+
+
+### 15/12/2026 (última tanda)
+
+- **Barra de la ventana (app instalada):** `app/web/app.webmanifest` con `"id": "/"` y `display_override: ["window-controls-overlay"]`; `index.html` lo enlaza. El servidor lo sirve como `application/manifest+json`.
+  - `beforeinstallprompt` se atrapa y se ofrece con un aviso propio (`instalarApp`, hasta 3 veces: `localStorage.ofertaApp`).
+  - `servidor.app_instalada()` busca `Juegos.lnk` en *Brave Apps* o *Aplicaciones de Brave* del menú Inicio, lee su destino y sus argumentos con PowerShell (`--profile-directory`, `--app-id`) y los guarda en `datos/ventana.json` (se relee si cambia la fecha del acceso). `abrir_ventana` la abre así; si no está instalada, sigue con `--app`. La primera vez corre `instalar-accesos.ps1`, que copia el AppUserModelID del acceso de Brave (`[Acceso]::LeerId`) para que la ventana se agrupe con el acceso fijado.
+  - El id de app de Brave no se puede calcular (probado con el de YouTube): por eso se lee del acceso.
+  - CSS `@media (display-mode: window-controls-overlay)`: `.barra` con `app-region: drag`, los botones con `no-drag`, y a la derecha el lugar de los botones de Windows con `env(titlebar-area-x/width)`. `theme-color` cambia con el modo claro.
+- **YouTube:**
+  - **Bug del video flotando:** `$('#musica-fondo').addEventListener('click', cerrarMusica)` guardaba la función de antes del envoltorio que llama a `ubicarYT`. Ahora es una flecha, y un `MutationObserver` sobre el `hidden` de `#musica` vuelve a ubicar el video.
+  - `youtube.capitulos(vid)`: lee la página del video; primero los `chapterRenderer` de `ytInitialData` y, si no hay, las marcas de `shortDescription` (tienen que arrancar en 0:00). Se guardan en el tema (`t.caps`, en `localStorage.ytDiscos`).
+  - `ytTocar` envuelto: pide las secciones. `ytSeccion()` corre en cada `timeupdate`: cambia `#yt-cap-actual`, la lista `#yt-caps`, `#rep-tema` y `#rep-disco`, la `mediaSession` y el anuncio. `controlReproductor` envuelto: con secciones, `sig`/`ant` saltan de sección.
+  - La tarjeta `.sonando-ahora.con-video` ya no lleva la onda ni el volumen parado: el volumen va acostado en `.ahora-vol-h` (mismo `#ahora-volumen`), y la barra va dentro de `.pista` con `.caps-marcas`. `marcarSonando` rearma el inicio si cambia de video a disco (o al revés).
+  - `fuenteQueSuena()` decide qué tarjeta de fuente dice "Sonando".
+- **Spotify:**
+  - `spotify.lista` pagina hasta 500 temas; nuevos `album(id)`, `buscar(q)` (temas, álbumes y listas, 10 de cada uno); `datos()` suma `albumes` (guardados) y ordena listas y álbumes por `reciente` (su lugar en los contextos de `recently-played`).
+  - Rutas `/api/spotify/album`, `/api/spotify/buscar`, `/api/youtube/capitulos`, `/api/ventana`.
+  - `buscarMusica('spotify')` busca adentro si la cuenta está conectada (`buscarSpotify`, resultados en `#spo-resultados`). `spAbrir('playlist/ID' | 'album/ID')` arma un disco `sp:ID` con `spTipo` y lo abre; `pintarDiscoMusica` deriva a `pintarDiscoSp`. Sin permiso de reproducir, se usa el reproductor incrustado (`spEmbed`).
+  - `spoBiblioteca()` (5 últimas, **Ver todo**, filtro en `localStorage.spoFiltro`) y `spoRecientes()` (5 y **Ver más**).
+  - `playDisco` ignora el modo amanecer en discos de Spotify y YouTube.
+
+### 15/12/2026 (segunda tanda)
+
+- **Instalar:** en una ventana `--app` Chromium no dispara `beforeinstallprompt` (probado: en una pestaña común de Brave sí, y la página no tiene errores de instalabilidad). El aviso sale si `/api/ventana` dice que no está instalada; `instalarApp` usa la oferta si existe y, si no, `POST /api/ventana/instalar` abre `brave --new-window /?instalar=1`. Esa pestaña no arranca música y ofrece Instalar con un aviso largo.
+- **`seguirHueco(ms)`:** al abrir o repintar la música, `ubicarYT` corre en cada cuadro durante 900 ms con `.sin-viaje` (solo fundido), porque el panel entra deslizando y el hueco se mueve.
+- **Animaciones:** `ytSeccion` envuelta (marquita `.brilla`, `--cp` en la sección que suena); `.spo-lista` con `--mx/--my`; `irConVuelo` usa View Transitions (`spo-tapa`) desde la tarjeta al `.disco-grande img`.
+- **Amanecer online:** `discosAlba` (localStorage) guarda los discos `sp:`/`yt:` con marcas; `discoPorId` cae ahí si el disco ya no está entre los 6 últimos; `listaArranque` saca los online sin conexión. `albaAhora()` pone el amanecer en la tarjeta de lo que suena; `pintarDiscoSp` envuelta suma la columna.
+- **Encabezado:** `#btn-claro` al lado de `#btn-actualizar` (`.boton-barra`); el ícono de fondos es un SVG propio (`.f-sol`, `.f-lejos`, `.f-cerca`).
+
+### 15/12/2026 (tercera tanda: Spotify)
+
+- `spCola()` arma los índices que siguen (en orden, o mezclados con el azar, hasta 40) y `spTocar` los manda junto al tema en `uris`. En `spEstado`, si el tema actual de Spotify (`linked_from.uri` o `uri`) no es `sp.uri`, se busca en la cola y se llama a `tocar(..., k)` con `sp.interno = true`: `spTocar` entonces solo anota el tema, sin pedir nada a la API.
+- `refrescarAhora()` (envuelve `marcarSonando`): tapa y fondo de la tarjeta, `.ahora-canal` (`subAhora`: artista · lista), clase `.de-spotify` y `body.suena-spotify`. El CSS redefine `--violeta` en verde dentro de la tarjeta, `#reproductor`, `#rep-mini` y `#btn-disquito`. La onda usa tonos verdes con `rep.sp`.
+
+### 15/12/2026 (cuarta tanda)
+
+- App instalada (`display-mode: window-controls-overlay`): `#btn-claro` y `#btn-actualizar` van `position: fixed` en la franja (`env(titlebar-area-*)`), a 82 y 42 px del final del área libre. Se sacó el `padding-right` grande de `.barra`.
+- `refrescarAhora` (envuelto otra vez) pone `body.suena-youtube`, `suena-local` y `suena-video` (`rep.yt && ytConVideo()`). Con `suena-video`, `.disquito-vinilo` y `.mini-vinilo` son un cuadro con perforaciones (fondos con `background-position` animado, `--paso`), y `.disquito-tapa`/`.mini-tapa` un fotograma sin máscara. `ytCaja` suma dos `i.yt-perfo` arriba y abajo de `.yt-pantalla`.
+- `ponerClaro` envuelto con `startViewTransition` y un `clip-path: circle()` sobre `::view-transition-new(root)` (clase `html.vt-tema` mientras dura).
+- `marcarActualizado(n)`: `data-hecho` (✓ o +N) y clase `.hecho` en `#btn-actualizar`, mostrado con `::after`.
+- `.repartir .disco-barra`: animación `barra-llena` con `clip-path: inset()`.
+- `--anillo` por fuente en el `box-shadow` del disquito.
+
+### 15/12/2026 (quinta tanda)
+
+- Apertura: `#intro` es lo primero del `body`; el script del `head` le pone `html.sin-intro` si ya se vio en la sesión (`sessionStorage.introVista`) o si es la pestaña de instalar. Al final de `app.js` se trae el SVG como texto y se ajusta antes de insertarlo: tamaño de la ventana, centro corrido al medio, línea del encabezado a la altura real de `.barra`, y la pose final del logo (`translate(73px,34.9px) scale(0.205)`) recalculada con la caja de `.barra .marca`. Ojo: la regla general `svg { width: 18px }` obliga a darle `#intro > svg { width: 100% }`.
+- Secciones con amanecer: disco `yt:caps:<video>` (mapa `ytSecciones`, guardado en `discosAlba` si tiene marcas) con un tema por sección (`desde`, `hasta`). `ytTocar` lo pide como tramo (`loadVideoById({videoId, startSeconds, endSeconds})`), y si la API todavía no cargó, `yp.cola` es ese objeto (`onYouTubeIframeAPIReady` envuelto). `ytCaps`, `ytCapsLista`, `ytCargarCaps`, `ytTapa`, `refrescarArranqueDisco`, `guardarDiscoAlba` y `discoPorId` están envueltos.
+- `vistaFondo` agrupa por `fuenteDeDisco(id)` (`GRUPOS_FONDO`), manteniendo el índice `k` original en `data-tema-fondo`.
+- Con WCO: `.ficha { top: env(titlebar-area-height) }`, la X de la ficha a la izquierda, y en `.musica-barra` los botones juntos a la izquierda.
+
+### 15/12/2026 (sexta tanda)
+
+- WCO: las regiones de arrastre las arma el navegador sin mirar qué está encima. `.ficha`, `dialog`, los fondos, `#yt-caja`, `#rep-mini`, `#reproductor`, `#intro` y `.avisos` llevan `app-region: no-drag`.
+- `.yt-perfo` oculto. El arte de película es un SVG en data URI en `.yt-hueco::before`, que asoma alrededor del recuadro.
+- Teclas multimedia: `silencio` (WAV de 10 s en silencio, generado en el momento) suena mientras suena YouTube o Spotify, para que la sesión multimedia activa sea la de la página. Hay además un `keydown` de respaldo para `MediaTrackNext`, `MediaTrackPrevious` y `MediaPlayPause`. El envoltorio de `controlReproductor` no salta por secciones si `ytActual().desde` está definido.
+
+- Más tarde: en la ficha, el video va sin `.yt-m-titulo` y con menos sombra; `.yt-hueco` pasa a 16/9.25 con 26 px abajo. El arte quedó como dos cintas de 35 mm horizontales (perforaciones, fotogramas con escenas y numeración del borde), armadas como SVG en data URI.
+
+### 15/12/2026 (séptima tanda)
+
+- `anunciarTema` envuelto: descarta el mismo título y artista dentro de 5 s, y si hay un anuncio visible lo apaga (`.cambia`, 160 ms) antes del nuevo. `@keyframes palabra` redefinido sin `filter: blur`.
+- `audio.play()` ignora `AbortError`.
+- Spotify: `spTemaDisco(t)` crea `sp:tema:<id>` (un tema) y `albaTemaSp(t)` dibuja el amanecer en los resultados. `albaAhora` lo usa cuando suena `sp:buscar`. El click de `[data-spo-tema]` ignora los clicks sobre `[data-arranque]`.
+
+### 15/12/2026 (octava tanda)
+
+- Links `steam:` interceptados en captura y abiertos por un `iframe` oculto. La navegación a un protocolo externo dispara `beforeunload` y el SDK de Spotify desconecta su dispositivo.
+- `spReconectar(t, pos)`: `disconnect` y `connect`, y en `ready` se pide `t` con `position_ms` (`sp.pedidoPos`). `spTocar` llama a esto si la API devuelve 404. `spPlay` y `spPausa` miran `getCurrentState()`: si es null, reconectan o pausan por la API web.
+- `localStorage.ytVistos` (6 videos): se carga en el envoltorio de `ytTocar` y se dibuja en `#yt-vistos`. Al tocar uno se arma el disco `yt:vistos`.
+
+### 16/12/2026
+
+- Fondos: `fnd.origen` arranca en `'workshop'` y la pestaña va primera en `index.html`. `fnd.hay` sale de `/api/fondos`; sin Wallpaper Engine la pestaña queda `disabled`, se pasa a `propio` y `#btn-fondos` lleva `.sin-we`.
+- La pestaña ya no llama a `/api/fondos/arrancar`. Un envoltorio de `pintarFondos` pone `panelEncender()` en la grilla cuando la pestaña es Wallpaper Engine y `!fnd.corriendo` (`#fondos.we-apagado` esconde las herramientas). `[data-we-encender]` llama a arrancar y consulta `/api/fondos` cada 0,5 s (hasta 20 s) hasta ver `corriendo`.
+- `tituloMusica(texto)`: `h2.fuente-titulo[data-fuente=musica]` con `.ft-ico` (`<i>` funda, `<b>` vinilo). Lo agregan los envoltorios de `vistaInicio` (arriba de todo) y `vistaLocal` (reemplaza su `h2`). El vinilo gira con `body.musica-sonando`.
+- Wallpaper Engine pausa fondos según su `config.json` (`playbackmaximized`, `playbackonbattery`); un fondo de audio no reacciona con la app maximizada.
+
+### 16/12/2026 (segunda tanda)
+
+- `sp.turno`: el envoltorio de `spTocar` sale si `!rep.sp` (pedido viejo del `ready`), y al volver del PUT, si lo soltaron (`!rep.sp` y otro turno), llama a `spCallar()`. `spSoltar` sube el turno, borra `sp.pedido` y llama a `spCallar()` (pausa por el SDK si hay estado; si no, `PUT /me/player/pause?device_id=`). `playback_error` se vuelve a enganchar en un envoltorio de `onSpotifyWebPlaybackSDKReady`, sin avisar "no list was loaded".
+- Envoltorio de `tocar`: deja la tapa anterior en `.disquito-tapa`, `.mini-tapa` y `#rep-tapa` y pone la nueva después de `Image.decode()` (`window.turnoTapa` para no pisar con una vieja).
+- `yp.arranco`: `suena-video` solo con el video en estado 1. `vigilarYT(t)`: a los 3,5 s `playVideo()`, y si sigue sin sonar, espera un `pointerdown` o `keydown`.
+- `fondos._pid()`, `pausado()`, `pausar(si)` (`-control pause|play`, la pausa atada al pid), `mostrar()`. Rutas POST `/api/fondos/pausa` y `/api/fondos/mostrar`; `/api/fondos` devuelve `pausado`.
+
+### 16/12/2026 (tercera tanda)
+
+- `ytSoltar` borra `yp.cola` y el vigía. El envoltorio de `ytEstado` llama a `stopVideo()` si llega estado 1 o 3 con `!rep.yt`.
+- `#marca-icono` (botón antes de `.marca-caja`, con `data-ficha`): `.mi-a` adelante, `.mi-b` y `.mi-c` atrás. Lo pinta `pintarIcono(j)` desde el envoltorio de `teñirMarca`, que también le copia `--m1`. Entra a los 2,3 s (0,25 s con `html.sin-intro`) y se esconde debajo de 700 px de ancho.
+- La marca: `--grad-marca` con más luz arriba, y en `.lista:not(.historico) .tinta` una segunda capa de brillo (`marca-brillo`, 9 s, escalonada por `--k`).
+- Intro nueva: `app\web\intro*.svg` son copias de `juegos-intro*.svg` (los anteriores quedaron como `*-anterior.svg` en la raíz). Mide después de `document.fonts.ready`, con `W`/`H` de `caja.clientWidth`/`clientHeight` (sin la barra de desplazamiento); el centro del marco está a 49,7 unidades del ancla (antes 70,5). Las finales de `.k0`/`.k1`/`.k2` se reemplazan por el centro medido de `.mi-c`/`.mi-b`/`.mi-a`, con escala `offsetWidth / (153·k)`. Se agrega `jgsale` a `.w` (opacidad 1 → 0 entre 87 % y 100 %). Se saca en el `animationend` de `.bg`, o a los 3,3 s (250 ms con movimiento reducido). `#intro.con-svg` sin fondo, y sin entrada propia de `.marca-icono` cuando hay intro.
+- `.barra-acciones { min-height: 44px }`: el disquito aparecía al cargar y la barra pasaba de 71 a 73 px.
+

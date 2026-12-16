@@ -1,0 +1,199 @@
+"""Lo que depende del sistema (Windows o Linux) junto en un solo lugar.
+
+En Windows hace exactamente lo de siempre (os.startfile, explorer, tasklist, registro, powershell).
+En Linux usa lo equivalente (xdg-open, ps, ~/.steam) y lo que no existe ahi (Wallpaper Engine,
+Xbox, accesos directos, scripts de powershell) queda desactivado: devuelve None / False / [] sin romper."""
+import os, glob, shutil, subprocess
+
+ES_WINDOWS = os.name == 'nt'
+U = os.path.expanduser('~')
+SIN_VENTANA = 0x08000000 if ES_WINDOWS else 0   # CREATE_NO_WINDOW: que no aparezca la consola negra
+
+
+# ---------- registro de Windows ----------
+def registro(raiz, clave, valor):
+    """Lee un valor del registro de Windows (raiz: 'HKCU', 'HKLM' o 'HKCR'). None si no esta o no es Windows."""
+    if not ES_WINDOWS:
+        return None
+    try:
+        import winreg
+        with winreg.OpenKey(getattr(winreg, {'HKCU': 'HKEY_CURRENT_USER', 'HKLM': 'HKEY_LOCAL_MACHINE',
+                                             'HKCR': 'HKEY_CLASSES_ROOT'}[raiz]), clave) as k:
+            return winreg.QueryValueEx(k, valor)[0]
+    except OSError:
+        return None
+
+
+def existe_clave(raiz, clave):
+    if not ES_WINDOWS:
+        return False
+    try:
+        import winreg
+        winreg.OpenKey(getattr(winreg, {'HKCU': 'HKEY_CURRENT_USER', 'HKLM': 'HKEY_LOCAL_MACHINE',
+                                        'HKCR': 'HKEY_CLASSES_ROOT'}[raiz]), clave).Close()
+        return True
+    except OSError:
+        return False
+
+
+# ---------- carpetas ----------
+def carpeta_steam():
+    """Donde esta Steam. Windows: la ruta de siempre. Linux: la nativa o la de Flatpak (la primera que exista)."""
+    if ES_WINDOWS:
+        return r'C:\Program Files (x86)\Steam'
+    candidatos = (os.path.join(U, '.steam', 'steam'), os.path.join(U, '.local', 'share', 'Steam'),
+                  os.path.join(U, '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam'))
+    return next((os.path.realpath(c) for c in candidatos if os.path.isdir(os.path.join(c, 'steamapps'))),
+                os.path.join(U, '.local', 'share', 'Steam'))
+
+
+def carpeta_musica():
+    """La carpeta Musica del usuario (en Windows, la que dice el registro aunque se haya movido)."""
+    if ES_WINDOWS:
+        v = registro('HKCU', r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders', 'My Music')
+        return os.path.expandvars(v) if v else os.path.join(U, 'Music')
+    try:   # xdg-user-dir dice el nombre real (Musica, Música, Music...)
+        r = subprocess.run(['xdg-user-dir', 'MUSIC'], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and r.stdout.strip() and r.stdout.strip() != U:
+            return r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.path.join(U, 'Music')
+
+
+def carpeta_minecraft():
+    if ES_WINDOWS:
+        return os.path.join(U, 'AppData', 'Roaming', '.minecraft')
+    return os.path.join(U, '.minecraft')
+
+
+def ffmpeg():
+    """ffmpeg del PATH; en Windows tambien el que deja winget aunque no este en el PATH."""
+    if shutil.which('ffmpeg'):
+        return shutil.which('ffmpeg')
+    if not ES_WINDOWS:
+        return None
+    return next(iter(glob.glob(os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet', 'Packages',
+                                            'Gyan.FFmpeg*', '*', 'bin', 'ffmpeg.exe'))), None)
+
+
+def navegador():
+    """Brave primero (es el navegador del usuario); Edge si Brave no esta. Los dos son Chromium.
+    En Linux: brave, chromium o chrome del PATH."""
+    if ES_WINDOWS:
+        local = os.environ.get('LOCALAPPDATA', '')
+        candidatos = (os.path.join(local, r'BraveSoftware\Brave-Browser\Application\brave.exe'),
+                      r'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe',
+                      r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+                      r'C:\Program Files\Microsoft\Edge\Application\msedge.exe')
+        return next((p for p in candidatos if os.path.isfile(p)), None)
+    for n in ('brave-browser', 'brave', 'chromium', 'chromium-browser', 'google-chrome', 'microsoft-edge'):
+        if shutil.which(n):
+            return shutil.which(n)
+    return None
+
+
+def menu_inicio():
+    """Carpeta de programas del menu Inicio (donde Brave deja el acceso de la app instalada). None fuera de Windows."""
+    if not ES_WINDOWS:
+        return None
+    return os.path.join(os.environ.get('APPDATA', ''), r'Microsoft\Windows\Start Menu\Programs')
+
+
+# ---------- abrir cosas ----------
+def abrir(destino):
+    """Abre un archivo, carpeta, URL o enlace (steam://, spotify:...) con el programa que corresponda."""
+    if ES_WINDOWS:
+        os.startfile(destino)
+    else:
+        subprocess.Popen(['xdg-open', destino], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def mostrar_en_carpeta(ruta, seleccionar=False):
+    """Abre la carpeta en el explorador; con seleccionar, la carpeta que lo contiene con el archivo marcado."""
+    if ES_WINDOWS:
+        if seleccionar:
+            subprocess.Popen(['explorer.exe', '/select,', ruta])
+        else:
+            subprocess.Popen(['explorer.exe', ruta])
+    else:
+        abrir(os.path.dirname(ruta) if seleccionar else ruta)
+
+
+def abrir_app_xbox(aumid):
+    if not ES_WINDOWS:
+        raise OSError('Los juegos de Xbox solo se abren en Windows.')
+    subprocess.Popen(['explorer.exe', 'shell:AppsFolder\\' + aumid])
+
+
+def protocolo_registrado(nombre):
+    """Si hay una app que atiende enlaces nombre: (por ejemplo spotify:)."""
+    if ES_WINDOWS:
+        return existe_clave('HKCR', nombre)
+    try:
+        r = subprocess.run(['xdg-mime', 'query', 'default', 'x-scheme-handler/' + nombre],
+                           capture_output=True, text=True, timeout=5)
+        return bool(r.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+# ---------- procesos ----------
+def procesos():
+    """[(nombre en minuscula, pid como texto)] de los programas abiertos."""
+    try:
+        if ES_WINDOWS:
+            r = subprocess.run(['tasklist', '/fo', 'csv', '/nh'], capture_output=True, text=True, timeout=10, creationflags=SIN_VENTANA)
+        else:
+            r = subprocess.run(['ps', '-eo', 'comm=,pid='], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    res = []
+    for linea in r.stdout.lower().splitlines():
+        if ES_WINDOWS:
+            c = [x.strip('"') for x in linea.split('","')]
+        else:
+            c = linea.rsplit(None, 1)
+        if len(c) > 1:
+            res.append((c[0].strip(), c[1].strip()))
+    return res
+
+
+# ---------- powershell ----------
+def powershell(*args, timeout=30, **kw):
+    """Corre powershell sin ventana (subprocess.run con capture_output). En Linux no hay: OSError."""
+    if not ES_WINDOWS:
+        raise OSError('powershell solo existe en Windows.')
+    return subprocess.run(['powershell', '-NoProfile', *args], capture_output=True, timeout=timeout, creationflags=SIN_VENTANA, **kw)
+
+
+def powershell_suelto(*args):
+    """Lanza powershell sin ventana y sin esperar."""
+    if not ES_WINDOWS:
+        raise OSError('powershell solo existe en Windows.')
+    return subprocess.Popen(['powershell', '-NoProfile', *args], creationflags=SIN_VENTANA)
+
+
+# ---------- papelera ----------
+def a_la_papelera(ruta):
+    """Manda un archivo a la Papelera (se puede recuperar)."""
+    if ES_WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+
+        class _SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [('hwnd', wintypes.HWND), ('wFunc', wintypes.UINT), ('pFrom', wintypes.LPCWSTR),
+                        ('pTo', wintypes.LPCWSTR), ('fFlags', ctypes.c_uint16), ('fAnyOperationsAborted', wintypes.BOOL),
+                        ('hNameMappings', ctypes.c_void_p), ('lpszProgressTitle', wintypes.LPCWSTR)]
+
+        op = _SHFILEOPSTRUCTW(wFunc=3, pFrom=ruta + '\0\0', fFlags=0x40 | 0x10 | 0x400 | 0x4)  # ALLOWUNDO|NOCONFIRMATION|NOERRORUI|SILENT
+        r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        if r != 0 or os.path.exists(ruta):
+            raise OSError('Windows no pudo mandarlo a la Papelera (código %s).' % r)
+        return
+    try:
+        r = subprocess.run(['gio', 'trash', ruta], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        r = None
+    if r is None or r.returncode != 0 or os.path.exists(ruta):
+        raise OSError('No pude mandarlo a la Papelera (hace falta gio).')

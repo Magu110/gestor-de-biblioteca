@@ -1,0 +1,72 @@
+# revisa que el codigo compile y que las pruebas que no necesitan juegos instalados pasen.
+# las pruebas de la API y de la interfaz usan la biblioteca real del usuario: esas se corren a mano (pruebas/LEEME_PRUEBAS.md).
+name: pruebas
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Compilar los .py de app/
+        run: python -m py_compile app/*.py
+
+      - name: Revisar la sintaxis de los .js de la pagina
+        run: |
+          for f in app/web/*.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+      - name: Revisar el lanzador de Linux
+        if: runner.os == 'Linux'
+        run: bash -n iniciar.sh
+
+      # importar los modulos y las funciones puras: no necesitan juegos ni datos del usuario
+      - name: Pruebas de Python (Windows)
+        if: runner.os == 'Windows'
+        run: python pruebas/test_python.py Importes FuncionesPuras
+
+      # en Linux se saltean las que comparan rutas de Windows (C:\...) hasta que las pruebas lo contemplen
+      - name: Pruebas de Python (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true   # todavia no se probo la app en Linux
+        run: >
+          python pruebas/test_python.py
+          Importes
+          FuncionesPuras.test_normalizar
+          FuncionesPuras.test_vdf_texto
+          FuncionesPuras.test_vdf_binario
+          FuncionesPuras.test_versiones_minecraft
+          FuncionesPuras.test_version_en_nombre
+          FuncionesPuras.test_evaluar_mod
+          FuncionesPuras.test_titulo_de_tema
+          FuncionesPuras.test_texto_id3
+          FuncionesPuras.test_flac
+          FuncionesPuras.test_mp3
+          FuncionesPuras.test_spotify_formatos
+          FuncionesPuras.test_youtube_videos
+          FuncionesPuras.test_entra_mod
