@@ -15,6 +15,15 @@ function armarMarca() {
   ajustar();
   document.fonts.ready.then(ajustar);
   setTimeout(() => m.classList.add('lista'), 1300);
+  // calor: el brillo que recorre las letras se prende solo mientras pasa (1,7 s de cada 9 s), en el mismo momento que antes
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+  const brillar = () => {
+    if (document.hidden || quieto.matches || !m.classList.contains('lista') || m.classList.contains('historico')) return;
+    $$('.tinta', m).forEach((t, k) => t.animate(
+      [{ backgroundPosition: '100% 0, 0 0' }, { backgroundPosition: '0% 0, 0 0' }],
+      { duration: 1260, delay: k * 70, easing: 'ease-in-out' }));
+  };
+  setTimeout(() => { brillar(); setInterval(brillar, 9000); }, 1300 + 1500 + 6480);
   m.addEventListener('mouseenter', () => {
     if (!m.classList.contains('lista') || m.classList.contains('ola')) return;
     m.classList.add('ola');

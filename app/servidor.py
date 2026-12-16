@@ -3,7 +3,7 @@ las acciones (abrir juegos y carpetas, respaldar, activar/desactivar mods).
 
 Se abre con "Abrir administrador de juegos" (pythonw, sin ventana negra). Se apaga solo unos
 minutos despues de cerrar la pagina."""
-import os, re, sys, json, time, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, webbrowser
+import os, re, sys, json, time, gzip, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, webbrowser, zlib, email.utils
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +25,11 @@ _adios = [0.0]
 
 def log(msg):
     os.makedirs(detector.DATOS, exist_ok=True)
+    try:   # si pasa de 256 KB se guarda como servidor.log.1 (pisa el anterior) y se empieza otro
+        if os.path.getsize(LOG) > 256 * 1024:
+            os.replace(LOG, LOG + '.1')
+    except OSError:
+        pass
     with open(LOG, 'a', encoding='utf-8') as f:
         f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
 
@@ -41,7 +46,23 @@ def _medir_fondo(lista):
         _estado['midiendo'] = False
 
 
+def _renovar_fondo():
+    try:
+        juegos(refrescar=True)
+    except Exception:
+        log(traceback.format_exc())
+    finally:
+        _estado['renovando'] = False
+
+
 def juegos(refrescar=False):
+    # pasados los 2 minutos, se devuelve la lista que hay y se renueva por detras (sin frenar el pedido);
+    # con t en 0 (portadas nuevas) o refrescar, se renueva en el momento como siempre
+    if not refrescar and _estado['juegos'] and _estado['t'] and time.time() - _estado['t'] > 120:
+        if not _estado.get('renovando'):
+            _estado['renovando'] = True
+            threading.Thread(target=_renovar_fondo, daemon=True).start()
+        return _estado['juegos']
     with _lock:
         if refrescar or not _estado['juegos'] or time.time() - _estado['t'] > 120:
             lista = detector.detectar()
@@ -451,15 +472,38 @@ class Manejador(BaseHTTPRequestHandler):
             cuerpo = json.dumps(cuerpo, ensure_ascii=False).encode('utf-8')
         elif isinstance(cuerpo, str):
             cuerpo = cuerpo.encode('utf-8')
+        comprimido = False
+        if tipo.startswith('application/json') and len(cuerpo) > 20000 and 'gzip' in self.headers.get('Accept-Encoding', ''):
+            cuerpo, comprimido = gzip.compress(cuerpo, 5), True   # la lista de juegos pesa ~190 KB: viaja en ~30
         self.send_response(codigo)
         self.send_header('Content-Type', tipo)
         self.send_header('Content-Length', str(len(cuerpo)))
-        self.send_header('Cache-Control', 'no-store')
+        if comprimido:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
+        if 'Cache-Control' not in (extra or {}):   # si el pedido trae su propio cache, no se pisa con no-store
+            self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(cuerpo)
+
+    def _enviar_archivo(self, p, tipo, cc):
+        # archivo con validador (etag por ruta, fecha y tamaño): si el navegador ya lo tiene, 304 sin leer el disco
+        st = os.stat(p)
+        etag = '"%x-%x-%x"' % (zlib.crc32(p.encode('utf-8', 'replace')), st.st_mtime_ns, st.st_size)
+        extra = {'Cache-Control': cc, 'ETag': etag,
+                 'Last-Modified': email.utils.formatdate(st.st_mtime, usegmt=True)}
+        if etag in self.headers.get('If-None-Match', ''):
+            self.send_response(304)
+            for k, v in extra.items():
+                self.send_header(k, v)
+            self.end_headers()
+            return
+        with open(p, 'rb') as f:
+            cuerpo = f.read()
+        return self._enviar(200, cuerpo, tipo, extra)
 
     def _enviar_video(self, p, tipo=None):
         total = os.path.getsize(p)
@@ -519,14 +563,13 @@ class Manejador(BaseHTTPRequestHandler):
                 tipo = 'font/woff2' if archivo.endswith('.woff2') else 'application/manifest+json' if archivo.endswith('.webmanifest') else (mimetypes.guess_type(archivo)[0] or 'application/octet-stream')
                 if tipo.startswith('text/') or tipo.endswith('javascript'):
                     tipo += '; charset=utf-8'
-                return self._enviar(200, open(archivo, 'rb').read(), tipo)
+                return self._enviar_archivo(archivo, tipo, 'no-cache')   # se revalida siempre: un cambio de codigo se ve al toque
             if ruta.startswith('/arte/'):
                 _, _, jid, clase = ruta.split('/')
                 p = buscar(urllib.parse.unquote(jid))['_arte'].get(clase)
                 if not p:
                     return self._enviar(404, {'error': 'sin arte'})
-                return self._enviar(200, open(p, 'rb').read(), mimetypes.guess_type(p)[0] or 'image/jpeg',
-                                    {'Cache-Control': 'max-age=86400'})
+                return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/jpeg', 'max-age=86400')
             if ruta == '/mc-icono':
                 j = buscar('minecraft')
                 u = next(x for x in j['mods'] if x.get('minecraft'))
@@ -552,15 +595,13 @@ class Manejador(BaseHTTPRequestHandler):
                 if q.get('t') != TOKEN:
                     return self._enviar(403, {'error': 'token'})
                 p = fondos.vista(q.get('id', ''), q.get('animada') == '1')
-                with open(p, 'rb') as f:
-                    return self._enviar(200, f.read(), mimetypes.guess_type(p)[0] or 'image/jpeg', {'Cache-Control': 'max-age=86400'})
+                return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/jpeg', 'max-age=86400')
             if ruta in ('/musica/tema', '/musica/tapa'):   # las <audio> e <img> no mandan encabezados: token en la direccion
                 if q.get('t') != TOKEN:
                     return self._enviar(403, {'error': 'token'})
                 if ruta == '/musica/tapa':
                     p = musica.ruta_tapa(q.get('id', ''))
-                    with open(p, 'rb') as f:
-                        return self._enviar(200, f.read(), mimetypes.guess_type(p)[0] or 'image/jpeg', {'Cache-Control': 'max-age=86400'})
+                    return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/jpeg', 'max-age=86400')
                 p = musica.ruta_tema(q.get('id', ''), q.get('f', ''), int(q.get('n', -1)))
                 return self._enviar_video(p, AUDIO_TIPOS.get(os.path.splitext(p)[1].lower()))
             if ruta == '/captura':
@@ -575,8 +616,7 @@ class Manejador(BaseHTTPRequestHandler):
                 p = imgs[n]['ruta']
                 if q.get('video') == '1':
                     return self._enviar_video(p)
-                with open(p, 'rb') as f:
-                    return self._enviar(200, f.read(), mimetypes.guess_type(p)[0] or 'image/png', {'Cache-Control': 'private, max-age=600'})
+                return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
             if ruta == '/api/musica':
