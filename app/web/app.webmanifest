@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Juegos",
-  "short_name": "Juegos",
+  "name": "Save Room",
+  "short_name": "Save Room",
   "description": "Tus juegos, partidas, mods y música",
   "start_url": "/",
   "scope": "/",

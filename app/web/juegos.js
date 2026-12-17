@@ -71,6 +71,7 @@ function pintar(animar) {
   $('#btn-ver-ocultos').textContent = estado.verOcultos ? 'Esconder' : 'Ver los ocultos';
   poner($('#ocultos'), estado.verOcultos ? oc.map((j, i) => tapa(j, i)).join('') : '');
   filtrar();
+  if (numerosMeses === null) cargarNumeros(); else pintarNumeros();
   if (animar) setTimeout(() => document.body.classList.remove('repartir'), 2500);
 }
 
@@ -373,8 +374,23 @@ document.addEventListener('pointermove', ev => {
 }, { passive: true });
 
 /* ---------- lista de resultados del buscador: juegos, discos y temas, recorrible con flechas ---------- */
-const res = { sel: 0, items: [] };
-function pintarResultados() {
+const res = { sel: 0, items: [], online: { q: '', yt: [], sp: null }, reloj: 0 };
+// YouTube y Spotify se buscan un rato despues de dejar de escribir (no en cada letra), y solo con conexion
+function buscarOnline(q) {
+  clearTimeout(res.reloj);
+  if (q.length < 3 || !navigator.onLine || res.online.q === q) return;
+  res.reloj = setTimeout(async () => {
+    const conSp = spo.estado ? !!spo.estado.conectado : await api('/api/spotify').then(e => !!(spo.estado = e).conectado).catch(() => false);
+    const [y, s] = await Promise.all([
+      api('/api/youtube?q=' + encodeURIComponent(q)).then(r => r.resultados || []).catch(() => []),
+      conSp ? api('/api/spotify/buscar?q=' + encodeURIComponent(q)).catch(() => null) : null,
+    ]);
+    if (sinAcentos(estado.busqueda.trim()).toLowerCase() !== q) return;   // ya escribiste otra cosa
+    res.online = { q, yt: y, sp: s };
+    if (!$('#resultados').hidden) pintarResultados(true);
+  }, 450);
+}
+function pintarResultados(mantener) {
   const ul = $('#resultados'), q = sinAcentos(estado.busqueda.trim()).toLowerCase();
   if (!q) { ul.hidden = true; $('#buscar').setAttribute('aria-expanded', 'false'); res.items = []; return; }
   const juegos = estado.juegos.filter(j => !j.oculto && coincide(sinAcentos(j.nombre), q)).slice(0, 6).map(j => ({ tipo: 'juego', j }));
@@ -384,8 +400,13 @@ function pintarResultados() {
     const f = formatoDe(x);
     if (q.length >= 3) (x.formatos[f] || []).forEach((t, k) => { if (sinAcentos(t.titulo).toLowerCase().includes(q)) temas.push({ tipo: 'tema', x, f, k, t }); });
   }
-  res.items = [...juegos, ...discos.slice(0, 3), ...temas.slice(0, 5)]; res.sel = 0;
-  const grupo = { juego: 'Juegos', disco: 'Discos', tema: 'Temas' };
+  const sel = res.sel;
+  res.items = [...juegos, ...discos.slice(0, 3), ...temas.slice(0, 5)];
+  buscarOnline(q);
+  const on = res.online.q === q ? res.online : null;
+  if (on) res.items.push(...on.yt.slice(0, 3).map((v, k) => ({ tipo: 'yt', v, k })), ...(on.sp?.temas || []).slice(0, 3).map((t, k) => ({ tipo: 'sp', t, k })));
+  res.sel = mantener ? Math.min(sel, res.items.length - 1) : 0;
+  const grupo = { juego: 'Juegos', disco: 'Discos', tema: 'Temas', yt: 'En YouTube', sp: 'En Spotify' };
   let antes = '';
   ul.innerHTML = res.items.length ? res.items.map((r, k) => {
     const cab = r.tipo !== antes ? `<li class="res-grupo" role="presentation">${grupo[r.tipo]}</li>` : ''; antes = r.tipo;
@@ -394,10 +415,13 @@ function pintarResultados() {
       const sub = [j.minutos ? horas(j.minutos) : '', j.instalado ? 'Instalado' : 'No instalado'].filter(Boolean).join(' · ');
       return `${cab}<li data-k="${k}" role="option"><span class="res-img">${img}</span><span><b>${esc(j.nombre)}</b><small>${esc(sub)}</small></span></li>`;
     }
+    if (r.tipo === 'yt') return `${cab}<li data-k="${k}" role="option"><span class="res-img"><img src="https://i.ytimg.com/vi/${esc(r.v.id)}/mqdefault.jpg" alt="" loading="lazy"></span><span><b>${esc(r.v.titulo)}</b><small>${esc([r.v.canal, r.v.duracion].filter(Boolean).join(' · '))}</small></span></li>`;
+    if (r.tipo === 'sp') return `${cab}<li data-k="${k}" role="option"><span class="res-img cuadrada">${r.t.img ? `<img src="${esc(r.t.img)}" alt="" loading="lazy">` : icono('nota')}</span><span><b>${esc(r.t.titulo)}</b><small>${esc(r.t.artista)}${r.t.seg ? ' · ' + mmss(r.t.seg) : ''}</small></span></li>`;
     const img = r.x.tapa ? `<img src="${urlTapaDisco(r.x.id)}" alt="" loading="lazy">` : icono('nota');
     if (r.tipo === 'disco') return `${cab}<li data-k="${k}" role="option"><span class="res-img cuadrada">${img}</span><span><b>${esc(r.x.corto || r.x.nombre)}</b><small>Disco · ${Object.values(r.x.formatos)[0].length} temas · Enter para escuchar</small></span></li>`;
     return `${cab}<li data-k="${k}" role="option"><span class="res-img cuadrada">${img}</span><span><b>${esc(r.t.titulo)}</b><small>${esc(r.x.corto || r.x.nombre)}</small></span></li>`;
-  }).join('') : '<li class="res-vacio">Nada con ese nombre.</li>';
+  }).join('') + (res.online.q !== q && q.length >= 3 && navigator.onLine ? '<li class="res-vacio res-buscando">Buscando en YouTube y Spotify…</li>' : '')
+    : (q.length >= 3 && navigator.onLine && res.online.q !== q ? '<li class="res-vacio">Buscando también en YouTube y Spotify…</li>' : '<li class="res-vacio">Nada con ese nombre.</li>');
   ul.hidden = false; $('#buscar').setAttribute('aria-expanded', 'true'); marcarResultado();
 }
 function marcarResultado() {
@@ -407,6 +431,8 @@ function elegirResultado(k) {
   const r = res.items[k]; if (!r) return;
   const b = $('#buscar'); b.blur(); $('#resultados').hidden = true;
   if (r.tipo === 'juego') return abrirFicha(r.j.id);
+  if (r.tipo === 'yt') { yt.q = res.online.q; yt.res = res.online.yt; return ytDesdeBusqueda(r.k); }
+  if (r.tipo === 'sp') { spb.q = res.online.q; spb.res = res.online.sp; return spTocarBusqueda(r.k); }
   if (r.tipo === 'disco') return tocar(r.x.id, formatoDe(r.x), rep.azar ? Math.floor(Math.random() * r.x.formatos[formatoDe(r.x)].length) : 0);
   tocar(r.x.id, r.f, r.k);
 }
@@ -419,3 +445,45 @@ $('#resultados').addEventListener('pointermove', ev => {
 });
 $('#buscar').addEventListener('focus', () => { if (estado.busqueda.trim()) pintarResultados(); });
 $('#buscar').addEventListener('blur', () => setTimeout(() => { $('#resultados').hidden = true; }, 120));
+
+/* ---------- 16/12: "Tus numeros": totales, lo mas jugado, horas por mes y lo que hace mucho no tocas ---------- */
+let numerosMeses = null;
+function barrasNumeros(filas, max) {
+  // barras finas de un solo color (un solo dato: horas), con el valor al lado y el detalle al pasar el mouse
+  return `<ol class="num-barras">${filas.map(f => `<li title="${esc(f.titulo)}"><span class="num-etq">${f.etq}</span>
+    <span class="num-pista"><i style="--w:${Math.max(2, Math.round(f.v / max * 100))}%"></i></span><span class="num-val">${esc(f.val)}</span></li>`).join('')}</ol>`;
+}
+function pintarNumeros() {
+  const caja = $('#numeros'); if (!caja) return;
+  const js = estado.juegos.filter(j => j.minutos > 0);
+  if (!js.length) { caja.innerHTML = '<p class="vacio-mods">Todavía no hay horas anotadas.</p>'; return; }
+  const total = js.reduce((s, j) => s + j.minutos, 0);
+  const top = [...js].sort((a, b) => b.minutos - a.minutos);
+  const anio = new Date().getFullYear(), inicioAnio = new Date(anio, 0, 1) / 1000;
+  const esteAnio = js.filter(j => (j.ultima_vez || 0) >= inicioAnio);
+  const delAnio = [...esteAnio].sort((a, b) => b.minutos - a.minutos)[0];
+  const olvidados = estado.juegos.filter(j => j.instalado && j.ultima_vez && Date.now() / 1000 - j.ultima_vez > 90 * 86400)
+    .sort((a, b) => a.ultima_vez - b.ultima_vez).slice(0, 5);
+  const tile = (n, t, sub = '') => `<div class="num-tile"><b>${n}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const meses = numerosMeses || [];
+  const nombre = id => estado.juegos.find(j => j.id === id)?.nombre || id;
+  const mesLargo = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+  caja.innerHTML = `<div class="num-tiles">
+      ${tile(nf0.format(total / 60), 'horas jugadas en total', `en ${js.length} juegos`)}
+      ${tile(esc(top[0].nombre), 'el que más jugaste', horas(top[0].minutos))}
+      ${delAnio ? tile(esc(delAnio.nombre), `tu juego de ${anio}`, `de los ${esteAnio.length} que tocaste este año, el de más horas`) : ''}
+      ${tile(String(esteAnio.length), `juegos que tocaste en ${anio}`)}
+    </div>
+    <div class="num-grilla">
+      <section><h3>Lo que más jugaste</h3>${barrasNumeros(top.slice(0, 8).map(j => ({ etq: esc(j.nombre), v: j.minutos, val: horas(j.minutos), titulo: `${j.nombre}: ${horas(j.minutos)}` })), top[0].minutos)}</section>
+      <section><h3>Por mes</h3>${meses.length ? barrasNumeros(meses.slice(-6).reverse().map(m => {
+        const mas = Object.entries(m.juegos).sort((a, b) => b[1] - a[1])[0];
+        return { etq: mesLargo(m.mes), v: m.minutos, val: horas(m.minutos) || '0', titulo: mas ? `Lo que más jugaste: ${nombre(mas[0])} (${horas(mas[1])})` : 'Sin horas ese mes' };
+      }), Math.max(...meses.map(m => m.minutos), 1)) : '<p class="nota">Las horas por mes se empiezan a anotar desde el 16 de diciembre de 2026: en unas semanas aparecen acá.</p>'}
+      ${olvidados.length ? `<h3>Hace mucho que no tocás</h3><ul class="num-olvidados">${olvidados.map(j => `<li><button type="button" class="enlace" data-ficha="${esc(j.id)}">${esc(j.nombre)}</button><small>${haceCuanto(j.ultima_vez)}</small></li>`).join('')}</ul>` : ''}</section>
+    </div>`;
+}
+async function cargarNumeros() {
+  try { numerosMeses = (await api('/api/estadisticas')).meses; } catch { numerosMeses = []; }
+  pintarNumeros();
+}

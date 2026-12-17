@@ -17,11 +17,14 @@ $conTauri = Test-Path -LiteralPath $exe
 $ws = New-Object -ComObject WScript.Shell
 $destinos = @([Environment]::GetFolderPath('Desktop'), "$env:USERPROFILE\MaguFiles\Juegos")
 foreach ($d in $destinos) {
-    $s = $ws.CreateShortcut((Join-Path $d 'Administrador de juegos.lnk'))
+    # 16/12: la app se llama Save Room: el acceso viejo se renombra (si no hay ya uno nuevo)
+    $viejo = Join-Path $d 'Administrador de juegos.lnk'; $nuevo = Join-Path $d 'Save Room.lnk'
+    if ((Test-Path -LiteralPath $viejo) -and -not (Test-Path -LiteralPath $nuevo)) { Rename-Item -LiteralPath $viejo -NewName 'Save Room.lnk' }
+    $s = $ws.CreateShortcut($nuevo)
     if ($conTauri) { $s.TargetPath = $exe; $s.Arguments = ''; $s.WorkingDirectory = $aqui }
     else { $s.TargetPath = $pythonw; $s.Arguments = '"' + $servidor + '"'; $s.WorkingDirectory = Join-Path $aqui 'app' }
-    $s.IconLocation     = (Join-Path $iconos 'Iconos\administrador-juegos.ico') + ',0'
-    $s.Description      = 'Ver, abrir, respaldar y modear tus juegos'
+    $s.IconLocation     = (Join-Path $iconos 'Iconos\save-room-con-fondo.ico') + ',0'   # escritorio e Inicio con fondo; la barra de tareas sin fondo (mas abajo). Nombres nuevos: Windows guarda los iconos en cache por ruta
+    $s.Description      = 'Save Room: tus juegos, partidas, mods, música y fondos'
     $s.Save()
 }
 
@@ -62,15 +65,18 @@ public static class Acceso {
 if ($deBrave) { $id = [Acceso]::LeerId($deBrave); if ($id) { $aumid = $id } }
 # la app propia se presenta a Windows con su identificador (AUMID en src-tauri\src\main.rs)
 if ($conTauri) { $aumid = 'Magu.GestorDeBiblioteca' }
-$fijado = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Administrador de juegos.lnk"
-# el fijado en la barra de tareas tambien pasa a abrir lo mismo que los otros dos
+$barra = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+$fijado = @('Save Room.lnk', 'Administrador de juegos.lnk') | ForEach-Object { Join-Path $barra $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $fijado) { $fijado = Join-Path $barra 'Save Room.lnk' }
+# el fijado en la barra de tareas tambien pasa a abrir lo mismo que los otros dos, con el mismo icono
 if (Test-Path -LiteralPath $fijado) {
     $s = $ws.CreateShortcut($fijado)
     if ($conTauri) { $s.TargetPath = $exe; $s.Arguments = ''; $s.WorkingDirectory = $aqui }
     else { $s.TargetPath = $pythonw; $s.Arguments = '"' + $servidor + '"'; $s.WorkingDirectory = Join-Path $aqui 'app' }
+    $s.IconLocation = (Join-Path $iconos 'Iconos\save-room-sin-fondo.ico') + ',0'
     $s.Save()
 }
-foreach ($l in @($destinos | ForEach-Object { Join-Path $_ 'Administrador de juegos.lnk' }) + $fijado) {
+foreach ($l in @($destinos | ForEach-Object { Join-Path $_ 'Save Room.lnk' }) + $fijado) {
     if (Test-Path -LiteralPath $l) { [Acceso]::PonerId($l, $aumid) }
 }
 

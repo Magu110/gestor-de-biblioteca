@@ -6,7 +6,7 @@ function armarMarca() {
   const m = $('#btn-historico');
   const t = m.textContent.trim();
   m.setAttribute('aria-label', t + ': modo histórico');
-  m.innerHTML = [...t].map((c, k) => `<span class="letra" aria-hidden="true" style="--k:${k}"><span class="tinta">${c}</span></span>`).join('');
+  m.innerHTML = [...t].map((c, k) => `<span class="letra" aria-hidden="true" style="--k:${k}"><span class="tinta">${c === ' ' ? '&nbsp;' : c}</span></span>`).join('');
   m.classList.add('partida');
   const ajustar = () => $$('.letra', m).forEach(l => {   // un solo degradado repartido entre todas las letras
     l.style.setProperty('--ancho', m.scrollWidth + 'px');
@@ -217,3 +217,23 @@ if (window.__TAURI__) (() => {
   };
   alinear(); addEventListener('resize', alinear); document.fonts.ready.then(alinear);
 })();
+
+// 16/12: avisos de Windows (solo en la app de Tauri y si la ventana no esta al frente: si esta, alcanza el aviso de la pagina)
+function avisoWindows(titulo, texto) {
+  const n = window.__TAURI__?.notification;
+  if (!n || (!document.hidden && document.hasFocus())) return;
+  n.isPermissionGranted().then(si => si || n.requestPermission().then(p => p === 'granted'))
+    .then(si => { if (si) n.sendNotification({ title: titulo, body: texto }); }).catch(() => { });
+}
+// el menu del icono junto al reloj: musica y "Jugar a lo ultimo"
+if (window.__TAURI__?.event) window.__TAURI__.event.listen('bandeja', ({ payload }) => {
+  if (payload === 'play') return rep.disco ? controlReproductor('play') : (typeof playFondo === 'function' && playFondo());
+  if (payload === 'sig') return rep.disco && controlReproductor('sig');
+  if (payload === 'jugar') {
+    const j = estado.juegos.filter(x => x.instalado).sort((a, b) => (b.ultima_vez || 0) - (a.ultima_vez || 0))[0];
+    if (!j) return;
+    if (!audio.paused && rep.disco) pausaJuego = Date.now();
+    audio.pause();
+    api('/api/abrir', { id: j.id }).then(r => avisoWindows('Abriendo ' + j.nombre, r?.respaldo ? 'Antes guardé un respaldo de tus partidas.' : '¡A jugar!')).catch(fallo);
+  }
+});

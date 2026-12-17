@@ -42,7 +42,7 @@ def _seguro(nombre):
 
 
 def preparar_raiz():
-    carpeta_nueva(RAIZ, 'respaldo', 'Respaldos del Administrador de juegos: partidas y mods')
+    carpeta_nueva(RAIZ, 'respaldo', 'Respaldos de Save Room: partidas y mods')
     carpeta_nueva(os.path.join(RAIZ, 'Partidas'), 'respaldo', 'Copias .zip de las partidas de cada juego')
     carpeta_nueva(os.path.join(RAIZ, 'Mods'), 'respaldo', 'Copia de cada mod antes de activarlo o desactivarlo')
 

@@ -148,7 +148,7 @@ document.addEventListener('click', async ev => {
     const r = await api('/api/modrinth/instalar', { proyecto: t.dataset.modrinth, tipo: estado.mrTipo || 'mod', version: estado.mc.version });
     aviso(`Instalado: ${t.dataset.titulo} ${r.version}.`); await refrescarMods();
   });
-  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); await api('/api/abrir', { id: t.dataset.jugar }); aviso('Abriendo el juego…'); });
+  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); aviso(r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…'); });
   if ('cerrar' in t.dataset) return cerrarFicha();
   if (t.dataset.pestana) {
     const cambiar = () => { estado.pestana = t.dataset.pestana; pintarFicha(false); };
@@ -177,6 +177,7 @@ document.addEventListener('click', async ev => {
     t.lastChild.textContent = ' Guardando…';
     const r = await api('/api/respaldar', { id: j.id });
     aviso('Respaldo guardado: ' + r.respaldo.split('\\').pop());
+    avisoWindows('Respaldo listo', `${j.nombre}: ${r.respaldo.split('\\').pop()}`);
     await recargarFicha();
   });
   if (t.dataset.restaurar) {
@@ -212,6 +213,7 @@ document.addEventListener('click', async ev => {
     const n = estado.juegos.filter(j => !antes.has(j.id)).length;
     marcarActualizado(n);
     aviso(n ? `Lista actualizada: ${n} ${n === 1 ? 'juego nuevo' : 'juegos nuevos'}.` : 'Lista actualizada.');
+    if (n) avisoWindows('Juegos nuevos', estado.juegos.filter(j => !antes.has(j.id)).map(j => j.nombre).slice(0, 4).join(', '));
   });
 });
 

@@ -79,6 +79,10 @@ def juegos(refrescar=False):
                     pendientes.append(j)
             _estado.update(juegos=lista, t=time.time())
             try:
+                personal.anotar_horas(lista)
+            except Exception as e:
+                log(f'horas por dia: {e}')
+            try:
                 _estado['sugerencias'] = detector.sugerencias(lista)
             except Exception:
                 _estado['sugerencias'] = []
@@ -199,6 +203,28 @@ def permitida(ruta):
 
 
 # ---------- acciones ----------
+def respaldo_antes_de_jugar(j):
+    """Si el ultimo respaldo de las partidas es mas viejo que ajustes.respaldoAntesDeJugarDias, hace uno antes de abrir.
+    Espera como mucho 8 segundos (con partidas enormes, el juego abre igual y el respaldo termina solo)."""
+    if not j.get('partidas'):
+        return False
+    dias = personal.ajustes().get('respaldoAntesDeJugarDias', 7)
+    ultimo = respaldos.listar(j['nombre'])
+    if ultimo and time.time() - ultimo[0]['fecha'] < dias * 86400:
+        return False
+    hecho = threading.Event()
+    def hacer():
+        try:
+            respaldos.respaldar_partidas(j['nombre'], j['partidas'], 'antes de jugar')
+        except Exception as e:
+            log(f'respaldo antes de jugar ({j["nombre"]}): {e}')
+        finally:
+            hecho.set()
+    threading.Thread(target=hacer, daemon=True).start()
+    hecho.wait(8)
+    return True
+
+
 def abrir_juego(j):
     directo = j.get('abrir_directo')
     if directo and os.path.isfile(directo):   # como el acceso directo: sin Steam, asi no lo actualiza
@@ -679,6 +705,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, {'resultados': modrinth.buscar(q.get('q', ''), q.get('tipo', 'mod'), q.get('version', ''))})
             if ruta == '/api/minecraft':
                 return self._enviar(200, datos_minecraft(q.get('version')))
+            if ruta == '/api/estadisticas':
+                return self._enviar(200, {'meses': personal.horas_por_mes()})
             if ruta == '/api/registro':
                 return self._enviar(200, respaldos.leer_registro(None, 100))
             return self._enviar(404, {'error': 'no existe'})
@@ -732,8 +760,10 @@ class Manejador(BaseHTTPRequestHandler):
                 threading.Timer(0.5, lambda: os._exit(0)).start()
                 return self._enviar(200, {})
             if ruta == '/api/abrir':
-                abrir_juego(buscar(d['id']))
-                return self._enviar(200, {'ok': True})
+                j = buscar(d['id'])
+                hizo = respaldo_antes_de_jugar(j)
+                abrir_juego(j)
+                return self._enviar(200, {'ok': True, 'respaldo': hizo})
             if ruta == '/api/bajar-musica':   # le pide a Steam que baje una banda sonora tuya
                 if not any(x['id'] == str(d.get('id')) for x in musica.para_bajar()):
                     raise ValueError('Esa banda sonora no está entre las tuyas para bajar.')

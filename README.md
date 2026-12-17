@@ -1,10 +1,10 @@
-# Gestor de biblioteca
+# Save Room
 
 Una app local que junta en una sola página tus juegos (Steam, Epic, GOG, Xbox), su música, los fondos de Wallpaper Engine,
 los mods y los respaldos de partidas. Corre en tu PC: un servidor chiquito en Python (solo biblioteca estándar) y una página web
 que se abre como ventana de app en Brave o Edge. No necesita internet ni cuenta en ningún lado.
 
-> La carpeta se llama `Administrador de juegos` por el nombre viejo; el programa es el mismo.
+> Antes se llamaba *Gestor de biblioteca* (y antes *Administrador de juegos*): la carpeta y el `.exe` conservan esos nombres; el programa es el mismo.
 
 ## Requisitos
 
@@ -92,7 +92,7 @@ Para programarlo: `DESARROLLO.md` (cómo está armado e historial de cambios).
 
 ## Cómo se abre
 
-Doble clic en el acceso directo **Gestor de biblioteca** (o `iniciar.cmd`). Se abre una ventana de Brave con la página (si Brave no está, usa Edge).
+Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`), se abre en su propia ventana; si no, en una ventana de Brave (o Edge) con la página. También sirve `iniciar.cmd`.
 
 - No hace falta internet. Las portadas salen de las que Steam ya tiene guardadas en tu PC.
 - Funciona solo en esta PC: nadie más puede entrar.

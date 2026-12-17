@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="token" content="__TOKEN__">
 <meta name="color-scheme" content="dark">
-<title>Juegos</title>
+<title>Save Room</title>
 <meta name="theme-color" content="#0d1630">
 <link rel="icon" type="image/png" sizes="32x32" href="/web/icono-32.png">
 <link rel="icon" type="image/png" sizes="256x256" href="/web/icono-256.png">
@@ -51,7 +51,7 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
 
 <header class="barra">
   <div class="marca-caja">
-    <h1 class="marca"><button type="button" id="btn-historico" aria-pressed="false" title="Modo histórico: muestra arriba los juegos a los que más horas les metiste y los que mejor valoraste">Juegos</button></h1>
+    <h1 class="marca"><button type="button" id="btn-historico" aria-pressed="false" title="Modo histórico: muestra arriba los juegos a los que más horas les metiste y los que mejor valoraste">Save Room</button></h1>
     <span class="marca-modo" id="marca-modo" hidden>Histórico</span>
   </div>
   <label class="buscador">
@@ -131,6 +131,14 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     </div>
     <button type="button" class="boton fantasma" id="btn-ver-ocultos"></button>
     <ol class="estante-fila chica" id="ocultos"></ol>
+  </section>
+
+  <section class="estante numeros" id="estante-numeros" aria-labelledby="t-numeros">
+    <div class="estante-cabeza">
+      <h2 id="t-numeros">Tus números</h2>
+      <p class="estante-dato">Lo que dicen tus horas de juego.</p>
+    </div>
+    <div id="numeros"></div>
   </section>
 
   <p class="vacio" id="sin-resultados" hidden>Ningún juego coincide con la búsqueda.</p>

@@ -22,7 +22,7 @@ async function api(ruta, datos) {
   }
   let r;
   try { r = await fetch(ruta, op); }
-  catch { throw new Error('El administrador se cerró. Volvé a abrirlo desde el acceso directo.'); }
+  catch { throw new Error('Save Room se cerró. Volvé a abrirlo desde el acceso directo.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Algo salió mal.');
   return j;

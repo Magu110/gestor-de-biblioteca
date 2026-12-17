@@ -196,7 +196,7 @@ function panelHistorial() {
       <span></span>
       <span class="acciones"><button class="icono-boton" data-carpeta="${esc(r.ruta)}" data-seleccionar title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta">${icono('carpeta')}</button></span>
     </li>`).join('');
-  return `<p class="ayuda">Todo lo que hizo el administrador con ${esc(j.nombre)}: respaldos, restauraciones, mods activados o desactivados y cambios de configuración.</p>
+  return `<p class="ayuda">Todo lo que hizo Save Room con ${esc(j.nombre)}: respaldos, restauraciones, mods activados o desactivados y cambios de configuración.</p>
     <section class="bloque">${filas ? `<ul class="registro">${filas}</ul>` : '<p class="vacio-mods">Todavía no se hizo nada con este juego.</p>'}</section>
     ${copias ? `<section class="bloque"><div class="bloque-cabeza"><h3>Copias de mods</h3></div>
       <p class="nota">La copia .zip que se guarda antes de activar o desactivar cada mod. Para volver atrás, descomprimila en su carpeta.</p>

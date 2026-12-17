@@ -10,7 +10,12 @@ cargar(false, true).then(() => {
 
 // la apertura: una animacion corta (2,2 s) la primera vez que se abre la app en la sesion. Termina con el logo
 // en el lugar del encabezado y se funde con la app. Tocandola se saltea.
-(async () => {
+async function intro(otraVez) {
+  if (otraVez) {   // la app de Tauri volvio de estar escondida: la caja se arma de nuevo
+    if ($('#intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.documentElement.classList.remove('sin-intro');
+    document.body.insertAdjacentHTML('afterbegin', '<div id="intro" aria-hidden="true"></div>');
+  }
   const caja = $('#intro'); if (!caja) return;
   if (document.documentElement.classList.contains('sin-intro')) return caja.remove();
   sessionStorage.introVista = 1;
@@ -22,9 +27,9 @@ cargar(false, true).then(() => {
     await Promise.all([document.fonts.load('700 23px Unbounded'), document.fonts.ready]).catch(() => { });   // fonts.ready solo no alcanza si la letra todavia no se pidio
     // con la letra definitiva: antes la barra mide distinto y el logo caia corrido
     const m = $('.barra .marca')?.getBoundingClientRect(), b = $('.barra')?.getBoundingClientRect();
-    // (el recuadro que se ve del logo es 4 px mas grande que su caja, por el borde)
-    const k = m?.width ? (m.width + 8) / 941 : 0.205;
-    const fin = m?.width ? `translate(${(m.left - 4 + 78 * k).toFixed(1)}px,${(m.top + m.height / 2 - 49.7 * k).toFixed(1)}px) scale(${k.toFixed(4)})` : 'translate(73px,34.9px) scale(0.205)';
+    // el marco del logo del SVG mide 951 x 215 por fuera (941 + el trazo de 10) y su borde izquierdo esta en x = -83
+    const k = m?.width ? m.width / 951 : 0.205;
+    const fin = m?.width ? `translate(${(m.left + 83 * k).toFixed(1)}px,${(m.top + m.height / 2 - 49.5 * k).toFixed(1)}px) scale(${k.toFixed(4)})` : 'translate(73px,34.9px) scale(0.205)';
     const linea = b ? (b.bottom - .5).toFixed(1) : '90.5';
     // a tamaño real (asi el logo cae justo sobre el del encabezado) y con el centro en el medio de la ventana
     svg = svg.replace('viewBox="0 0 1920 1080"', `viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`)
@@ -34,7 +39,7 @@ cargar(false, true).then(() => {
       .replaceAll('translate(73px,34.9px) scale(0.205)', fin);
     // las tres cajas de la intro caen justo sobre las del encabezado: se miden las de verdad y se pasan a unidades del logo
     if (m?.width) {
-      const tx = m.left - 4 + 78 * k, ty = m.top + m.height / 2 - 49.7 * k;
+      const tx = m.left + 83 * k, ty = m.top + m.height / 2 - 49.5 * k;
       [['translate(-369px,50px) rotate(-17deg)', '.mi-c'], ['translate(-267px,50px) rotate(15deg)', '.mi-b'], ['translate(-318px,50px) rotate(-2deg)', '.mi-a']].forEach(([viejo, sel]) => {
         const c = $('#marca-icono ' + sel); if (!c?.offsetWidth) return;
         const r = c.getBoundingClientRect(), ang = viejo.match(/rotate\(([-\d.]+)deg\)/)[1];
@@ -53,4 +58,6 @@ cargar(false, true).then(() => {
   const reloj = setTimeout(sacar, MENOS_MOVIMIENTO ? 250 : 3300);
   caja.querySelector('.bg')?.addEventListener('animationend', sacar);
   caja.addEventListener('click', () => { clearTimeout(reloj); caja.classList.add('fuera'); setTimeout(sacar, 320); });
-})();
+}
+intro();
+if (window.__TAURI__?.event) window.__TAURI__.event.listen('mostrada', () => intro(true));

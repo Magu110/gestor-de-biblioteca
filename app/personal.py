@@ -16,11 +16,14 @@ AJUSTES_BASE = {
         'capturasVistaPrevia': 'Cuantas capturas (elegidas al azar) se muestran en la pestaña Capturas.',
         'cuentaSteam': 'Numero de tu cuenta de Steam (la carpeta de Steam\\userdata). Las horas y fechas salen solo de esa cuenta, '
                        'para no mezclar los juegos de otras personas de la familia de Steam. 0 = la que tiene la sesion iniciada.',
+        'respaldoAntesDeJugarDias': 'Al tocar Jugar, si el ultimo respaldo de las partidas tiene mas de estos dias, se hace uno '
+                                    'antes de abrir el juego. Un numero muy grande (por ejemplo 9999) lo apaga.',
     },
     'opinionCorta': 140,
     'estrellas': 7,
     'capturasVistaPrevia': 5,
     'cuentaSteam': 0,
+    'respaldoAntesDeJugarDias': 7,
 }
 IMAGENES = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')
 VIDEOS = ('.mp4', '.webm', '.mkv', '.mov')
@@ -139,3 +142,41 @@ def resumen_capturas(j):
     return {'total': c['total'], 'videos': c['videos'], 'carpeta': c['carpeta'], 'muestra': n,
             'lista_videos': [{'n': i, 'ruta': x['ruta'], 'fecha': x['fecha'], 'bytes': x['bytes']} for i, x in enumerate(c['lista_videos'][:60])],
             'todas': [{'n': i, 'ruta': x['ruta'], 'fecha': x['fecha']} for i, x in enumerate(c['imagenes'][:3000])]}
+
+
+# ---------- 16/12: horas por dia (para "Tus numeros": horas por mes) ----------
+# Steam y los demas solo dicen el total de horas: se guarda una foto por dia de esos totales y la diferencia
+# entre fotos da lo jugado en cada mes. Arranca a contar desde el dia que se agrego.
+ARCH_HORAS = os.path.join(detector.ADMIN, 'datos', 'horas-por-dia.json')
+
+
+def anotar_horas(lista):
+    hoy = time.strftime('%Y-%m-%d')
+    h = _leer(ARCH_HORAS, {})
+    if not isinstance(h, dict):
+        h = {}
+    foto = {j['id']: int(j['minutos']) for j in lista if j.get('minutos')}
+    if h.get(hoy) == foto:
+        return
+    h[hoy] = foto
+    os.makedirs(os.path.dirname(ARCH_HORAS), exist_ok=True)
+    _escribir(ARCH_HORAS, h)
+
+
+def horas_por_mes():
+    """[{'mes': 'AAAA-MM', 'minutos': n, 'juegos': {id: n}}], solo los meses con una foto anterior para comparar."""
+    h = _leer(ARCH_HORAS, {})
+    if not isinstance(h, dict) or len(h) < 2:
+        return []
+    dias = sorted(h)
+    ultimo_de = {}
+    for d in dias:
+        ultimo_de[d[:7]] = d
+    res, antes = [], h[dias[0]]
+    for mes in sorted(ultimo_de):
+        fin = h[ultimo_de[mes]]
+        jug = {k: v - antes.get(k, 0) for k, v in fin.items() if v - antes.get(k, 0) > 0}
+        if mes != dias[0][:7] or ultimo_de[mes] != dias[0]:
+            res.append({'mes': mes, 'minutos': sum(jug.values()), 'juegos': jug})
+        antes = fin
+    return res

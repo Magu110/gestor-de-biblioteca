@@ -15,7 +15,7 @@ function spotifyCuenta() {
       </ol>
       <form class="buscar-musica" data-spotify-client><input name="cid" placeholder="Client ID (32 letras y números)" autocomplete="off" spellcheck="false"><button class="boton">Guardar</button></form>
     </div>`;
-  if (!e.conectado) return `<div class="spo-pasos"><p>Falta darle permiso al administrador para leer tus listas (solo lectura).</p>
+  if (!e.conectado) return `<div class="spo-pasos"><p>Falta darle permiso a Save Room para leer tus listas (solo lectura).</p>
       <a class="boton" href="/spotify/entrar?t=${encodeURIComponent(TOKEN)}">Conectar con Spotify</a>
       <button class="boton fantasma" data-spotify-cambiar>Cambiar el Client ID</button></div>`;
   const d = spo.datos;
@@ -123,7 +123,7 @@ function spCargarSdk() {
 window.onSpotifyWebPlaybackSDKReady = () => {
   if (sp.player) return;
   const v = HTMLMediaElement.prototype;
-  sp.player = new Spotify.Player({ name: 'Administrador de juegos', volume: Object.getOwnPropertyDescriptor(v, 'volume').get.call(audio),
+  sp.player = new Spotify.Player({ name: 'Save Room', volume: Object.getOwnPropertyDescriptor(v, 'volume').get.call(audio),
     getOAuthToken: cb => spToken().then(cb).catch(e => fallo(e)) });
   sp.player.addListener('ready', ({ device_id }) => { sp.device = device_id; sp.listo = true; if (sp.pedido) { const t = sp.pedido; sp.pedido = null; spTocar(t); } });
   sp.player.addListener('not_ready', () => { sp.listo = false; });

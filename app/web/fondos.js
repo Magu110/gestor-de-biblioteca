@@ -55,7 +55,7 @@ $('#fondos').addEventListener('click', async ev => {
   });
   const borrar = ev.target.closest('[data-fondo-borrar]');
   if (borrar) return ocupado(borrar, async () => {
-    if (!await confirmar('¿Mandar el fondo a la Papelera?', `Se borra la copia de «${borrar.dataset.titulo}» que guardó el Gestor y va a la Papelera de Windows (se puede recuperar). Tu foto o video original no se toca.`, 'Mandar a la Papelera', true)) return;
+    if (!await confirmar('¿Mandar el fondo a la Papelera?', `Se borra la copia de «${borrar.dataset.titulo}» que guardó Save Room y va a la Papelera de Windows (se puede recuperar). Tu foto o video original no se toca.`, 'Mandar a la Papelera', true)) return;
     await api('/api/fondos/borrar', { id: borrar.dataset.fondoBorrar });
     fnd.lista = fnd.lista.filter(f => f.id !== borrar.dataset.fondoBorrar); aviso('Fondo a la Papelera.'); pintarFondos();
   });

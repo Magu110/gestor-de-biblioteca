@@ -2116,3 +2116,35 @@ body:not(.suena-video) .forma-cambia .disquito-vinilo, body:not(.suena-video) .f
 /* 16/12: la caja del video adentro de su hueco: se mueve con la pagina, sin viajar ni llegar tarde */
 .yt-caja.adentro { position: absolute; inset: 0; z-index: 1; transition: none; animation: none; }
 .yt-caja.adentro:hover { transform: none; }
+
+/* 16/12: el buscador avisa mientras busca en YouTube y Spotify */
+.res-buscando { font-size: 12px; opacity: .7; animation: latir 1.2s ease-in-out infinite alternate; }
+/* 16/12: "Tus numeros" */
+.num-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.num-tile { padding: 16px 18px; border-radius: 14px; background: var(--noche-2); border: 1px solid var(--linea); display: grid; gap: 2px; align-content: start; }
+.num-tile b { font: 700 clamp(22px, 2.4vw, 30px)/1.1 var(--f-titulo); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num-tile span { color: var(--texto); font-size: 14px; }
+.num-tile small { color: var(--tenue); font-size: 12.5px; }
+.num-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px 40px; }
+.num-grilla h3 { margin: 0 0 10px; font: 600 15px var(--f-texto); color: var(--texto); }
+.num-grilla h3:not(:first-child) { margin-top: 22px; }
+.num-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.num-barras li { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13.5px; padding: 3px 0; }
+.num-barras li:hover .num-pista i { filter: brightness(1.25); }
+.num-etq { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); }
+.num-pista { height: 8px; }
+.num-pista i { display: block; height: 100%; width: var(--w); border-radius: 0 4px 4px 0; background: var(--menta); transition: filter .2s; }
+.num-val { color: var(--tenue); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.num-olvidados { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.num-olvidados li { display: flex; align-items: baseline; gap: 10px; }
+.num-olvidados small { color: var(--tenue); }
+
+/* 16/12: marca Save Room. Mayuscula inicial, marco fino y redondeado con relleno suave del color del juego (sin el doble marco) */
+.marca, .marca .letra, .marca .tinta { text-transform: none; }
+.marca { letter-spacing: 0; }
+.marca-caja .marca > button { padding: 9px 18px; border: 1.5px solid var(--m1); outline: 0; border-radius: 11px;
+  background: color-mix(in srgb, var(--m1) 12%, #0d1630); transition: background-color 1.4s var(--ease), border-color 1.4s var(--ease); }
+html.claro .marca-caja .marca > button { background: color-mix(in srgb, var(--m1) 10%, #fff7f2); }
+/* el marco nuevo es mas alto: en historico la barra se estira abajo para que la etiqueta no pise la linea */
+.barra:has(#btn-historico.historico) { padding-bottom: 27px; }
+.marca-caja .marca-modo { top: calc(100% + 6px); }
