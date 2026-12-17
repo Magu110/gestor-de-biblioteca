@@ -7,6 +7,7 @@ catalogo.json
 catalogo.json.anterior
 opiniones.json
 horas-extra.json
+conjuntos-minecraft.json
 *.anterior
 
 # Windows y Python
@@ -26,3 +27,4 @@ app/web/pendientes.json
 # compilado de la app de Tauri (se arma con cargo build --release en src-tauri)
 src-tauri/target/
 src-tauri/gen/
+src-tauri/paquete/

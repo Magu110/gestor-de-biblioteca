@@ -126,6 +126,24 @@ def abrir_app_xbox(aumid):
     subprocess.Popen(['explorer.exe', 'shell:AppsFolder\\' + aumid])
 
 
+def maximizar_ventana(titulo, segundos=10):
+    """Espera a que aparezca una ventana con ese titulo y la maximiza al frente (la Microsoft Store abre chica)."""
+    if os.name != 'nt':
+        return False
+    import ctypes, time
+    u = ctypes.windll.user32
+    fin = time.time() + segundos
+    while time.time() < fin:
+        h = u.FindWindowW(None, titulo)
+        if h and u.IsWindowVisible(h):
+            time.sleep(0.4)   # recien aparecida, la tienda todavia se acomoda
+            u.ShowWindow(h, 3)   # SW_MAXIMIZE
+            u.SetForegroundWindow(h)
+            return True
+        time.sleep(0.3)
+    return False
+
+
 def protocolo_registrado(nombre):
     """Si hay una app que atiende enlaces nombre: (por ejemplo spotify:)."""
     if ES_WINDOWS:

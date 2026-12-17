@@ -218,13 +218,32 @@ function ytAlCuerpo() {
   document.body.moveBefore(c, null);
   c.classList.remove('adentro');
 }
+// 17/12: con la barra abierta y un video que se ve, la barra pasa a ser una ventanita en la esquina con el video arriba.
+// Mientras viaja al disco (o vuelve) el video queda adentro, asi se lo ve achicarse hasta su cuadro de pelicula.
+function ytEnBarra(hueco) {
+  const barra = $('#reproductor');
+  return !!barra && ytMudable && !hueco && ytConVideo() && (rep.vistaVisible === 'barra' || barra.classList.contains('viajando'));
+}
 function ubicarYT() {
-  const c = $('#yt-caja'); if (!c) return;
-  if (!rep.yt) { ytAlCuerpo(); c.hidden = true; document.body.classList.remove('yt-flotando'); return; }
+  const c = $('#yt-caja'), barra = $('#reproductor');
+  const ponerBarra = si => {
+    barra?.classList.toggle('con-video', si);
+    $$('#reproductor .rep-fijar, #reproductor .rep-achicar').forEach(b => { b.hidden = !si; });
+  };
+  if (!c) return ponerBarra(false);
+  if (!rep.yt) { ytAlCuerpo(); c.hidden = true; document.body.classList.remove('yt-flotando'); ponerBarra(false); return; }
   c.hidden = false;
   const hueco = musicaAbierta() && ytConVideo() ? $('#musica .yt-hueco') : null;
+  const enBarra = ytEnBarra(hueco);
+  ponerBarra(enBarra);
   let modo;
-  if (hueco && ytMudable) {
+  if (enBarra) {
+    const lugar = $('#rep-video');
+    if (c.parentElement !== lugar) lugar.moveBefore(c, null);
+    c.classList.add('adentro');
+    for (const k of ['left', 'top', 'width', 'height', 'clipPath', 'visibility']) c.style[k] = '';
+    modo = 'en-barra';
+  } else if (hueco && ytMudable) {
     if (c.parentElement !== hueco) hueco.moveBefore(c, null);
     c.classList.add('adentro');
     for (const k of ['left', 'top', 'width', 'height', 'clipPath', 'visibility']) c.style[k] = '';

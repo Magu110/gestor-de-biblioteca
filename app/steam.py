@@ -99,6 +99,38 @@ def cuenta_principal(preferida=None):
     return next(iter(c)) if len(c) == 1 else None
 
 
+def logros_con_fecha(cuenta):
+    """{appid: [fechas]} de los logros que desbloqueaste. Steam guarda la hora de cada uno en
+    appcache\\stats\\UserGameStats_<cuenta>_<appid>.bin (bajo "AchievementTimes": nombre -> entero de 32 bits).
+    Sirve para saber en que años jugaste cada juego, aunque las horas por año no existan."""
+    res = {}
+    if not cuenta:
+        return res
+    marca = b'AchievementTimes\x00'
+    for p in glob.glob(os.path.join(STEAM, 'appcache', 'stats', f'UserGameStats_{cuenta}_*.bin')):
+        appid = os.path.basename(p)[:-4].rsplit('_', 1)[-1]
+        try:
+            with open(p, 'rb') as f:
+                b = f.read()
+        except OSError:
+            continue
+        fechas, i = [], b.find(marca)
+        while i >= 0:
+            k = i + len(marca)
+            while k < len(b) and b[k] == 2:   # 02 <nombre> 00 <entero>
+                fin = b.find(b'\x00', k + 1)
+                if fin < 0 or fin + 5 > len(b):
+                    break
+                t = struct.unpack_from('<I', b, fin + 1)[0]
+                if t > 946684800:   # despues del 2000: lo demas no es una fecha
+                    fechas.append(t)
+                k = fin + 5
+            i = b.find(marca, k)
+        if fechas:
+            res[appid] = fechas
+    return res
+
+
 def historial(cuenta=None):
     """{appid: {'ultima_vez', 'minutos'}} de una cuenta de Steam (o de todas si cuenta es None).
     Ojo: en una familia de Steam, en la misma PC puede haber datos de otra persona en userdata."""

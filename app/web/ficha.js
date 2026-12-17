@@ -155,7 +155,30 @@ function panelPartidas() {
 function panelMods() {
   const { juego: j, mods } = estado.ficha;
   const intro = `<p class="ayuda">Dónde están los mods de ${esc(j.nombre)} y dónde se ponen los nuevos. Al desactivar un mod se mueve a la carpeta de desactivados del mismo juego, y antes se guarda una copia .zip. No se borra nada.</p>`;
-  return intro + mods.map(u => (u.minecraft ? `<section class="bloque" id="mc-bloque"><div class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</div></section>` : bloqueMods(u))).join('');
+  if (j.id !== 'minecraft') return intro + mods.map(bloqueMods).join('');
+  // Minecraft: arriba se elige que ver (mods, shaders o paquetes de recursos); debajo, lo que tenes y lo que podes bajar de Modrinth
+  const sec = estado.mcSeccion || 'mods';
+  const tabs = MC_SECCIONES.map(s => {
+    const u = mods.find(s.es), n = u ? u.items.filter(i => i.activo).length : 0;
+    return `<button role="tab" aria-selected="${sec === s.id}" data-mc-seccion="${s.id}">${s.titulo}<small>${n}</small></button>`;
+  }).join('');
+  const u = mods.find(MC_SECCIONES.find(s => s.id === sec).es);
+  const cuerpo = !u ? '' : u.minecraft ? `<section class="bloque" id="mc-bloque"><div class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</div></section>` : bloqueMods(u);
+  return intro + `<div class="segmentos mc-secciones" role="tablist" aria-label="Qué ver">${tabs}</div>` + cuerpo + '<section class="bloque modrinth" id="modrinth"></section>';
+}
+const MC_SECCIONES = [
+  { id: 'mods', titulo: 'Mods', tipo: 'mod', es: u => u.minecraft },
+  { id: 'shaders', titulo: 'Shaders', tipo: 'shader', es: u => u.mcpack === 'shader' },
+  { id: 'recursos', titulo: 'Paquetes de recursos', tipo: 'resourcepack', es: u => u.mcpack === 'recursos' },
+];
+const mcSeccion = () => MC_SECCIONES.find(s => s.id === (estado.mcSeccion || 'mods'));
+
+// las listas largas de mods se ven de a 6: "Ver 6 más" suma otros 6
+const DE_A = 6;
+function deASeis(clave, items, fila) {
+  const ver = (estado.verMods ||= {})[clave] || DE_A, quedan = items.length - ver;
+  return `<ul class="mods">${items.slice(0, ver).map(fila).join('')}</ul>${quedan > 0
+    ? `<button class="boton fantasma ver-mas-mods" data-ver-mas-mods="${esc(clave)}">Ver ${Math.min(DE_A, quedan)} más <small>(quedan ${quedan})</small></button>` : ''}`;
 }
 
 function bloqueMods(u) {
@@ -164,7 +187,7 @@ function bloqueMods(u) {
     : `<span class="estado si">${activos} activos</span>${inactivos ? `<span class="estado">${inactivos} desactivados</span>` : ''}`;
   const rutas = [filaRuta(u.existe ? 'Dónde van' : 'Dónde irían', u.ruta, u.existe ? '' : 'Todavía no existe', { existe: u.existe, crear: u.existe ? null : u.id })];
   if (u.desactivados && !u.soloVer) rutas.push(filaRuta('Desactivados', u.desactivados, 'acá se guardan los que apagás', { existe: true }));
-  const lista = u.items.length ? `<ul class="mods">${u.items.map(i => filaMod(u, i)).join('')}</ul>` : (u.existe ? '<p class="vacio-mods">La carpeta está vacía.</p>' : '');
+  const lista = u.items.length ? deASeis(u.id, u.items, i => filaMod(u, i)) : (u.existe ? '<p class="vacio-mods">La carpeta está vacía.</p>' : '');
   return `<section class="bloque" data-ubicacion="${u.id}">
     <div class="bloque-cabeza"><h3>${esc(u.nombre)}</h3>${cuenta}
       ${u.existe && u.id !== 'workshop' ? `<button class="boton fantasma" data-respaldar-carpeta="${u.id}" title="Guarda un .zip con todo lo que hay en esta carpeta">${icono('caja')} Respaldar esta carpeta</button>` : ''}
@@ -559,7 +582,7 @@ async function cargarMinecraft() {
     const d = await api('/api/minecraft' + (estado.mcVersion ? '?version=' + encodeURIComponent(estado.mcVersion) : ''));
     estado.mc = d;
     estado.mcVersion = d.version;
-    pintarMinecraft();
+    pintarMinecraft(); pintarModrinth();
   } catch (e) { fallo(e); }
 }
 
@@ -581,7 +604,7 @@ function pintarMinecraft() {
   const botonNoSirven = noSirven.length ? `<button class="chip chip-ver" data-mc-no-sirven aria-pressed="${!!estado.mcVerNoSirven}">${estado.mcVerNoSirven
     ? `Esconder los que no sirven en ${esc(d.version)}` : `Mostrar los ${noSirven.length} que no sirven en ${esc(d.version)}`}</button>` : '';
   const ESTADO = { si: 'Sirve', no: 'No sirve', dudoso: 'Dudoso' };
-  const filas = visibles.map(i => {
+  const filas = deASeis(u.id, visibles, i => {
     const m = i.mc || {};
     const ico = m.icono ? `<span class="mod-icono"><img src="/mc-icono?archivo=${encodeURIComponent(i.nombre)}&activo=${i.activo ? 1 : 0}" alt="" loading="lazy"></span>` : `<span class="mod-icono">${icono('caja')}</span>`;
     const nombre = `${esc(m.nombre || i.nombre)}${m.version ? ` <span class="estado">${esc(m.version)}</span>` : ''}<small>${esc(i.nombre)}</small>`;
@@ -592,7 +615,7 @@ function pintarMinecraft() {
     if (i.duplicado) avisos.push(`<span class="estado no">Repetido con ${esc(i.duplicado.join(', '))}</span>`);
     if (m.error) avisos.push(`<span class="estado no">${esc(m.error)}</span>`);
     return filaMod(u, i, { icono: ico, nombre, avisos: `<span class="mod-avisos">${avisos.join('')}</span>` });
-  }).join('');
+  });
   el.dataset.ubicacion = u.id;
   el.innerHTML = `
     <div class="bloque-cabeza"><h3>Mods de Minecraft</h3>
@@ -614,38 +637,116 @@ function pintarMinecraft() {
     <p class="nota">${esc(u.nota)}</p>
     <div class="rutas">${filaRuta('Dónde van', u.ruta)}${filaRuta('Desactivados', u.desactivados, 'corregir_mods')}</div>
     <div class="bloque-cabeza"><div class="chips" role="group" aria-label="Filtrar mods">${filtros.map(([id, t, n]) => `<button class="chip" data-mcfiltro="${id}" aria-pressed="${estado.mcFiltro === id}">${t}<small>${n}</small></button>`).join('')}</div>${botonNoSirven}</div>
-    ${visibles.length ? `<ul class="mods">${filas}</ul>` : `<p class="vacio-mods">${noSirven.length && !estado.mcVerNoSirven ? `Ninguno de este grupo sirve en ${esc(d.version)}.` : 'No hay mods en este grupo.'}</p>`}
+    ${visibles.length ? filas : `<p class="vacio-mods">${noSirven.length && !estado.mcVerNoSirven ? `Ninguno de este grupo sirve en ${esc(d.version)}.` : 'No hay mods en este grupo.'}</p>`}
     <div class="soltar" data-soltar="${u.id}">Soltá acá un .jar para instalarlo</div>
-    <section class="modrinth">
-      <div class="bloque-cabeza"><h3>Buscar en Modrinth</h3><span class="estado">para Minecraft ${esc(d.version)}</span></div>
-      <div class="modrinth-barra">
-        <select id="modrinth-tipo" aria-label="Qué buscar">${[['mod', 'Mods (Fabric)'], ['shader', 'Shaders'], ['resourcepack', 'Paquetes de recursos']].map(([v, t]) => `<option value="${v}" ${estado.mrTipo === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <input id="modrinth-q" type="search" placeholder="Nombre del mod… (vacío: los más bajados)" value="${esc(estado.mrQ || '')}" autocomplete="off">
-      </div>
-      <ul class="modrinth-lista" id="modrinth-lista"></ul>
-      <p class="nota">Se baja a su carpeta (mods, shaderpacks o resourcepacks). Lo de CurseForge: <a href="https://www.curseforge.com/minecraft/search?gameVersion=${encodeURIComponent(d.version)}" target="_blank" rel="noopener">buscalo en el navegador</a> y arrastralo a la zona de soltar.</p>
-    </section>`;
-  buscarModrinth();
+`;
 }
 
-/* ---------- Modrinth: buscar e instalar sin salir de la app ---------- */
-let mrT = 0, mrPedido = 0;
-async function buscarModrinth() {
-  const ul = $('#modrinth-lista'); if (!ul || !estado.mc) return;
-  const n = ++mrPedido;
-  ul.innerHTML = `<li class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</li>`;
-  try {
-    const r = await api(`/api/modrinth?q=${encodeURIComponent(estado.mrQ || '')}&tipo=${estado.mrTipo || 'mod'}&version=${encodeURIComponent(estado.mc.version || '')}`);
-    if (n !== mrPedido) return;
-    const tengo = new Set(estado.mc.items.map(i => (i.mc?.id || '').toLowerCase()));
-    ul.innerHTML = r.resultados.length ? r.resultados.map(x => `<li class="mod">
-      <span class="mod-icono">${x.icono ? `<img src="${esc(x.icono)}" alt="" loading="lazy">` : icono('caja')}</span>
-      <span class="mod-nombre">${esc(x.titulo)}<small>${esc(x.desc)}</small></span>
-      <span class="mod-meta">${Math.round(x.descargas / 1000).toLocaleString('es')} mil<br>bajadas</span>
-      ${tengo.has((x.slug || '').toLowerCase()) ? '<span class="estado si">Ya lo tenés</span>' : `<button class="boton fantasma" data-modrinth="${esc(x.id)}" data-titulo="${esc(x.titulo)}">${icono('bajar')} Instalar</button>`}
-    </li>`).join('') : '<li class="vacio-mods">No hay nada para esta versión con ese nombre.</li>';
-  } catch (e) { if (n === mrPedido) ul.innerHTML = `<li class="vacio-mods">No pude llegar a Modrinth: ${esc(e.message)}</li>`; }
+/* ---------- Modrinth: buscar e instalar sin salir de la app ----------
+   Un bloque desplegable debajo de la seccion elegida (mods, shaders o paquetes de recursos). Muestra solo lo que
+   no tenes, de a 6, con el orden y las categorias de la pagina de Modrinth. */
+const MR_ORDENES = [['downloads', 'Más bajados'], ['follows', 'Mejor valorados'], ['relevance', 'Más relevantes'], ['newest', 'Más nuevos'], ['updated', 'Actualizados hace poco']];
+const MR_GRUPOS = { categories: 'Categoría', features: 'Características', resolutions: 'Resolución', 'performance impact': 'Exigencia' };
+const MR_NOMBRES = { adventure: 'Aventura', cursed: 'Raros', decoration: 'Decoración', economy: 'Economía', equipment: 'Equipamiento', food: 'Comida',
+  'game-mechanics': 'Mecánicas de juego', library: 'Bibliotecas', magic: 'Magia', management: 'Gestión', minigame: 'Minijuegos', mobs: 'Criaturas',
+  optimization: 'Optimización', social: 'Social', storage: 'Almacenamiento', technology: 'Tecnología', transportation: 'Transporte', utility: 'Utilidades',
+  worldgen: 'Generación del mundo', atmosphere: 'Atmósfera', bloom: 'Resplandor', cartoon: 'Caricatura', 'colored-lighting': 'Luces de colores',
+  fantasy: 'Fantasía', foliage: 'Vegetación', high: 'Exigente', low: 'Liviano', medium: 'Medio', 'path-tracing': 'Path tracing', pbr: 'PBR',
+  potato: 'Para PC muy justa', realistic: 'Realista', reflections: 'Reflejos', screenshot: 'Para capturas', 'semi-realistic': 'Semirrealista',
+  shadows: 'Sombras', 'vanilla-like': 'Parecido al original', audio: 'Sonido', blocks: 'Bloques', combat: 'Combate', 'core-shaders': 'Core shaders',
+  entities: 'Entidades', environment: 'Entorno', fonts: 'Letras', gui: 'Interfaz', items: 'Objetos', locale: 'Idioma', modded: 'Para mods',
+  models: 'Modelos', simplistic: 'Simple', themed: 'Temático', tweaks: 'Retoques' };
+const MR_PAGINA = { mod: 'mods', shader: 'shaders', resourcepack: 'resourcepacks' };
+const mrCats = {};
+let mrT = 0;
+const mr = { pedido: 0, items: [], desde: 0, total: 0, ver: DE_A };
+const sinSignos = t => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const milesMr = n => n >= 1e6 ? (n / 1e6).toLocaleString('es', { maximumFractionDigits: 1 }) + ' M' : n >= 1000 ? Math.round(n / 1000).toLocaleString('es') + ' mil' : String(n);
+
+function pintarModrinth() {
+  const el = $('#modrinth'); if (!el || !estado.mc) return;
+  const s = mcSeccion(), v = estado.mc.version, abierto = !!estado.mrAbierto;
+  const que = { mod: 'Mods con Fabric', shader: 'Shaders', resourcepack: 'Paquetes de recursos' }[s.tipo];
+  el.innerHTML = `<button type="button" class="modrinth-cabeza" data-mr-abrir aria-expanded="${abierto}">
+      <span class="mr-logo">${icono('bajar')}</span>
+      <span class="mr-titulo"><b>Bajar más de Modrinth</b><small>${que} para Minecraft ${esc(v)}, sin los que ya tenés</small></span>
+      <span class="mr-flecha">${icono('flecha')}</span></button>
+    <div class="modrinth-cuerpo"${abierto ? '' : ' hidden'}>
+      <div class="modrinth-barra">
+        <input id="modrinth-q" type="search" placeholder="Buscar por nombre…" value="${esc(estado.mrQ || '')}" autocomplete="off" aria-label="Buscar en Modrinth">
+        <select id="modrinth-orden" aria-label="Ordenar">${MR_ORDENES.map(([o, t]) => `<option value="${o}" ${(estado.mrOrden || 'downloads') === o ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <select id="modrinth-cat" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+        <button type="button" class="boton fantasma" data-mr-tienda title="Abre Modrinth en tu navegador, con esta versión elegida, y copia la ruta de la carpeta para pegarla al guardar">${icono('copiar')} Abrir en Modrinth</button>
+      </div>
+      <ul class="modrinth-lista" id="modrinth-lista"></ul>
+      <div class="modrinth-pie" id="modrinth-pie"></div>
+      <p class="nota">Se baja directo a su carpeta. Lo de CurseForge: <button type="button" class="enlace" data-mr-curseforge>buscalo en el navegador</button> y arrastralo a la zona de soltar.</p>
+    </div>`;
+  if (abierto) { llenarCategorias(s.tipo); buscarModrinth(true); }
 }
+
+async function llenarCategorias(tipo) {
+  try {
+    mrCats[tipo] ||= (await api('/api/modrinth/categorias?tipo=' + tipo)).categorias;
+    const sel = $('#modrinth-cat'); if (!sel || mcSeccion().tipo !== tipo) return;
+    const grupos = {};
+    mrCats[tipo].forEach(c => (grupos[c.grupo] ||= []).push(c));
+    sel.innerHTML = '<option value="">Todas las categorías</option>' + Object.entries(grupos).map(([g, cs]) => `<optgroup label="${esc(MR_GRUPOS[g] || g)}">${cs
+      .map(c => ({ ...c, t: MR_NOMBRES[c.nombre] || c.nombre })).sort((a, b) => a.t.localeCompare(b.t, 'es', { numeric: true }))
+      .map(c => `<option value="${esc(c.nombre)}" ${estado.mrCat === c.nombre ? 'selected' : ''}>${esc(c.t)}</option>`).join('')}</optgroup>`).join('');
+  } catch { }
+}
+
+// lo que ya esta en la carpeta de esa seccion (activo o desactivado)
+function loTengo(x) {
+  const s = mcSeccion(), slug = sinSignos(x.slug), tit = sinSignos(x.titulo);
+  if (s.tipo === 'mod' && estado.mc.items.some(i => sinSignos(i.mc?.id) === slug)) return true;
+  const u = estado.ficha?.mods.find(s.es);
+  return !!u && u.items.some(i => { const n = sinSignos(i.nombre); return (slug.length > 3 && n.includes(slug)) || (tit.length > 3 && n.includes(tit)); });
+}
+
+async function buscarModrinth(reiniciar = true) {
+  const ul = $('#modrinth-lista'); if (!ul || !estado.mc) return;
+  const tipo = mcSeccion().tipo, n = ++mr.pedido;
+  if (reiniciar) { Object.assign(mr, { items: [], desde: 0, total: Infinity, ver: DE_A }); ul.innerHTML = `<li class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</li>`; $('#modrinth-pie').innerHTML = ''; }
+  try {
+    // se piden paginas hasta juntar los que se van a mostrar (los que ya tenes no cuentan)
+    while (mr.items.length < mr.ver + 1 && mr.desde < mr.total) {
+      const r = await api(`/api/modrinth?q=${encodeURIComponent(estado.mrQ || '')}&tipo=${tipo}&version=${encodeURIComponent(estado.mc.version || '')}&orden=${estado.mrOrden || 'downloads'}&categoria=${encodeURIComponent(estado.mrCat || '')}&desde=${mr.desde}`);
+      if (n !== mr.pedido) return;
+      mr.total = r.resultados.length ? r.total : mr.desde;
+      mr.desde += r.resultados.length;
+      mr.items.push(...r.resultados.filter(x => !loTengo(x) && !mr.items.some(y => y.id === x.id)));
+    }
+    pintarListaModrinth();
+  } catch (e) { if (n === mr.pedido) ul.innerHTML = `<li class="vacio-mods">No pude llegar a Modrinth: ${esc(e.message)}</li>`; }
+}
+
+function pintarListaModrinth() {
+  const ul = $('#modrinth-lista'); if (!ul) return;
+  const vis = mr.items.slice(0, mr.ver);
+  ul.innerHTML = vis.length ? vis.map(x => `<li class="mr-tarjeta">
+      <span class="mod-icono">${x.icono ? `<img src="${esc(x.icono)}" alt="" loading="lazy">` : icono('caja')}</span>
+      <span class="mr-info"><b>${esc(x.titulo)}</b>${x.autor ? `<small>de ${esc(x.autor)}</small>` : ''}<span class="mr-desc">${esc(x.desc)}</span>
+        <span class="mr-datos"><span title="Bajadas">${icono('bajar')} ${milesMr(x.descargas)}</span><span title="Lo siguen">${icono('estrella')} ${milesMr(x.seguidores || 0)}</span></span></span>
+      <button class="boton fantasma" data-modrinth="${esc(x.id)}" data-titulo="${esc(x.titulo)}">${icono('bajar')} Instalar</button>
+    </li>`).join('') : '<li class="vacio-mods">No hay nada nuevo para esta versión con ese filtro.</li>';
+  const hayMas = mr.items.length > mr.ver || mr.desde < mr.total;
+  $('#modrinth-pie').innerHTML = hayMas ? `<button class="boton fantasma ver-mas-mods" data-mr-mas>Ver ${DE_A} más</button>` : '';
+}
+
+function abrirModrinthWeb() {
+  const s = mcSeccion(), u = estado.ficha?.mods.find(s.es), v = estado.mc?.version;
+  const p = new URLSearchParams();
+  if (v) p.set('v', v);
+  if (s.tipo === 'mod') p.set('g', 'categories:fabric');
+  if (estado.mrQ) p.set('q', estado.mrQ);
+  if (u?.ruta) navigator.clipboard.writeText(u.ruta).catch(() => { });
+  api('/api/modrinth/abrir', { url: `https://modrinth.com/${MR_PAGINA[s.tipo]}?${p}` })
+    .then(() => aviso(u?.ruta ? 'Abrí Modrinth en el navegador y copié la carpeta: al bajar, pegala en "Guardar como".' : 'Abrí Modrinth en el navegador.', { ms: 6000 }))
+    .catch(fallo);
+}
+
 document.addEventListener('input', ev => {
   if (ev.target.id !== 'modrinth-q') return;
   estado.mrQ = ev.target.value; clearTimeout(mrT); mrT = setTimeout(buscarModrinth, 350);

@@ -10,7 +10,9 @@ import os, re, json, time, zipfile, csv, threading
 import plataforma
 
 U = os.path.expanduser('~')
-RAIZ = os.path.join(U, 'MaguFiles', 'Juegos', 'Respaldos')
+# en esta PC van a MaguFiles\Juegos\Respaldos; en otra, a Documentos\Save Room\Respaldos
+RAIZ = os.path.join(U, 'MaguFiles', 'Juegos', 'Respaldos') if os.path.isdir(os.path.join(U, 'MaguFiles')) \
+    else os.path.join(U, 'Documents', 'Save Room', 'Respaldos')
 REGISTRO = os.path.join(RAIZ, 'Registro de cambios.csv')
 PONER_ICONO = os.path.join(U, 'Atención del dispositivo', 'Personalización del dispositivo', 'Iconización', 'Scripts', 'poner-icono.ps1')
 _lock = threading.Lock()

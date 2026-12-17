@@ -145,7 +145,7 @@ document.addEventListener('click', async ev => {
     aviso(`A la Papelera: ${t.dataset.modPapelera}.`); await refrescarMods();
   });
   if (t.dataset.modrinth) return ocupado(t, async () => {
-    const r = await api('/api/modrinth/instalar', { proyecto: t.dataset.modrinth, tipo: estado.mrTipo || 'mod', version: estado.mc.version });
+    const r = await api('/api/modrinth/instalar', { proyecto: t.dataset.modrinth, tipo: mcSeccion().tipo, version: estado.mc.version });
     aviso(`Instalado: ${t.dataset.titulo} ${r.version}.`); await refrescarMods();
   });
   if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); aviso(r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…'); });
@@ -201,26 +201,48 @@ document.addEventListener('click', async ev => {
     aviso('Copia guardada: ' + r.respaldo.split('\\').pop());
     await recargarFicha();
   });
-  if (t.dataset.mcfiltro) { estado.mcFiltro = t.dataset.mcfiltro; return pintarMinecraft(); }
+  if (t.dataset.mcfiltro) { estado.mcFiltro = t.dataset.mcfiltro; delete (estado.verMods ||= {})[$('#mc-bloque')?.dataset.ubicacion]; return pintarMinecraft(); }
+  // Minecraft: mods, shaders o paquetes de recursos (Modrinth arranca de cero para lo nuevo)
+  // Tus numeros: abrir la historia, elegir el año
+  if ('numAbrir' in t.dataset) { estado.numAbierto = !estado.numAbierto; pintarNumeros(true); if (estado.numAbierto) cargarAnios(); return; }
+  if ('numAnios' in t.dataset) { estado.numAnios = !estado.numAnios; return pintarNumeros(); }
+  if (t.dataset.numAnio) { estado.numAnio = t.dataset.numAnio; estado.numAnios = false; return pintarNumeros(true); }
+  if (t.dataset.mcSeccion) { estado.mcSeccion = t.dataset.mcSeccion; estado.mrQ = ''; estado.mrCat = ''; return pintarFicha(false); }
+  if ('mrAbrir' in t.dataset) { estado.mrAbierto = !estado.mrAbierto; return pintarModrinth(); }
+  if ('mrMas' in t.dataset) { mr.ver += DE_A; return buscarModrinth(false); }
+  if ('mrTienda' in t.dataset) return abrirModrinthWeb();
+  if ('mrCurseforge' in t.dataset) return api('/api/modrinth/abrir', { url: `https://www.curseforge.com/minecraft/search?gameVersion=${encodeURIComponent(estado.mc?.version || '')}` }).catch(fallo);
+  if (t.dataset.verMasMods) {
+    const clave = t.dataset.verMasMods, ver = estado.verMods ||= {};
+    ver[clave] = (ver[clave] || DE_A) + DE_A;
+    const u = estado.ficha?.mods.find(x => x.id === clave);
+    if (u?.minecraft) return pintarMinecraft();
+    const sec = $(`section[data-ubicacion="${CSS.escape(clave)}"]`);
+    if (u && sec) sec.outerHTML = bloqueMods(u);
+    return;
+  }
   if ('mcNoSirven' in t.dataset) { estado.mcVerNoSirven = !estado.mcVerNoSirven; return pintarMinecraft(); }
   if (t.dataset.sug) {
     const s = estado.sugerencias[+t.dataset.i];
     return ocupado(t, async () => { await api('/api/sugerencia', { accion: t.dataset.sug, nombre: s.nombre, ruta: s.ruta }); await cargar(true); });
   }
-  if (t.id === 'btn-actualizar') return ocupado(t, async () => {
-    const antes = new Set([...estado.juegos, ...(estado.ocultos || [])].map(j => j.id));
-    await cargar(true);
-    const n = estado.juegos.filter(j => !antes.has(j.id)).length;
-    marcarActualizado(n);
-    aviso(n ? `Lista actualizada: ${n} ${n === 1 ? 'juego nuevo' : 'juegos nuevos'}.` : 'Lista actualizada.');
-    if (n) avisoWindows('Juegos nuevos', estado.juegos.filter(j => !antes.has(j.id)).map(j => j.nombre).slice(0, 4).join(', '));
-  });
 });
+
+// volver a buscar juegos, partidas, mods y capturas (tirando desde arriba de todo: ver encabezado.js)
+async function actualizarLista() {
+  const antes = new Set([...estado.juegos, ...(estado.ocultos || [])].map(j => j.id));
+  await cargar(true);
+  const nuevos = estado.juegos.filter(j => !antes.has(j.id)), n = nuevos.length;
+  aviso(n ? `Lista actualizada: ${n} ${n === 1 ? 'juego nuevo' : 'juegos nuevos'}.` : 'Lista actualizada.');
+  if (n) avisoWindows('Juegos nuevos', nuevos.map(j => j.nombre).slice(0, 4).join(', '));
+  return n;
+}
 
 document.addEventListener('change', ev => {
   if (ev.target.matches('[data-mod]')) alternarMod(ev.target);
   if (ev.target.id === 'mc-version') { estado.mcVersion = ev.target.value; cargarMinecraft(); }
-  if (ev.target.id === 'modrinth-tipo') { estado.mrTipo = ev.target.value; buscarModrinth(); }
+  if (ev.target.id === 'modrinth-orden') { estado.mrOrden = ev.target.value; buscarModrinth(); }
+  if (ev.target.id === 'modrinth-cat') { estado.mrCat = ev.target.value; buscarModrinth(); }
 });
 
 document.addEventListener('dragover', ev => {

@@ -184,7 +184,9 @@ function pintarDestacado() {
       <div class="dato" style="--k:0"><b>${esc(haceCuanto(j.ultima_vez))}</b><span>última vez, ${FUENTE_FECHA[j.origen_fecha] || ''}</span></div>
       ${h ? `<div class="dato" style="--k:1"><b>${h}</b><span>${{ partidas: 'jugadas, según tus partidas', logs: 'jugadas, según los registros del juego', gog: 'jugadas, según GOG Galaxy' }[j.origen_horas] || 'jugadas en total'}</span></div>` : ''}
       ${j.instalado ? `<div class="dato" style="--k:2"><b>${j.bytes ? peso(j.bytes) : '…'}</b><span>ocupa en el disco</span></div>` : `<div class="dato" style="--k:2"><b>Sin instalar</b><span>${j.solo_steam ? 'está en tu biblioteca de Steam' : 'quedan sus partidas'}</span></div>`}`;
-  const puntos = rot.ids.length > 1 ? rot.ids.map((id, k) => {
+  // con muchos juegos (modo historico) los puntitos no entran: va un contador con flechas
+  const puntos = rot.ids.length > 15 ? `<button class="punto-flecha" data-rotar="${rot.i - 1}" aria-label="Anterior">‹</button><span class="punto-cuenta">${rot.i + 1} / ${rot.ids.length}</span><button class="punto-flecha" data-rotar="${rot.i + 1}" aria-label="Siguiente">›</button>`
+    : rot.ids.length > 1 ? rot.ids.map((id, k) => {
     const x = estado.juegos.find(y => y.id === id);
     return `<button class="punto" data-rotar="${k}" aria-label="Mostrar ${esc(x?.nombre || '')}"${k === rot.i ? ' aria-current="true"' : ''}></button>`;
   }).join('') : '';
@@ -194,11 +196,12 @@ function pintarDestacado() {
   if (el._clave === clave && $('.datos', el)) { poner($('.datos', el), datos); return; }
   const habia = el._clave && $('.fondo', el);
   el._clave = clave; el._html = null;
+  el.classList.toggle('hist', rot.modo === 'historico');   // en el historico, de un juego a otro se pasa con un fundido lento, como un recuerdo
 
   if (!habia) el.innerHTML = '<div class="rotacion"><span class="puntos"></span><span class="motivo"></span></div>';
   const rotacion = $('.rotacion', el);
   const caja = $('.puntos', rotacion);
-  if (caja.children.length === rot.ids.length && rot.ids.length > 1) {
+  if (caja.children.length === rot.ids.length && rot.ids.length > 1 && rot.ids.length <= 15) {
     // mismos puntos: el activo se estira con una transicion en vez de rehacerlos
     [...caja.children].forEach((b, k) => { if (k === rot.i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   } else caja.innerHTML = puntos;
@@ -209,7 +212,7 @@ function pintarDestacado() {
   rotacion.insertAdjacentHTML('beforebegin', fondo);
   if (viejos.length) {
     rotacion.previousElementSibling.classList.add('entra');   // el fondo nuevo entra fundiendose sobre el anterior
-    setTimeout(() => viejos.forEach(v => v.remove()), 1300);
+    setTimeout(() => viejos.forEach(v => v.remove()), rot.modo === 'historico' ? 2600 : 1300);
   }
   rotacion.insertAdjacentHTML('afterend', `${cita}${titulo}
     <div class="datos">${datos}</div>
@@ -218,7 +221,7 @@ function pintarDestacado() {
       <button class="boton fantasma grande" data-ficha="${j.id}">Ver ficha</button>
     </div>`);
   el.classList.remove('entrando'); void el.offsetWidth; el.classList.add('entrando');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('entrando'), 1400);
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('entrando'), rot.modo === 'historico' ? 2600 : 1400);
 }
 
 function ponerDestacados(inst) {
@@ -241,15 +244,15 @@ function ponerDestacados(inst) {
   programarRotacion();
 }
 
-/* ---------- modo historico: tus 10 juegos con mas horas y los que mejor valoraste, mezclados al azar ---------- */
-const HISTORICO_MAX = 15;
-const topHoras = () => estado.juegos.filter(j => j.minutos > 0).sort((a, b) => b.minutos - a.minutos).slice(0, HISTORICO_MAX);
+/* ---------- modo historico: todos los que mejor valoraste y tus 25 con mas horas, mezclados al azar ---------- */
+const HISTORICO_MAX = 60, TOP_HORAS = 25;
+const topHoras = () => estado.juegos.filter(j => j.minutos > 0).sort((a, b) => b.minutos - a.minutos).slice(0, TOP_HORAS);
 const topeEstrellas = () => Math.ceil((estado.ajustes.estrellas || 7) * .7);   // con 7 estrellas: 5 o mas
 
 function elegirHistoricos() {
   const valorados = estado.juegos.filter(j => (opinionDe(j.id)?.estrellas || 0) >= topeEstrellas())
     .sort((a, b) => opinionDe(b.id).estrellas - opinionDe(a.id).estrellas);
-  // hasta 15: entran todos los bien valorados y se completa con los de mas horas
+  // entran todos los bien valorados y los de mas horas (con un tope alto, por las dudas)
   return [...new Map([...valorados, ...topHoras()].map(j => [j.id, j])).values()].slice(0, HISTORICO_MAX);
 }
 
@@ -271,6 +274,9 @@ function motivoHistorico(j) {
 function cambiarModo() {
   estado.historico = !estado.historico;
   localStorage.setItem('modoHistorico', estado.historico ? '1' : '0');
+  // cada vez que se entra o se sale, la historia vuelve a arrancar cerrada y en Total
+  estado.numAbierto = false; estado.numAnio = 'total'; estado.numAnios = false;
+  if ($('#numeros')) pintarNumeros();
   mostrarModo(true);
   ponerDestacados(estado.juegos.filter(j => j.instalado));
 }
@@ -280,6 +286,7 @@ function mostrarModo(ola) {
   b.setAttribute('aria-pressed', estado.historico);
   b.classList.toggle('historico', estado.historico);
   $('#marca-modo').hidden = !estado.historico;
+  $('#estante-numeros').hidden = !estado.historico || !!$('#buscar')?.value.trim();
   if (ola && !MENOS_MOVIMIENTO) { b.classList.remove('ola'); void b.offsetWidth; b.classList.add('ola'); setTimeout(() => b.classList.remove('ola'), 1100); }
 }
 
@@ -296,7 +303,7 @@ async function rotar(i, manual = false) {
   const el = $('#destacado');
   const foco = document.activeElement;
   const leyendo = $('.opinion-destacada:hover, .acciones:hover', el);   // si estas leyendo la opinion o por tocar un boton, espera
-  const quieto = document.hidden || !rot.visible || leyendo || (el.contains(foco) && !foco.classList.contains('punto')) || !$('#ficha').hidden;
+  const quieto = document.hidden || !rot.visible || leyendo || (el.contains(foco) && !foco.matches('.punto, .punto-flecha')) || !$('#ficha').hidden;
   if (!manual && quieto) { programarRotacion(); return; }   // no cambia mientras lo estas mirando de cerca o no se ve
   i = (i + rot.ids.length) % rot.ids.length;
   const j = estado.juegos.find(x => x.id === rot.ids[i]);
@@ -304,7 +311,7 @@ async function rotar(i, manual = false) {
   // se cargan fondo y logo antes de cambiar, para que el fundido sea parejo y el logo no aparezca tarde
   await Promise.all(['fondo', 'logo'].filter(t => j?.arte[t]).map(t => { const img = new Image(); img.src = urlArte(j, t); return img.decode().catch(() => {}); }));
   // lo de adelante (logo, numeros, botones) se va suave antes de poner lo nuevo, en vez de desaparecer de golpe
-  if (!MENOS_MOVIMIENTO) { el.classList.add('cambiando'); await new Promise(r => setTimeout(r, 260)); el.classList.remove('cambiando'); }
+  if (!MENOS_MOVIMIENTO) { el.classList.add('cambiando'); await new Promise(r => setTimeout(r, rot.modo === 'historico' ? 800 : 260)); el.classList.remove('cambiando'); }
   rot.i = i;
   pintarDestacado();
   programarRotacion();
@@ -343,6 +350,7 @@ function filtrar() {
   requestAnimationFrame(limitarFilas);
   $$('.estante').forEach(s => {
     if (s.id === 'estante-ocultos') return;   // ese lo maneja su propio boton
+    if (s.id === 'estante-numeros') { s.hidden = !estado.historico || !!q; return; }   // sin portadas: va con el modo historico
     s.hidden = q ? !$$('.tapa:not([hidden])', s).length : (estado.filtro === 'instalados' ? s.id !== 'estante-instalados' : !$$('.tapa:not([hidden])', s).length);
   });
 }
@@ -447,43 +455,103 @@ $('#buscar').addEventListener('focus', () => { if (estado.busqueda.trim()) pinta
 $('#buscar').addEventListener('blur', () => setTimeout(() => { $('#resultados').hidden = true; }, 120));
 
 /* ---------- 16/12: "Tus numeros": totales, lo mas jugado, horas por mes y lo que hace mucho no tocas ---------- */
-let numerosMeses = null;
+let numerosMeses = null, numerosAnios = null;
+// barras finas de un solo color (un solo dato), con el valor al lado y el detalle al pasar el mouse; crecen al aparecer
 function barrasNumeros(filas, max) {
-  // barras finas de un solo color (un solo dato: horas), con el valor al lado y el detalle al pasar el mouse
-  return `<ol class="num-barras">${filas.map(f => `<li title="${esc(f.titulo)}"><span class="num-etq">${f.etq}</span>
-    <span class="num-pista"><i style="--w:${Math.max(2, Math.round(f.v / max * 100))}%"></i></span><span class="num-val">${esc(f.val)}</span></li>`).join('')}</ol>`;
+  return `<ol class="num-barras">${filas.map((f, k) => `<li title="${esc(f.titulo)}" style="--k:${k}"><span class="num-etq">${f.id ? `<button type="button" class="num-juego" data-ficha="${esc(f.id)}">${f.etq}</button>` : f.etq}</span>
+    <span class="num-pista"><i style="--w:${f.v ? Math.max(2, Math.round(f.v / max * 100)) : 0}%"></i></span><span class="num-val">${esc(f.val)}</span></li>`).join('')}</ol>`;
 }
-function pintarNumeros() {
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const tileNum = (n, t, sub = '', k = 0) => `<div class="num-tile" style="--k:${k}"><b>${n}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+
+/* "Tus numeros" (con el modo historico): cerrado, es un boton ancho "Ver historia". Abierto: el total de siempre y,
+   con el selector de año, lo que se sabe de cada año (logros de Steam, capturas y ultima vez; horas desde 16/12/2026). */
+function pintarNumeros(animar = false) {
   const caja = $('#numeros'); if (!caja) return;
   const js = estado.juegos.filter(j => j.minutos > 0);
   if (!js.length) { caja.innerHTML = '<p class="vacio-mods">Todavía no hay horas anotadas.</p>'; return; }
   const total = js.reduce((s, j) => s + j.minutos, 0);
+  const anios = numerosAnios ? Object.keys(numerosAnios).sort().reverse() : [];
+  const sel = estado.numAnio || 'total', abierto = !!estado.numAbierto;
+  caja.innerHTML = `<button type="button" class="num-abrir" data-num-abrir aria-expanded="${abierto}">
+      <span class="num-abrir-t">${abierto ? 'Esconder la historia' : 'Ver historia'}</span>
+      <small>${nf0.format(total / 60)} horas en ${js.length} juegos${anios.length ? ` · desde ${anios[anios.length - 1]}` : ''}</small>
+      <span class="num-abrir-f">${icono('flecha')}</span></button>
+    <div class="num-cuerpo${abierto ? ' abierto' : ''}"><div class="num-dentro">
+      <div class="num-filtro">
+        <button type="button" class="num-anio-sel" data-num-anios aria-expanded="${!!estado.numAnios}">${sel === 'total' ? 'Total' : sel}<span>${icono('flecha')}</span></button>
+        <ol class="num-anios"${estado.numAnios ? '' : ' hidden'}>${['total', ...anios].map(a => `<li><button type="button" data-num-anio="${a}" aria-pressed="${a === sel}">${a === 'total' ? 'Total' : a}<small>${a === 'total' ? `${js.length} juegos` : `${Object.keys(numerosAnios[a].juegos).length} juegos`}</small></button></li>`).join('')}
+          ${numerosAnios ? '' : `<li class="num-cargando">${icono('recargar').replace('<svg', '<svg class="girar"')} Buscando tus años…</li>`}</ol>
+      </div>
+      <div class="num-vista${animar ? '' : ' entra'}" id="num-vista">${sel === 'total' || !numerosAnios?.[sel] ? vistaTotal(js, total) : vistaAnio(sel)}</div>
+    </div></div>`;
+  if (abierto && animar) animarNumeros();
+}
+
+function vistaTotal(js, total) {
   const top = [...js].sort((a, b) => b.minutos - a.minutos);
   const anio = new Date().getFullYear(), inicioAnio = new Date(anio, 0, 1) / 1000;
   const esteAnio = js.filter(j => (j.ultima_vez || 0) >= inicioAnio);
   const delAnio = [...esteAnio].sort((a, b) => b.minutos - a.minutos)[0];
   const olvidados = estado.juegos.filter(j => j.instalado && j.ultima_vez && Date.now() / 1000 - j.ultima_vez > 90 * 86400)
     .sort((a, b) => a.ultima_vez - b.ultima_vez).slice(0, 5);
-  const tile = (n, t, sub = '') => `<div class="num-tile"><b>${n}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  const meses = numerosMeses || [];
-  const nombre = id => estado.juegos.find(j => j.id === id)?.nombre || id;
+  const meses = (numerosMeses || []).filter(m => m.minutos > 0);
+  const nombre = id => juegoPorId(id)?.nombre || id;
   const mesLargo = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
-  caja.innerHTML = `<div class="num-tiles">
-      ${tile(nf0.format(total / 60), 'horas jugadas en total', `en ${js.length} juegos`)}
-      ${tile(esc(top[0].nombre), 'el que más jugaste', horas(top[0].minutos))}
-      ${delAnio ? tile(esc(delAnio.nombre), `tu juego de ${anio}`, `de los ${esteAnio.length} que tocaste este año, el de más horas`) : ''}
-      ${tile(String(esteAnio.length), `juegos que tocaste en ${anio}`)}
+  return `<div class="num-tiles">
+      ${tileNum(nf0.format(total / 60), 'horas jugadas en total', `en ${js.length} juegos`, 0)}
+      ${tileNum(esc(top[0].nombre), 'el que más jugaste', horas(top[0].minutos), 1)}
+      ${delAnio ? tileNum(esc(delAnio.nombre), `tu juego de ${anio}`, `de los ${esteAnio.length} que tocaste este año, el de más horas`, 2) : ''}
+      ${tileNum(String(esteAnio.length), `juegos que tocaste en ${anio}`, '', 3)}
     </div>
     <div class="num-grilla">
-      <section><h3>Lo que más jugaste</h3>${barrasNumeros(top.slice(0, 8).map(j => ({ etq: esc(j.nombre), v: j.minutos, val: horas(j.minutos), titulo: `${j.nombre}: ${horas(j.minutos)}` })), top[0].minutos)}</section>
+      <section><h3>Lo que más jugaste</h3>${barrasNumeros(top.slice(0, 8).map(j => ({ id: j.id, etq: esc(j.nombre), v: j.minutos, val: horas(j.minutos), titulo: `${j.nombre}: ${horas(j.minutos)}` })), top[0].minutos)}</section>
       <section><h3>Por mes</h3>${meses.length ? barrasNumeros(meses.slice(-6).reverse().map(m => {
         const mas = Object.entries(m.juegos).sort((a, b) => b[1] - a[1])[0];
-        return { etq: mesLargo(m.mes), v: m.minutos, val: horas(m.minutos) || '0', titulo: mas ? `Lo que más jugaste: ${nombre(mas[0])} (${horas(mas[1])})` : 'Sin horas ese mes' };
-      }), Math.max(...meses.map(m => m.minutos), 1)) : '<p class="nota">Las horas por mes se empiezan a anotar desde el 16 de diciembre de 2026: en unas semanas aparecen acá.</p>'}
+        return { etq: mesLargo(m.mes), v: m.minutos, val: horas(m.minutos), titulo: mas ? `Lo que más jugaste: ${nombre(mas[0])} (${horas(mas[1])})` : '' };
+      }), Math.max(...meses.map(m => m.minutos), 1)) : '<p class="nota">Las horas de cada mes se anotan desde el 16 de diciembre de 2026: en unas semanas aparecen acá.</p>'}
       ${olvidados.length ? `<h3>Hace mucho que no tocás</h3><ul class="num-olvidados">${olvidados.map(j => `<li><button type="button" class="enlace" data-ficha="${esc(j.id)}">${esc(j.nombre)}</button><small>${haceCuanto(j.ultima_vez)}</small></li>`).join('')}</ul>` : ''}</section>
     </div>`;
 }
+
+// un año: lo que dicen tus logros de Steam, tus capturas y la ultima vez que jugaste (las horas, solo si Save Room ya las anotaba)
+function vistaAnio(a) {
+  const d = numerosAnios[a], filas = Object.entries(d.juegos).map(([id, x]) => ({ id, ...x, nombre: juegoPorId(id)?.nombre || id,
+    puntos: x.logros * 2 + x.capturas + x.minutos / 30 + x.ultima * 3 }));
+  filas.sort((p, q) => q.puntos - p.puntos);
+  const logros = filas.reduce((s, x) => s + x.logros, 0), caps = filas.reduce((s, x) => s + x.capturas, 0), min = filas.reduce((s, x) => s + x.minutos, 0);
+  const top = filas[0];
+  const meses = MESES_CORTOS.map((m, i) => ({ m, ...(d.meses[String(i + 1).padStart(2, '0')] || { act: 0, min: 0 }) }));
+  const maxMes = Math.max(1, ...meses.map(m => m.act));
+  const detalle = x => [x.minutos ? horas(x.minutos) : '', x.logros ? `${x.logros} ${x.logros === 1 ? 'logro' : 'logros'}` : '', x.capturas ? `${x.capturas} ${x.capturas === 1 ? 'captura' : 'capturas'}` : '', !x.logros && !x.capturas && !x.minutos && x.ultima ? 'lo jugaste por última vez' : ''].filter(Boolean).join(' · ');
+  return `<div class="num-tiles">
+      ${tileNum(String(filas.length), `juegos que tocaste en ${a}`, '', 0)}
+      ${top ? tileNum(esc(top.nombre), `tu juego de ${a}`, esc(detalle(top)), 1) : ''}
+      ${tileNum(nf0.format(logros), 'logros desbloqueados', 'en Steam', 2)}
+      ${min ? tileNum(nf0.format(min / 60), 'horas anotadas', 'desde el 16 de diciembre de 2026', 3) : caps ? tileNum(nf0.format(caps), 'capturas', 'que sacaste ese año', 3) : tileNum(String(meses.filter(m => m.act).length), 'meses con actividad', 'de 12', 3)}
+    </div>
+    <div class="num-grilla">
+      <section><h3>Lo que más jugaste en ${a}</h3>${barrasNumeros(filas.slice(0, 8).map(x => ({ id: x.id, etq: esc(x.nombre), v: x.puntos, val: detalle(x), titulo: `${x.nombre}: ${detalle(x)}` })), Math.max(1, top?.puntos || 1))}</section>
+      <section><h3>Mes a mes</h3>
+        <div class="num-meses">${meses.map((m, i) => `<span class="num-mes" style="--k:${i}" title="${m.act} logros y capturas${m.min ? ' · ' + horas(m.min) : ''}"><i style="--h:${m.act ? Math.max(6, Math.round(m.act / maxMes * 100)) : 0}%"></i><small>${m.m}</small></span>`).join('')}</div>
+        <p class="nota">Las horas de cada año no quedan guardadas en ningún lado: lo de ${a} sale de tus logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego. Desde el 16 de diciembre de 2026, Save Room anota también las horas.</p>
+      </section>
+    </div>`;
+}
+
+// al abrir o cambiar de año: las tarjetas suben y las barras crecen (sin movimiento si esta pedido)
+function animarNumeros() {
+  const v = $('#num-vista'); if (!v || MENOS_MOVIMIENTO) return;
+  v.classList.remove('entra'); void v.offsetWidth;
+  requestAnimationFrame(() => v.classList.add('entra'));
+}
+
 async function cargarNumeros() {
   try { numerosMeses = (await api('/api/estadisticas')).meses; } catch { numerosMeses = []; }
+  pintarNumeros();
+}
+async function cargarAnios() {
+  if (numerosAnios) return;
+  try { numerosAnios = (await api('/api/estadisticas?anios=1')).anios; } catch { numerosAnios = {}; }
   pintarNumeros();
 }

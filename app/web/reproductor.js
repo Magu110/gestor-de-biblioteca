@@ -256,6 +256,9 @@ function ponerVista(v) {
   const viaje = !MENOS_MOVIMIENTO && ((antes === 'barra' && ahora === 'mini') || (antes === 'mini' && ahora === 'barra'));
   if (viaje) mini.hidden = false;
   else { barra.hidden = ahora !== 'barra'; mini.hidden = ahora !== 'mini'; }
+  // con un video, la barra es una ventanita con el video: se decide antes del viaje, que mide su tamaño
+  if (viaje) barra.classList.add('viajando');
+  if (rep.yt && typeof ubicarYT === 'function') ubicarYT();
   if (ahora === 'barra') rep.barraDesde = Date.now();
   $('#btn-disquito').hidden = !estado.musica;   // el disco de arriba esta siempre
   esconderMenuMini(true);
@@ -284,14 +287,25 @@ function viajar(hacia) {
   $$('.tapa-volando').forEach(c => c.remove());
   // primero se mide todo, con la barra y el disco quietos en su lugar; despues se anima
   const b = barra.getBoundingClientRect(), m = mini.getBoundingClientRect();
-  const conTapa = !tapa.hidden && tapa.src;
+  const conTapa = !barra.classList.contains('con-video') && !tapa.hidden && tapa.src;   // en la ventanita del video no hay tapa: vuela el video
   const rTapa = conTapa && tapa.getBoundingClientRect(), rMini = conTapa && $('.mini-tapa').getBoundingClientRect();
   const dx = (m.left + m.width / 2) - (b.left + b.width / 2), dy = (m.top + m.height / 2) - (b.top + b.height / 2);
-  const chico = `translate(calc(-50% + ${dx}px), ${dy}px) scale(${m.width / b.width}, ${m.height / b.height})`;
-  const dur = 600, curva = 'cubic-bezier(.6, 0, .2, 1)';
-  const vuelo = [{ transform: 'translateX(-50%)', borderRadius: '16px', opacity: 1 }, { transform: chico, borderRadius: '50%', opacity: 0 }];
-  barra.animate(hacia === 'mini' ? vuelo : vuelo.slice().reverse(), { duration: dur, easing: curva })
-    .finished.then(() => { if (rep.viaje === turno) barra.hidden = rep.vistaVisible !== 'barra'; }).catch(() => {});
+  // la ventanita del video no esta centrada como la barra: viaja desde su lugar, y mas lento, para que se vea al video meterse en el disco
+  const video = barra.classList.contains('con-video');
+  const base = video ? 'none' : 'translateX(-50%)';
+  const chico = video ? `translate(${dx}px, ${dy}px) scale(${m.width / b.width}, ${m.height / b.height})`
+    : `translate(calc(-50% + ${dx}px), ${dy}px) scale(${m.width / b.width}, ${m.height / b.height})`;
+  const dur = video ? 720 : 600, curva = 'cubic-bezier(.6, 0, .2, 1)';
+  const vuelo = video
+    ? [{ transform: base, borderRadius: '16px', opacity: 1 }, { opacity: 1, offset: .55 }, { transform: chico, borderRadius: '50%', opacity: 0 }]
+    : [{ transform: base, borderRadius: '16px', opacity: 1 }, { transform: chico, borderRadius: '50%', opacity: 0 }];
+  barra.animate(hacia === 'mini' ? vuelo : vuelo.slice().reverse().map(k => ({ ...k, offset: k.offset != null ? 1 - k.offset : undefined })), { duration: dur, easing: curva })
+    .finished.then(() => {
+      if (rep.viaje !== turno) return;
+      barra.hidden = rep.vistaVisible !== 'barra';
+      barra.classList.remove('viajando');
+      if (rep.yt) ubicarYT();
+    }).catch(() => {});
   mini.animate(hacia === 'mini'
     ? [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(.6)', offset: .6 }, { opacity: 1, transform: 'scale(1.1)', offset: .85 }, { opacity: 1, transform: 'none' }]
     : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5) rotate(90deg)' }],
@@ -449,14 +463,16 @@ for (const [sel, desde] of [['#rep-mini', 'mini'], ['#btn-disquito', 'arriba']])
 }
 
 // con la barra abierta: tocar en cualquier otro lado o desplazarse la minimiza
+// (la ventanita del video fijada no se achica sola)
+const videoFijo = () => rep.fijo && $('#reproductor').classList.contains('con-video');
 document.addEventListener('pointerdown', ev => {
-  if (rep.vistaVisible !== 'barra' || Date.now() - (rep.barraDesde || 0) < 300) return;
+  if (rep.vistaVisible !== 'barra' || videoFijo() || Date.now() - (rep.barraDesde || 0) < 300) return;
   if (ev.target.closest('#reproductor, #rep-mini, dialog, [data-rep], [data-tema], [data-mostrar-rep], [data-play-disco], [data-play-fondo], [data-tema-fondo]')) return;
   ponerVista('mini');
 }, true);
 document.addEventListener('scroll', () => {
   esconderMenuMini(true);
-  if (rep.vistaVisible !== 'barra' || Date.now() - (rep.barraDesde || 0) < 700) return;
+  if (rep.vistaVisible !== 'barra' || videoFijo() || Date.now() - (rep.barraDesde || 0) < 700) return;
   ponerVista('mini');
 }, { capture: true, passive: true });
 
@@ -535,6 +551,7 @@ function controlReproductor(que) {
     return tocar(rep.disco, rep.formato, k);
   }
   if (que === 'azar') return ponerAzar(!rep.azar);
+  if (que === 'fijar') return fijarVideo(!rep.fijo);
   if (que === 'abrir') return abrirMusica(rep.disco);
   if (que === 'mini' || que === 'ocultar') return ponerVista(que === 'mini' ? 'mini' : 'oculto');
   if (que === 'cerrar') {
@@ -548,6 +565,34 @@ function controlReproductor(que) {
     marcarSonando();
   }
 }
+
+// 17/12: la ventanita va abajo a la derecha. Con la ficha de un juego abierta: sin fijar se pliega
+// al disco; fijada se queda, centrada en el margen libre a la izquierda de la ficha y achicada si el margen es angosto.
+function acomodarVideo() {
+  const barra = $('#reproductor'), f = $('#ficha');
+  if (!barra || !f || f.hidden) { barra?.style.removeProperty('--vv-izq'); barra?.style.removeProperty('--vv-ancho'); return; }
+  const margen = f.getBoundingClientRect().left;
+  const ancho = Math.max(280, Math.min(470, margen - 44));
+  barra.style.setProperty('--vv-ancho', ancho + 'px');
+  barra.style.setProperty('--vv-izq', Math.max(16, (margen - ancho) / 2) + 'px');
+}
+new MutationObserver(() => {
+  const abierta = !$('#ficha').hidden;
+  if (abierta && !rep.fijo && rep.vistaVisible === 'barra' && $('#reproductor').classList.contains('con-video')) ponerVista('mini');
+  acomodarVideo();
+}).observe($('#ficha'), { attributes: true, attributeFilter: ['hidden'] });
+addEventListener('resize', acomodarVideo);
+
+// la ventanita del video: fijada, no se achica al desplazarte ni al tocar otra cosa (queda guardado)
+rep.fijo = localStorage.videoFijo === '1';
+function fijarVideo(si) {
+  rep.fijo = si; localStorage.videoFijo = si ? '1' : '0';
+  const b = $('#reproductor .rep-fijar');
+  b.setAttribute('aria-pressed', si);
+  b.title = si ? 'Fijado: tocá para que se achique al desplazarte' : 'Fijar: que no se achique al desplazarte';
+  b.setAttribute('aria-label', si ? 'Soltar el video' : 'Fijar el video');
+}
+fijarVideo(rep.fijo);
 
 const mmss = s => s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 $('#rep-volumen').addEventListener('input', ev => ponerVolumen(+ev.target.value));

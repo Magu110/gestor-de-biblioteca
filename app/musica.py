@@ -13,7 +13,7 @@ ORDEN_FORMATOS = {'MP3': 0, 'FLAC': 1}   # siempre MP3 primero, para que el sele
 AUDIO = ('.mp3', '.flac', '.ogg', '.wav', '.m4a', '.opus')
 TAPAS = ('cover.jpg', 'cover.png', 'folder.jpg', 'folder.png', 'front.jpg')
 _cache = {'t': 0, 'discos': []}
-_DURACIONES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datos', 'cache_duraciones.json')
+_DURACIONES = os.path.join(os.environ.get('SAVE_ROOM_DATOS') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datos', 'cache_duraciones.json')
 _dur = None
 
 

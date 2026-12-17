@@ -11,7 +11,7 @@ if (-not (Test-Path -LiteralPath $pythonw)) { throw 'No encuentro pythonw.exe: i
 
 # 16/12: si esta compilada la app propia (src-tauri, ventana sin Brave), los accesos la abren a ella;
 # si no, como antes: pythonw con el servidor, que abre la ventana de Brave.
-$exe = Join-Path $aqui 'src-tauri\target\release\gestor-de-biblioteca.exe'
+$exe = Join-Path $aqui 'src-tauri\target\release\save-room.exe'
 $conTauri = Test-Path -LiteralPath $exe
 
 $ws = New-Object -ComObject WScript.Shell

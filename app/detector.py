@@ -8,7 +8,9 @@ import os, re, json, glob, time, threading, unicodedata, zlib
 import steam, plataforma
 
 U = os.path.expanduser('~')
-ADMIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # ...\Juegos\Administrador
+# los datos van en la carpeta del proyecto; la app instalada pasa otra (SAVE_ROOM_DATOS = %APPDATA%\Save Room)
+ADMIN = os.environ.get('SAVE_ROOM_DATOS') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.makedirs(ADMIN, exist_ok=True)
 CATALOGO = os.path.join(ADMIN, 'catalogo.json')
 DATOS = os.path.join(ADMIN, 'datos')
 TOKENS = {
@@ -42,6 +44,8 @@ def resolver(ruta, inst=None):
 
 
 def leer_catalogo():
+    if not os.path.isfile(CATALOGO):   # recien instalado: los juegos de las tiendas se detectan solos
+        return {'juegos': [], 'ignorar': [], 'sugerenciasDescartadas': [], 'ocultos': []}
     with open(CATALOGO, encoding='utf-8') as f:
         return json.load(f)
 

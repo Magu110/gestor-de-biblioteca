@@ -1,5 +1,5 @@
 """Modrinth (API publica, sin clave): buscar mods, shaders y paquetes de recursos y bajarlos a su carpeta."""
-import os, json, time, urllib.request, urllib.parse
+import os, re, json, time, urllib.request, urllib.parse
 
 _memoria = {}   # busquedas recientes: repetir una es instantaneo (10 minutos)
 
@@ -15,16 +15,22 @@ def _get(url):
         return json.loads(r.read().decode('utf-8'))
 
 
-def buscar(texto, tipo, version):
-    clave = (texto.strip().lower(), tipo, version)
+ORDENES = {'relevance', 'downloads', 'follows', 'newest', 'updated'}   # los mismos que ofrece la pagina de Modrinth
+POR_PAGINA = 30
+
+
+def buscar(texto, tipo, version, orden='', categoria='', desde=0):
+    """Una pagina de resultados: {'resultados': [...], 'total': n}. Orden: relevance, downloads (mas bajados),
+    follows (mejor valorados: los que mas siguen), newest, updated. Sin orden: relevancia si hay texto, si no los mas bajados."""
+    clave = (texto.strip().lower(), tipo, version, orden, categoria, int(desde))
     if clave in _memoria and time.time() - _memoria[clave][0] < 600:
         return _memoria[clave][1]
-    res = _buscar(texto, tipo, version)
+    res = _buscar(texto, tipo, version, orden, categoria, int(desde))
     _memoria[clave] = (time.time(), res)
     return res
 
 
-def _buscar(texto, tipo, version):
+def _buscar(texto, tipo, version, orden, categoria, desde):
     if tipo not in CARGADOR:
         raise ValueError('Tipo no válido.')
     facetas = [[f'project_type:{tipo}']]
@@ -32,12 +38,32 @@ def _buscar(texto, tipo, version):
         facetas.append([f'versions:{version}'])
     if tipo == 'mod':
         facetas.append(['categories:fabric'])
-    q = urllib.parse.urlencode({'query': texto or '', 'limit': 20, 'facets': json.dumps(facetas),
-                                'index': 'relevance' if texto else 'downloads'})
+    if categoria:
+        if not re.fullmatch(r'[a-z0-9+_-]+', categoria):
+            raise ValueError('Categoría no válida.')
+        facetas.append([f'categories:{categoria}'])
+    if orden not in ORDENES:
+        orden = 'relevance' if texto else 'downloads'
+    q = urllib.parse.urlencode({'query': texto or '', 'limit': POR_PAGINA, 'offset': max(0, desde),
+                                'facets': json.dumps(facetas), 'index': orden})
     d = _get(f'{API}/search?{q}')
-    return [{'id': h['project_id'], 'slug': h.get('slug'), 'titulo': h.get('title'), 'desc': h.get('description', ''),
-             'icono': h.get('icon_url') or '', 'descargas': h.get('downloads', 0), 'autor': h.get('author', '')}
-            for h in d.get('hits', [])]
+    return {'total': d.get('total_hits', 0), 'resultados': [
+        {'id': h['project_id'], 'slug': h.get('slug'), 'titulo': h.get('title'), 'desc': h.get('description', ''),
+         'icono': h.get('icon_url') or '', 'descargas': h.get('downloads', 0), 'seguidores': h.get('follows', 0),
+         'autor': h.get('author', '')} for h in d.get('hits', [])]}
+
+
+_categorias = {}
+
+
+def categorias(tipo):
+    """Las categorias que ofrece Modrinth para ese tipo, agrupadas como en su pagina (sin los cargadores)."""
+    if tipo not in CARGADOR:
+        raise ValueError('Tipo no válido.')
+    if 'todas' not in _categorias:
+        _categorias['todas'] = _get(f'{API}/tag/category')
+    return [{'nombre': c['name'], 'grupo': c.get('header', '')} for c in _categorias['todas']
+            if c.get('project_type') == tipo and c.get('header') != 'loaders']
 
 
 def archivo_para(proyecto, tipo, version):

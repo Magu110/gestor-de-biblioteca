@@ -275,7 +275,7 @@ def crear_carpeta(ubic):
 # ---------- Minecraft: que hay adentro de cada .jar ----------
 # Lo leido se guarda en datos/cache_jars.json: asi la pestaña abre rapido aunque el servidor recien arranque.
 _cache_jar = None
-_CACHE_JAR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datos', 'cache_jars.json')
+_CACHE_JAR = os.path.join(os.environ.get('SAVE_ROOM_DATOS') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datos', 'cache_jars.json')
 _cache_cambio = False
 
 

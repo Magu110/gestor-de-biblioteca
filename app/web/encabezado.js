@@ -157,14 +157,6 @@ if (!window.__TAURI__ && !pidioInstalar && !conBarraPropia()) setTimeout(async (
   }
 }, 2500);
 
-// el boton de actualizar, al terminar: un tilde, o "+N" si aparecieron juegos nuevos
-function marcarActualizado(n) {
-  const b = $('#btn-actualizar');
-  b.dataset.hecho = n ? '+' + n : '✓';
-  b.classList.remove('hecho'); void b.offsetWidth; b.classList.add('hecho');
-  clearTimeout(b._hecho); b._hecho = setTimeout(() => b.classList.remove('hecho'), n ? 2600 : 1600);
-}
-
 // La marca: al lado, tres cajas de juego en abanico; adelante, la portada del juego que pasa por el destacado
 // (cambia con un giro cuando cambia el juego). Tocandola se abre su ficha.
 function marcaIcono() {
@@ -196,20 +188,30 @@ if (window.__TAURI__) (() => {
   document.body.insertAdjacentHTML('beforeend', `<div class="ventana-botones">
     <button type="button" data-ventana="min" title="Minimizar" aria-label="Minimizar">${svg('<path d="M0 5.5h11"/>')}</button>
     <button type="button" data-ventana="max" title="Maximizar" aria-label="Maximizar">${svg('<rect x="1" y="1" width="9" height="9" rx="2"/>')}</button>
-    <button type="button" data-ventana="cerrar" title="Cerrar" aria-label="Cerrar">${svg('<path d="M0 0l11 11M11 0L0 11"/>')}</button></div>`);
+    <button type="button" data-ventana="cerrar" title="Cerrar (queda junto al reloj). Dos toques: salir del todo" aria-label="Cerrar">${svg('<path d="M0 0l11 11M11 0L0 11"/>')}</button></div>`);
+  // el modo claro va en la misma pastilla, primero y separado por una rayita (17/12)
+  const pastilla = document.querySelector('.ventana-botones'), claro = $('#btn-claro');
+  if (claro) { pastilla.prepend(claro, Object.assign(document.createElement('span'), { className: 'ventana-sep' })); }
+  // la X: un toque esconde la ventana junto al reloj (la musica sigue); dos toques seguidos salen del todo.
+  // El toque solo espera un instante por si llega el segundo.
+  let toqueCerrar = null;
   document.querySelector('.ventana-botones').addEventListener('click', e => {
     const q = e.target.closest('[data-ventana]')?.dataset.ventana;
-    if (q === 'min') v.minimize(); else if (q === 'max') v.toggleMaximize(); else if (q === 'cerrar') v.close();
+    if (q === 'min') v.minimize(); else if (q === 'max') v.toggleMaximize();
+    else if (q === 'cerrar') {
+      if (toqueCerrar) { clearTimeout(toqueCerrar); toqueCerrar = null; window.__TAURI__.event.emit('salir'); }
+      else toqueCerrar = setTimeout(() => { toqueCerrar = null; v.close(); }, 280);
+    }
   });
   // arrastrar desde lo libre del encabezado (no desde botones, buscador ni menus); doble clic maximiza
   const libre = e => e.button === 0 && !e.target.closest('button, input, a, label, select, [role="button"], .resultados, .anuncio-tema');
   const barra = document.querySelector('.barra');
   barra.addEventListener('mousedown', e => { if (libre(e)) { e.detail === 2 ? v.toggleMaximize() : v.startDragging(); } });
 })();
-// la pastilla de la ventana a la altura de los botones del encabezado (sol y actualizar); las fichas arrancan debajo
+// la pastilla de la ventana a la altura de los botones del encabezado (el buscador); las fichas arrancan debajo
 if (window.__TAURI__) (() => {
   const alinear = () => {
-    const ref = $('#btn-actualizar')?.getBoundingClientRect(), p = $('.ventana-botones');
+    const ref = $('.barra .buscador')?.getBoundingClientRect(), p = $('.ventana-botones');
     if (!ref?.height || !p) return;
     const top = Math.max(6, Math.round(ref.top + ref.height / 2 - p.offsetHeight / 2));
     p.style.top = top + 'px';
@@ -237,3 +239,70 @@ if (window.__TAURI__?.event) window.__TAURI__.event.listen('bandeja', ({ payload
     api('/api/abrir', { id: j.id }).then(r => avisoWindows('Abriendo ' + j.nombre, r?.respaldo ? 'Antes guardé un respaldo de tus partidas.' : '¡A jugar!')).catch(fallo);
   }
 });
+
+/* ---------- 17/12: tirar desde arriba de todo ----------
+   Con la pagina arriba de todo, seguir subiendo (dos dedos en el touchpad o la ruedita) abre un espacio arriba
+   del encabezado con las tres cajas del logo. Soltando: un tiron corto actualiza la lista; uno largo prende o
+   apaga el modo historico (que muestra "Tus numeros"). Para que el envion de venir subiendo no lo dispare,
+   el tiron arranca con un gesto nuevo: despues de una pausa de 300 ms sin rueda. */
+(() => {
+  const UNO = 70, DOS = 150, MAX = 190;
+  // la escena es la de Claude Design (marca/sr-tiron.html): 46 cajas en una repisa y los ultimos diez años debajo
+  const cajas = Array.from({ length: 46 }, (_, k) => `<span style="--i:${Math.max(0, k - 10)}"><b></b></span>`).join('');
+  const hoy = new Date().getFullYear();
+  const anios = Array.from({ length: 10 }, (_, k) => `<u style="left:${4 + k * 228}px">${hoy - 9 + k}</u>`).join('');
+  document.body.insertAdjacentHTML('afterbegin', `<div id="tiron" class="sr-tiron${MENOS_MOVIMIENTO ? ' sr-quieto' : ''}" aria-hidden="true"><div class="sr-escena">
+    <div class="sr-pasado"></div>
+    <div class="sr-titulo"><span class="ida"><b>HISTÓRICO</b><i>así jugabas antes</i></span><span class="vuelta"><b>HOY</b><i>de vuelta al presente</i></span></div>
+    <div class="sr-repisa"></div>
+    <div class="sr-fila"><div class="sr-cinta">${cajas}<div class="sr-anios">${anios}</div></div></div>
+    <div class="sr-lector"></div>
+    <div class="sr-texto">
+      <p class="t0"><strong>Tirá para actualizar</strong><em>o seguí tirando para viajar al pasado</em></p>
+      <p class="t1"><strong>Soltá para actualizar</strong><em>buscamos juegos nuevos en tus tiendas</em></p>
+      <p class="t2"><strong>Soltá para el modo histórico</strong><em>tus juegos de antes, año por año</em></p>
+      <p class="t3"><strong>Soltá para volver al presente</strong><em>salís del modo histórico</em></p>
+      <p class="tc"><strong>Actualizando la lista…</strong><em>revisando Steam, Xbox, Epic y GOG</em></p>
+    </div></div></div>`);
+  const el = $('#tiron'), raiz = document.documentElement;
+  let d = 0, tirando = false, ultimo = 0, fin = null, ocupado = false;
+  const etapa = () => d >= DOS ? 'dos' : d >= UNO ? 'uno' : '';
+  const pintar = () => {
+    raiz.style.setProperty('--tiron', d.toFixed(1) + 'px');
+    raiz.style.setProperty('--tiron-p', Math.min(1, d / MAX).toFixed(3));   // el segundo escalon (150) cae justo donde termina el viaje al pasado
+    const e = etapa();
+    el.dataset.etapa = e;
+    el.dataset.historico = estado.historico ? 'si' : '';
+    if (ocupado) el.dataset.estado = 'cargando'; else delete el.dataset.estado;
+  };
+  const cerrar = () => {
+    d = 0; tirando = false; pintar();
+    raiz.classList.add('tiron-vuelve'); raiz.classList.remove('tirando');
+    setTimeout(() => raiz.classList.remove('tiron-vuelve'), 400);
+  };
+  const soltar = async () => {
+    const e = etapa();
+    if (e === 'dos') { cerrar(); return cambiarModo(); }
+    if (e !== 'uno') return cerrar();
+    // actualizando: queda abierto un poco, con las cajas saltando, hasta que termina
+    ocupado = true; tirando = false; d = 64; raiz.classList.add('tiron-vuelve', 'tiron-cargando'); pintar();
+    try { await actualizarLista(); } catch (err) { fallo(err); }
+    ocupado = false; raiz.classList.remove('tiron-cargando'); cerrar();
+  };
+  const hayEncima = () => !$('#ficha').hidden || !$('#musica').hidden || document.querySelector('dialog[open]') || $('#intro');
+  addEventListener('wheel', ev => {
+    const ahora = performance.now(), pausa = ahora - ultimo; ultimo = ahora;
+    if (ocupado || ev.ctrlKey || scrollY > 0 || hayEncima()) return;
+    if (ev.target.closest?.('.resultados, .reproductor, select, textarea')) return;
+    if (!tirando) {
+      if (ev.deltaY >= 0 || pausa < 300) return;   // gesto nuevo, hacia arriba
+      tirando = true; raiz.classList.add('tirando'); raiz.classList.remove('tiron-vuelve');
+    }
+    ev.preventDefault();
+    d = Math.max(0, Math.min(MAX, d - ev.deltaY * (ev.deltaMode ? 16 : 1) * (d < DOS ? .45 : .2)));
+    pintar();
+    clearTimeout(fin); fin = setTimeout(soltar, 170);
+    if (!d) { clearTimeout(fin); cerrar(); }
+  }, { passive: false });
+  pintar();
+})();

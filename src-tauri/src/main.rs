@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Listener, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -26,7 +26,7 @@ struct Servidor(Mutex<Option<Child>>);
 /// (si el archivo existe, esta prendido)
 struct IntroAlVolver(AtomicBool);
 fn archivo_intro() -> PathBuf {
-    carpeta_proyecto().join("datos").join("intro-al-volver")
+    carpeta_datos().join("datos").join("intro-al-volver")
 }
 
 /// El identificador de la app para Windows: el mismo que tienen los accesos directos (instalar-accesos.ps1),
@@ -39,21 +39,52 @@ extern "system" {
     fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
 }
 
-/// La carpeta del proyecto: la que tiene app\servidor.py, subiendo desde el exe (sirve en target\debug y
-/// target\release). Si no aparece, la del codigo fuente.
-fn carpeta_proyecto() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe() {
-        for d in exe.ancestors() {
-            if d.join("app").join("servidor.py").is_file() {
-                return d.to_path_buf();
-            }
+/// Instalada (con el instalador): el codigo y un Python propio van al lado del exe, en paquete\
+/// (los arma armar-instalador.ps1)
+/// Ojo: al compilar, Tauri tambien copia paquete\ al lado del exe de target\release. Por eso manda el proyecto:
+/// si el exe esta adentro de la carpeta del proyecto, se usan los datos de siempre aunque haya un paquete al lado.
+fn paquete() -> Option<PathBuf> {
+    if proyecto().is_some() {
+        return None;
+    }
+    let d = std::env::current_exe().ok()?.parent()?.join("paquete");
+    d.join("app").join("servidor.py").is_file().then_some(d)
+}
+
+/// La carpeta del proyecto (la que tiene app\servidor.py), subiendo desde el exe: target\debug o target\release
+fn proyecto() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors().skip(1).find(|d| d.join("app").join("servidor.py").is_file()).map(Path::to_path_buf)
+}
+
+/// Donde se guardan los datos: instalada, en %APPDATA%\Save Room (asi actualizar o desinstalar no los borra);
+/// si no, en la carpeta del proyecto como siempre
+fn carpeta_datos() -> PathBuf {
+    if paquete().is_some() {
+        if let Some(a) = std::env::var_os("APPDATA") {
+            return PathBuf::from(a).join("Save Room");
         }
+    }
+    carpeta_proyecto()
+}
+
+/// La carpeta del codigo: el paquete si esta instalada; si no, la que tiene app\servidor.py subiendo desde
+/// el exe (sirve en target\debug y target\release). Si no aparece, la del codigo fuente.
+fn carpeta_proyecto() -> PathBuf {
+    if let Some(p) = proyecto().or_else(paquete) {
+        return p;
     }
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
 }
 
-/// pythonw (sin consola): el del PATH, o el de la instalacion de siempre
+/// pythonw (sin consola): el que trae el instalador, el del PATH, o el de la instalacion de siempre
 fn pythonw() -> PathBuf {
+    if let Some(p) = paquete() {
+        let x = p.join("python").join("pythonw.exe");
+        if x.is_file() {
+            return x;
+        }
+    }
     if let Ok(path) = std::env::var("PATH") {
         for d in std::env::split_paths(&path) {
             let p = d.join("pythonw.exe");
@@ -69,6 +100,9 @@ fn prender_servidor() -> Option<Child> {
     let app = carpeta_proyecto().join("app");
     let mut c = Command::new(pythonw());
     c.arg(app.join("servidor.py")).arg("--sin-ventana").current_dir(&app);
+    if paquete().is_some() {
+        c.env("SAVE_ROOM_DATOS", carpeta_datos());
+    }
     #[cfg(windows)]
     c.creation_flags(SIN_VENTANA);
     c.spawn().ok()
@@ -123,10 +157,19 @@ fn main() {
         .manage(IntroAlVolver(AtomicBool::new(archivo_intro().is_file())))
         .setup(move |app| {
             // Ctrl+Alt+J: trae el Gestor desde cualquier lado (o lo esconde si ya esta al frente)
+            // dos toques en la X de la ventana: la pagina avisa "salir" y se sale del todo, como "Salir" en el menu
+            // del icono (es un evento y no un comando: a la pagina, que viene del servidor local, Tauri no le deja
+            // llamar comandos propios sin un permiso aparte)
+            let h = app.handle().clone();
+            app.listen_any("salir", move |_| h.exit(0));
             let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ));
 
             // el icono junto al reloj, con su menu
             let auto = app.autolaunch().is_enabled().unwrap_or(false);
+            if auto {
+                // se anota de nuevo: si el exe cambio de lugar o de nombre, Windows abre el de ahora
+                let _ = app.autolaunch().enable();
+            }
             let abrir = MenuItem::with_id(app, "abrir", "Abrir Save Room", true, None::<&str>)?;
             let play = MenuItem::with_id(app, "play", "Pausar o seguir la música", true, None::<&str>)?;
             let sig = MenuItem::with_id(app, "sig", "Siguiente tema", true, None::<&str>)?;

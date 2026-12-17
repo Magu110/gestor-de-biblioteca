@@ -120,6 +120,8 @@ def revisar_supercarpeta(lista):
     """Compara las carpetas de cada juego con las de la ultima vez. Si algo cambio (juego instalado o
     desinstalado, partidas, mods o capturas nuevas), rehace los accesos directos en segundo plano.
     Si no cambio nada, no toca el disco."""
+    if not os.path.isfile(ARMAR):   # la supercarpeta es de esta PC (scripts de Iconizacion): en otra no hay
+        return
     datos = detector.datos_supercarpeta(lista)
     huella = hashlib.sha1(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
     nombres = [d['nombre'] for d in datos if any(d[k] for k in d if k != 'nombre')]
@@ -244,6 +246,60 @@ def abrir_juego(j):
 AUDIO_TIPOS = {'.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4'}
 
 
+def id_microsoft_store(nombre):
+    """El identificador del juego en la Microsoft Store (por ejemplo 9PCM4CMTPPGC para Lies of P), con el buscador
+    publico de la tienda. Solo si el titulo coincide: mejor una busqueda que la pagina de otro juego."""
+    import urllib.request
+    url = ('https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest?market=AR&languages=es-AR'
+           '&productFamilyNames=Games&query=' + urllib.parse.quote(nombre))
+    try:
+        with urllib.request.urlopen(url, timeout=6) as r:
+            d = json.load(r)
+    except Exception:
+        return None
+    clave = detector.normalizar(nombre)
+    for f in d.get('Results', []):
+        for p in f.get('Products', []):
+            if p.get('ProductId') and detector.normalizar(p.get('Title', '')) == clave:
+                return p['ProductId']
+    return None
+
+
+def historia_por_anio(meses):
+    """Lo que se sabe de cada año: {AAAA: {'juegos': {id: {logros, capturas, ultima, minutos}}, 'meses': {MM: {act, min}}}}.
+    Logros de Steam con su fecha, capturas con su fecha y la ultima vez que jugaste dicen QUE jugaste y CUANDO;
+    las horas por año solo se saben desde que Save Room las anota (16/12/2026)."""
+    lista = juegos()
+    por_app = {str(j['steam']): j['id'] for j in lista if j.get('steam')}
+    anios = {}
+
+    def sumar(fecha, jid, campo, n=1):
+        t = time.localtime(fecha)
+        a = anios.setdefault(str(t.tm_year), {'juegos': {}, 'meses': {}})
+        d = a['juegos'].setdefault(jid, {'logros': 0, 'capturas': 0, 'ultima': 0, 'minutos': 0})
+        d[campo] += n
+        m = a['meses'].setdefault(f'{t.tm_mon:02d}', {'act': 0, 'min': 0})
+        if campo in ('logros', 'capturas'):
+            m['act'] += n
+
+    for app, fechas in steam.logros_con_fecha(detector.CUENTA.get('id')).items():
+        jid = por_app.get(app)
+        for f in fechas if jid else []:
+            sumar(f, jid, 'logros')
+    for j in lista:
+        if j.get('capturas'):
+            for c in personal.capturas(j)['imagenes']:
+                sumar(c['fecha'], j['id'], 'capturas')
+        if j.get('ultima_vez'):
+            sumar(j['ultima_vez'], j['id'], 'ultima')
+    for m in meses:
+        a = anios.setdefault(m['mes'][:4], {'juegos': {}, 'meses': {}})
+        a['meses'].setdefault(m['mes'][5:], {'act': 0, 'min': 0})['min'] += m['minutos']
+        for jid, n in m['juegos'].items():
+            a['juegos'].setdefault(jid, {'logros': 0, 'capturas': 0, 'ultima': 0, 'minutos': 0})['minutos'] += n
+    return anios
+
+
 def instalar(j, donde, recordar=False):
     """Abre la tienda para instalar el juego. Nunca instala ni borra nada por su cuenta."""
     nombre = urllib.parse.quote(j['nombre'])
@@ -257,7 +313,11 @@ def instalar(j, donde, recordar=False):
         else:   # no esta en tu cuenta (o es de la familia): su pagina en la tienda, con el boton de instalar o comprar
             plataforma.abrir(f'steam://store/{appid}')
     elif donde == 'xbox':
-        plataforma.abrir(f"ms-windows-store://pdp/?PFN={j['pfn']}" if j.get('pfn') else f'ms-windows-store://search/?query={nombre}')
+        pid = None if j.get('pfn') else id_microsoft_store(j['nombre'])
+        plataforma.abrir(f"ms-windows-store://pdp/?PFN={j['pfn']}" if j.get('pfn') else
+                         f'ms-windows-store://pdp/?productid={pid}' if pid else f'ms-windows-store://search/?query={nombre}')
+        # la tienda abre con el tamaño que tenia: se maximiza cuando aparece
+        threading.Thread(target=plataforma.maximizar_ventana, args=('Microsoft Store',), daemon=True).start()
     elif donde == 'epic':
         webbrowser.open(f'https://store.epicgames.com/es-ES/browse?q={nombre}')
     elif donde == 'gog':
@@ -702,11 +762,17 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/fondos':
                 return self._enviar(200, {**fondos.listar(), 'corriendo': fondos.corriendo(), 'pausado': fondos.pausado()})
             if ruta == '/api/modrinth':
-                return self._enviar(200, {'resultados': modrinth.buscar(q.get('q', ''), q.get('tipo', 'mod'), q.get('version', ''))})
+                return self._enviar(200, modrinth.buscar(q.get('q', ''), q.get('tipo', 'mod'), q.get('version', ''),
+                                                         q.get('orden', ''), q.get('categoria', ''), int(q.get('desde', 0) or 0)))
+            if ruta == '/api/modrinth/categorias':
+                return self._enviar(200, {'categorias': modrinth.categorias(q.get('tipo', 'mod'))})
             if ruta == '/api/minecraft':
                 return self._enviar(200, datos_minecraft(q.get('version')))
             if ruta == '/api/estadisticas':
-                return self._enviar(200, {'meses': personal.horas_por_mes()})
+                r = {'meses': personal.horas_por_mes()}
+                if q.get('anios'):
+                    r['anios'] = historia_por_anio(r['meses'])
+                return self._enviar(200, r)
             if ruta == '/api/registro':
                 return self._enviar(200, respaldos.leer_registro(None, 100))
             return self._enviar(404, {'error': 'no existe'})
@@ -877,6 +943,12 @@ class Manejador(BaseHTTPRequestHandler):
                 r = mods.a_papelera(j['nombre'], ubicacion(j, d['ubicacion']), d['nombre'], bool(d.get('activo', True)))
                 juegos(refrescar=True)
                 return self._enviar(200, {'ok': True, **r})
+            if ruta == '/api/modrinth/abrir':   # la pagina de Modrinth (o CurseForge) en tu navegador
+                url = str(d.get('url', ''))
+                if not url.startswith('https://') or (urllib.parse.urlparse(url).hostname or '') not in ('modrinth.com', 'www.curseforge.com'):
+                    raise ValueError('Esa dirección no la abro.')
+                webbrowser.open(url)
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/modrinth/instalar':
                 j = buscar('minecraft')
                 tipo = d.get('tipo', 'mod')

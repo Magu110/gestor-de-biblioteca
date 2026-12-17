@@ -1,0 +1,79 @@
+<!-- Save Room · tirón desde arriba
+Contenedor: .sr-tiron con --tiron (px, 0–190) y --tiron-p (0–1) en style.
+Atributos: data-etapa="uno|dos" · data-estado="cargando" · data-historico="si" (modo histórico prendido) · data-tema="claro".
+Con prefers-reduced-motion (o la clase .sr-quieto) no hay movimiento continuo: solo cambios de estado.
+Solo transform y opacity; la altura (--tiron) la mueve la app junto con la página. -->
+<style>
+.sr-tiron{--bg:#0c1630;--ink:#eef1fb;--sub:#b9c2e0;--repisa:#dfe5f7;--lector:#3ee6a8;--c1:#a78bfa;--c2:#3ee6a8;--c3:#ffa45c;--c4:#5b6fc9;--c5:#2c3d7a;--c6:#7fd3c4;--c7:#c9b8ff;--velo:.42;
+ position:relative;height:var(--tiron,0px);overflow:hidden;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;
+ --p:var(--tiron-p,0);--a:clamp(0,calc(var(--p)/.4),1);--h:clamp(0,calc((var(--p) - .45)/.34),1);--hist:var(--h);--top:clamp(0,calc((var(--p) - .55)*4),1)}
+.sr-tiron[data-tema="claro"]{--bg:#fff7f2;--ink:#3b1f26;--sub:#7a4f52;--repisa:#3b1f26;--lector:#d9485f;--c1:#d9485f;--c2:#ef7d45;--c3:#f07fa0;--c4:#b8324a;--c5:#f2b39b;--c6:#e8907a;--c7:#f6c1cf;--velo:.55}
+.sr-tiron[data-historico="si"]{--hist:calc(1 - var(--h))}
+.sr-escena{position:absolute;left:0;right:0;bottom:0;height:190px}
+.sr-pasado{position:absolute;inset:0;background:linear-gradient(100deg,#8fd8ff,#b79cff 52%,#5fe0b0);opacity:calc(var(--hist)*var(--velo))}
+.sr-titulo{position:absolute;left:0;right:0;bottom:104px;display:flex;justify-content:center;align-items:baseline;gap:14px;opacity:var(--top);transform:translateY(calc((1 - var(--top))*10px))}
+.sr-titulo b{font-family:Unbounded,sans-serif;font-weight:700;font-size:22px;letter-spacing:.32em}
+.sr-titulo i{font-family:Fraunces,serif;font-style:italic;font-size:18px;color:var(--sub)}
+.sr-titulo .ida,.sr-titulo .vuelta{display:contents}
+.sr-tiron[data-historico="si"] .sr-titulo .ida,.sr-tiron:not([data-historico="si"]) .sr-titulo .vuelta{display:none}
+.sr-texto{position:absolute;left:28px;bottom:12px;width:290px;height:44px}
+.sr-texto p{position:absolute;inset:0;margin:0;display:flex;flex-direction:column;justify-content:center;gap:3px;opacity:0;transition:opacity .15s}
+.sr-texto strong{font-weight:500;font-size:15px}
+.sr-texto em{font-family:Fraunces,serif;font-size:13.5px;color:var(--sub)}
+.sr-tiron:not([data-etapa="uno"]):not([data-etapa="dos"]):not([data-estado="cargando"]) .t0,.sr-tiron[data-etapa="uno"]:not([data-estado="cargando"]) .t1,.sr-tiron[data-etapa="dos"]:not([data-historico="si"]):not([data-estado="cargando"]) .t2,.sr-tiron[data-etapa="dos"][data-historico="si"]:not([data-estado="cargando"]) .t3,.sr-tiron[data-estado="cargando"] .tc{opacity:1}
+.sr-repisa{position:absolute;left:0;right:0;bottom:6px;height:6px;border-radius:3px;background:var(--repisa);opacity:.9}
+.sr-fila{position:absolute;left:340px;right:0;bottom:12px;height:84px;overflow:hidden}
+.sr-cinta{position:absolute;left:-380px;bottom:0;display:flex;gap:8px;align-items:flex-end;transform:translateX(calc(var(--hist)*380px))}
+.sr-cinta>span{position:relative;flex:none;width:30px;height:44px;border-radius:4px;background:var(--c1);transform-origin:50% 100%;
+ --r:clamp(0,calc(var(--a)*1.5 - var(--i)*.025),1);transform:translateY(calc((1 - var(--r))*48px)) rotate(calc((1 - var(--r))*-8deg));opacity:calc(.25 + var(--r)*.75)}
+.sr-cinta>span::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;border-radius:4px 4px 0 0;background:var(--bg);opacity:.35}
+.sr-cinta>span::after{content:"";position:absolute;inset:0;border-radius:4px;background:linear-gradient(#8fd8ff,#b79cff 60%,#5fe0b0);opacity:calc(var(--hist)*.8)}
+.sr-cinta>span b{position:absolute;left:6px;right:5px;top:12px;bottom:6px;border-radius:2px;background:var(--bg);opacity:.2}
+.sr-cinta>span:nth-child(7n+2){background:var(--c2);height:38px}.sr-cinta>span:nth-child(7n+3){background:var(--c3);height:46px}
+.sr-cinta>span:nth-child(7n+4){background:var(--c4);height:40px}.sr-cinta>span:nth-child(7n+5){background:var(--c5);height:44px}
+.sr-cinta>span:nth-child(7n+6){background:var(--c6);height:36px}.sr-cinta>span:nth-child(7n){background:var(--c7);height:42px}
+.sr-cinta>span:nth-child(9n+4){width:24px;transform:translateY(calc((1 - var(--r))*48px)) rotate(calc(var(--r)*7deg - (1 - var(--r))*8deg))}
+.sr-anios{position:absolute;left:0;bottom:52px;height:20px;width:100%;opacity:calc(var(--hist)*var(--top))}
+.sr-anios u{position:absolute;bottom:0;text-decoration:none;font-family:Fraunces,serif;font-style:italic;font-size:14px;color:var(--ink);padding-left:8px;border-left:1.5px solid currentColor;line-height:1.1}
+.sr-lector{position:absolute;left:340px;right:0;bottom:6px;height:84px;overflow:hidden;opacity:0;pointer-events:none}
+.sr-lector::before{content:"";position:absolute;top:0;bottom:0;left:-120px;width:120px;background:linear-gradient(90deg,transparent,var(--lector));opacity:.45;border-right:2px solid var(--lector)}
+.sr-tiron[data-estado="cargando"]{--a:1}
+.sr-tiron[data-estado="cargando"] .sr-lector{opacity:1}
+.sr-tiron[data-estado="cargando"] .sr-lector::before{animation:sr-barrido 1.8s cubic-bezier(.45,0,.55,1) infinite}
+.sr-tiron[data-estado="cargando"] .sr-cinta>span{animation:sr-salto 1.8s ease-in-out infinite;animation-delay:calc(var(--i)*.045s - .2s)}
+@keyframes sr-barrido{from{transform:translateX(0)}to{transform:translateX(calc(100vw + 120px))}}
+@keyframes sr-salto{0%,14%,100%{translate:0 0}7%{translate:0 -6px}}
+@media (prefers-reduced-motion:reduce){
+.sr-tiron{--a:1;--hist:0;--top:1}
+.sr-tiron[data-historico="si"]{--hist:1}
+.sr-tiron[data-etapa="dos"]{--hist:1}
+.sr-tiron[data-etapa="dos"][data-historico="si"]{--hist:0}
+.sr-tiron *,.sr-tiron *::before{animation:none!important;transition:none!important}
+.sr-tiron .sr-titulo{opacity:0}.sr-tiron[data-etapa="dos"] .sr-titulo{opacity:1;transform:none}
+.sr-tiron[data-estado="cargando"] .sr-lector::before{transform:translateX(50vw)}
+}
+.sr-tiron.sr-quieto{--a:1;--hist:0;--top:1}
+.sr-tiron.sr-quieto[data-historico="si"]{--hist:1}
+.sr-tiron.sr-quieto[data-etapa="dos"]{--hist:1}
+.sr-tiron.sr-quieto[data-etapa="dos"][data-historico="si"]{--hist:0}
+.sr-tiron.sr-quieto *,.sr-tiron.sr-quieto *::before{animation:none!important;transition:none!important}
+.sr-tiron.sr-quieto .sr-titulo{opacity:0}.sr-tiron.sr-quieto[data-etapa="dos"] .sr-titulo{opacity:1;transform:none}
+.sr-tiron.sr-quieto[data-estado="cargando"] .sr-lector::before{transform:translateX(50vw)}
+
+</style>
+<div class="sr-tiron" style="--tiron:0px;--tiron-p:0" role="status" aria-live="polite">
+<div class="sr-escena">
+<div class="sr-pasado"></div>
+<div class="sr-titulo"><span class="ida"><b>HISTÓRICO</b><i>así jugabas antes</i></span><span class="vuelta"><b>HOY</b><i>de vuelta al presente</i></span></div>
+<div class="sr-repisa"></div>
+<div class="sr-fila"><div class="sr-cinta"><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:0"><b></b></span><span style="--i:1"><b></b></span><span style="--i:2"><b></b></span><span style="--i:3"><b></b></span><span style="--i:4"><b></b></span><span style="--i:5"><b></b></span><span style="--i:6"><b></b></span><span style="--i:7"><b></b></span><span style="--i:8"><b></b></span><span style="--i:9"><b></b></span><span style="--i:10"><b></b></span><span style="--i:11"><b></b></span><span style="--i:12"><b></b></span><span style="--i:13"><b></b></span><span style="--i:14"><b></b></span><span style="--i:15"><b></b></span><span style="--i:16"><b></b></span><span style="--i:17"><b></b></span><span style="--i:18"><b></b></span><span style="--i:19"><b></b></span><span style="--i:20"><b></b></span><span style="--i:21"><b></b></span><span style="--i:22"><b></b></span><span style="--i:23"><b></b></span><span style="--i:24"><b></b></span><span style="--i:25"><b></b></span><span style="--i:26"><b></b></span><span style="--i:27"><b></b></span><span style="--i:28"><b></b></span><span style="--i:29"><b></b></span><span style="--i:30"><b></b></span><span style="--i:31"><b></b></span><span style="--i:32"><b></b></span><span style="--i:33"><b></b></span><span style="--i:34"><b></b></span><span style="--i:35"><b></b></span><span style="--i:36"><b></b></span><span style="--i:37"><b></b></span><span style="--i:38"><b></b></span><span style="--i:39"><b></b></span><span style="--i:40"><b></b></span><span style="--i:41"><b></b></span><span style="--i:42"><b></b></span><span style="--i:43"><b></b></span><span style="--i:44"><b></b></span><span style="--i:45"><b></b></span><div class="sr-anios"><u style="left:4px">2017</u><u style="left:232px">2018</u><u style="left:460px">2019</u><u style="left:688px">2020</u><u style="left:916px">2021</u><u style="left:1144px">2022</u><u style="left:1372px">2023</u><u style="left:1600px">2024</u><u style="left:1828px">2025</u><u style="left:2056px">2026</u></div></div></div>
+<div class="sr-lector"></div>
+<div class="sr-texto">
+<p class="t0"><strong>Tirá para actualizar</strong><em>o seguí tirando para viajar al pasado</em></p>
+<p class="t1"><strong>Soltá para actualizar</strong><em>buscamos juegos nuevos en tus tiendas</em></p>
+<p class="t2"><strong>Soltá para el modo histórico</strong><em>tus juegos de antes, año por año</em></p>
+<p class="t3"><strong>Soltá para volver al presente</strong><em>salís del modo histórico</em></p>
+<p class="tc"><strong>Actualizando la lista…</strong><em>revisando Steam, Xbox, Epic y GOG</em></p>
+</div>
+</div>
+</div>
