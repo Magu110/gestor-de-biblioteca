@@ -385,7 +385,7 @@ function panelCapturas() {
     ${videos}`;
 }
 
-const visor = { lista: [], i: 0, z: 1, x: 0, y: 0, arrastre: null };
+const visor = { lista: [], i: 0, z: 1, x: 0, y: 0, arrastre: null, id: null };
 // la barra y las flechas se esconden si no moves el mouse por un rato, y vuelven al moverlo
 let quietoVisor = 0;
 function despertarVisor() {
@@ -398,7 +398,11 @@ $('#visor').addEventListener('pointermove', despertarVisor);
 $('#visor').addEventListener('keydown', despertarVisor);
 
 function abrirVisor(i, videos = false) {
-  visor.lista = videos ? estado.ficha.capturas.lista_videos.map(x => ({ ...x, video: true })) : estado.ficha.capturas.elegidas;
+  abrirVisorDe(estado.ficha.juego.id, videos ? estado.ficha.capturas.lista_videos.map(x => ({ ...x, video: true })) : estado.ficha.capturas.elegidas, i);
+}
+// lista: [{ n, fecha, video? }] de las capturas del juego id
+function abrirVisorDe(id, lista, i) {
+  visor.id = id; visor.lista = lista;
   mostrarCaptura(i);
   $('#visor').showModal();
 }
@@ -410,8 +414,8 @@ function mostrarCaptura(i) {
   vid.pause();
   img.hidden = !!x.video; vid.hidden = !x.video;
   $('#visor-zoom').hidden = !!x.video;
-  if (x.video) { vid.src = urlVideo(estado.ficha.juego.id, x.n); vid.play().catch(() => {}); img.removeAttribute('src'); }
-  else { img.src = urlCaptura(estado.ficha.juego.id, x.n); vid.removeAttribute('src'); vid.load(); }
+  if (x.video) { vid.src = x.src || urlVideo(visor.id, x.n); vid.play().catch(() => {}); img.removeAttribute('src'); }
+  else { img.src = x.src || urlCaptura(visor.id, x.n); vid.removeAttribute('src'); vid.load(); }
   $('#visor-pie').innerHTML = `<span class="visor-fecha">${esc(fechaLarga(x.fecha))}</span>${n > 1 ? `<span class="visor-cuenta">${visor.i + 1} de ${n}</span>` : ''}`;
   despertarVisor();
   $$('.visor-paso').forEach(b => { b.hidden = n < 2; });

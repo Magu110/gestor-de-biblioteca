@@ -9,13 +9,17 @@ $pythonw = (Get-Command pythonw -ErrorAction SilentlyContinue).Source
 if (-not $pythonw) { $pythonw = 'C:\Python314\pythonw.exe' }
 if (-not (Test-Path -LiteralPath $pythonw)) { throw 'No encuentro pythonw.exe: instalá Python o corregí la ruta en este script.' }
 
+# 16/12: si esta compilada la app propia (src-tauri, ventana sin Brave), los accesos la abren a ella;
+# si no, como antes: pythonw con el servidor, que abre la ventana de Brave.
+$exe = Join-Path $aqui 'src-tauri\target\release\gestor-de-biblioteca.exe'
+$conTauri = Test-Path -LiteralPath $exe
+
 $ws = New-Object -ComObject WScript.Shell
 $destinos = @([Environment]::GetFolderPath('Desktop'), "$env:USERPROFILE\MaguFiles\Juegos")
 foreach ($d in $destinos) {
     $s = $ws.CreateShortcut((Join-Path $d 'Administrador de juegos.lnk'))
-    $s.TargetPath       = $pythonw
-    $s.Arguments        = '"' + $servidor + '"'
-    $s.WorkingDirectory = Join-Path $aqui 'app'
+    if ($conTauri) { $s.TargetPath = $exe; $s.Arguments = ''; $s.WorkingDirectory = $aqui }
+    else { $s.TargetPath = $pythonw; $s.Arguments = '"' + $servidor + '"'; $s.WorkingDirectory = Join-Path $aqui 'app' }
     $s.IconLocation     = (Join-Path $iconos 'Iconos\administrador-juegos.ico') + ',0'
     $s.Description      = 'Ver, abrir, respaldar y modear tus juegos'
     $s.Save()
@@ -56,10 +60,19 @@ public static class Acceso {
 }
 "@
 if ($deBrave) { $id = [Acceso]::LeerId($deBrave); if ($id) { $aumid = $id } }
+# la app propia se presenta a Windows con su identificador (AUMID en src-tauri\src\main.rs)
+if ($conTauri) { $aumid = 'Magu.GestorDeBiblioteca' }
 $fijado = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Administrador de juegos.lnk"
+# el fijado en la barra de tareas tambien pasa a abrir lo mismo que los otros dos
+if (Test-Path -LiteralPath $fijado) {
+    $s = $ws.CreateShortcut($fijado)
+    if ($conTauri) { $s.TargetPath = $exe; $s.Arguments = ''; $s.WorkingDirectory = $aqui }
+    else { $s.TargetPath = $pythonw; $s.Arguments = '"' + $servidor + '"'; $s.WorkingDirectory = Join-Path $aqui 'app' }
+    $s.Save()
+}
 foreach ($l in @($destinos | ForEach-Object { Join-Path $_ 'Administrador de juegos.lnk' }) + $fijado) {
     if (Test-Path -LiteralPath $l) { [Acceso]::PonerId($l, $aumid) }
 }
 
 & $poner -Carpeta $aqui -Icono proyectos -Descripcion 'Administrador de juegos: página local para ver, respaldar y modear los juegos' | Out-Null
-"Accesos directos listos (usa $pythonw)."
+if ($conTauri) { "Accesos directos listos (abren $exe)." } else { "Accesos directos listos (usa $pythonw)." }

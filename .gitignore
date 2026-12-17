@@ -22,3 +22,7 @@ node_modules/
 # pendientes: solo locales (la lista de la app y el archivo de pendientes)
 PENDIENTES.md
 app/web/pendientes.json
+
+# compilado de la app de Tauri (se arma con cargo build --release en src-tauri)
+src-tauri/target/
+src-tauri/gen/

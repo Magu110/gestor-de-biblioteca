@@ -503,7 +503,11 @@ function posicionReal() {
   return audio.currentTime;
 }
 function saltarA(seg) { saltoAnt = { t: performance.now(), a: seg }; audio.currentTime = seg; }
+// una misma orden repetida al instante es la misma tecla llegando por dos lados (como tecla y por Windows): cuenta una vez
+let ultimaOrden = { que: '', t: 0 };
 function controlReproductor(que) {
+  if ((que === 'ant' || que === 'sig') && ultimaOrden.que === que && performance.now() - ultimaOrden.t < 250) return;
+  ultimaOrden = { que, t: performance.now() };
   if (que !== 'ant') saltoAnt = null;
   // con secciones de YouTube, anterior y siguiente andan de seccion en seccion (en la ultima, siguiente pasa al otro video).
   // Si lo que suena ya es una seccion suelta, como en la lista de fondo, pasan de tema como siempre.
@@ -522,7 +526,8 @@ function controlReproductor(que) {
   if (que === 'play') return audio.paused ? audio.play() : audio.pause();
   if (que === 'sig') return rep.lista ? siguienteLista() : tocar(rep.disco, rep.formato, proximo(1));
   if (que === 'ant') {
-    if (posicionReal() > UMBRAL_ANTERIOR) return saltarA(0);
+    const inicio = (rep.yt && ytActual()?.desde) || 0;   // una seccion suelta de YouTube empieza donde empieza ella
+    if (posicionReal() - inicio > UMBRAL_ANTERIOR) return saltarA(inicio);
     saltoAnt = null;
     if (rep.lista) return anteriorLista();
     const k = proximo(-1);

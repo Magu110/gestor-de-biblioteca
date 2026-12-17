@@ -591,6 +591,13 @@ class Manejador(BaseHTTPRequestHandler):
                 except Exception as e:
                     destino = '/?spotify=' + urllib.parse.quote(str(e)[:200] or q.get('error', 'error'))
                 return self._enviar(302, b'', 'text/plain', {'Location': destino})
+            if ruta == '/fondo-archivo':   # <video> del visor: token en la direccion
+                if q.get('t') != TOKEN:
+                    return self._enviar(403, {'error': 'token'})
+                p = fondos.archivo(q.get('id', ''))
+                if os.path.splitext(p)[1].lower() in fondos.IMAGENES:
+                    return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/jpeg', 'private, max-age=600')
+                return self._enviar_video(p)
             if ruta == '/fondo-vista':   # <img>: token en la direccion
                 if q.get('t') != TOKEN:
                     return self._enviar(403, {'error': 'token'})
@@ -663,7 +670,7 @@ class Manejador(BaseHTTPRequestHandler):
                     c = personal.capturas(j)
                     if c['imagenes']:
                         grupos.append({'id': j['id'], 'nombre': j['nombre'], 'total': c['total'],
-                                       'fotos': [{'n': i, 'fecha': x['fecha']} for i, x in enumerate(c['imagenes'][:5])]})
+                                       'fotos': [{'n': i, 'fecha': x['fecha'], 'ruta': x['ruta']} for i, x in enumerate(c['imagenes'][:5])]})
                 grupos.sort(key=lambda g: -g['fotos'][0]['fecha'])
                 return self._enviar(200, {'grupos': grupos})
             if ruta == '/api/fondos':
@@ -777,6 +784,15 @@ class Manejador(BaseHTTPRequestHandler):
                 j = buscar(d['id'])
                 r = mods.alternar(j['nombre'], ubicacion(j, d['ubicacion']), d['nombre'], bool(d['activar']))
                 return self._enviar(200, {'ok': True, **r})
+            if ruta == '/api/fondos/carpeta':   # la de tus fondos (o la de uno, seleccionado)
+                if d.get('id') and fondos.es_foto(d['id']):
+                    plataforma.mostrar_en_carpeta(fondos.archivo(d['id']), True)
+                elif d.get('id'):
+                    plataforma.mostrar_en_carpeta(os.path.dirname(fondos.archivo(d['id'])), False)
+                else:
+                    os.makedirs(fondos.PROPIOS, exist_ok=True)
+                    plataforma.mostrar_en_carpeta(fondos.PROPIOS, False)
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/fondos/poner':
                 fondos.poner(d['id'])
                 return self._enviar(200, {'ok': True})

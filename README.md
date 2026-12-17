@@ -25,6 +25,16 @@ No hay que instalar paquetes de Python.
 3. Para tener accesos directos (escritorio y menú Inicio): clic derecho en `instalar-accesos.ps1` → *Ejecutar con PowerShell*.
 4. Si usás Brave, podés instalar la página como app (menú → *Instalar*): así tiene su propia barra de título.
 
+**Windows, como programa propio (recomendado)**
+
+La carpeta `src-tauri` arma la app en su propia ventana, sin navegador ni barra de Windows: el encabezado hace de barra.
+Usa WebView2, que ya viene con Windows, y pesa unos 8 MB.
+
+1. Instalá [Rust](https://rustup.rs) y las *Build Tools* de Visual Studio, con la parte de C++.
+2. En `src-tauri`: `cargo build --release`. La primera vez tarda unos minutos.
+3. Corré `instalar-accesos.ps1`: si encuentra `src-tauri\target\release\gestor-de-biblioteca.exe`, los accesos directos abren ese programa.
+   El programa prende solo el servidor de Python y lo apaga al cerrarse.
+
 **Linux**
 
 ```

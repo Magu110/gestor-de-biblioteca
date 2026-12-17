@@ -1458,11 +1458,11 @@ body:not(.hay-musica) .descartar { display: none; }
 #fondos header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; background: var(--noche); border-bottom: 1px solid var(--linea); }
 #fondos h2 { margin: 0; font-size: 20px; flex: 1 0 auto; }
 #fondos-q { width: 200px; }
-.fondos-grilla { list-style: none; margin: 0; padding: 18px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.fondos-grilla { list-style: none; margin: 0; padding: 18px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; align-items: start; }
 .fnd { position: relative; border-radius: 12px; overflow: hidden; background: var(--noche-2); border: 1px solid var(--linea); content-visibility: auto; contain-intrinsic-size: 220px 190px; }
 .fnd.puesto { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
-.fondo-img { position: relative; aspect-ratio: 16 / 9; background: var(--noche-3); display: grid; place-items: center; }
-.fondo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fondo-img { position: relative; aspect-ratio: 16 / 9; background: var(--noche-3); display: grid; place-items: center; overflow: hidden; min-height: 0; }
+.fondo-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .fondo-pie { padding: 8px 10px 10px; }
 .fondo-pie b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fondo-pie small { color: var(--tenue); font-size: 12px; }
@@ -1807,10 +1807,12 @@ html.sin-intro #intro { display: none; }
 .yt-perfo { display: none; }
 .yt-caja .yt-marco { grid-template-rows: auto minmax(0, 1fr); }
 .yt-hueco { position: relative; background: none; }
-.yt-hueco::before { content: ""; position: absolute; inset: -34px -120px; z-index: 0; pointer-events: none;
+.yt-hueco::before, .yt-tira-sola::before { content: ""; position: absolute; inset: -34px -120px; z-index: 0; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 540' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='c1' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%235b3fb0'/%3E%3Cstop offset='1' stop-color='%23ff9a3c'/%3E%3C/linearGradient%3E%3ClinearGradient id='c2' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230f1a45'/%3E%3Cstop offset='1' stop-color='%233657a8'/%3E%3C/linearGradient%3E%3ClinearGradient id='c3' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff4e45'/%3E%3Cstop offset='1' stop-color='%23ffa45c'/%3E%3C/linearGradient%3E%3Cpattern id='perf' width='24' height='116' patternUnits='userSpaceOnUse'%3E%3Crect x='6' y='8' width='12' height='10' rx='2.5' fill='%23eef3ff' fill-opacity='.8'/%3E%3Crect x='6' y='98' width='12' height='10' rx='2.5' fill='%23eef3ff' fill-opacity='.8'/%3E%3C/pattern%3E%3Cg id='e1' opacity='.85'%3E%3Cg%3E%3Crect width='92' height='60' rx='3' fill='url(%23c1)'/%3E%3Ccircle cx='60' cy='38' r='9' fill='%23ffc46b'/%3E%3Cpath d='M0 60L22 36 38 48 58 30 92 56V60Z' fill='%231c1640'/%3E%3C/g%3E%3C/g%3E%3Cg id='e2' opacity='.85'%3E%3Cg%3E%3Crect width='92' height='60' rx='3' fill='url(%23c2)'/%3E%3Ccircle cx='26' cy='18' r='6' fill='%23eef3ff' fill-opacity='.9'/%3E%3Ccircle cx='29' cy='16' r='5' fill='%231b2a5c'/%3E%3Cpath d='M0 60V46Q24 34 46 46T92 42V60Z' fill='%230d1630'/%3E%3Ccircle cx='70' cy='12' r='1' fill='%23fff'/%3E%3Ccircle cx='52' cy='22' r='1' fill='%23fff'/%3E%3C/g%3E%3C/g%3E%3Cg id='e3' opacity='.85'%3E%3Cg%3E%3Crect width='92' height='60' rx='3' fill='url(%23c3)'/%3E%3Ccircle cx='46' cy='40' r='11' fill='%23ffd2a0'/%3E%3Crect y='40' width='92' height='20' fill='%232b1838'/%3E%3Cpath d='M14 46h22M52 50h26M30 54h30' stroke='%23ff8a6b' stroke-opacity='.6' stroke-width='1.5'/%3E%3C/g%3E%3C/g%3E%3C/defs%3E%3Crect x='0' y='116' width='1000' height='116' fill='%230a0e20'/%3E%3Crect x='0' y='116' width='1000' height='116' fill='url(%23perf)' /%3E%3Cline x1='0' y1='116.75' x2='1000' y2='116.75' stroke='%232a3566' stroke-width='1.5'/%3E%3Cline x1='0' y1='231.25' x2='1000' y2='231.25' stroke='%232a3566' stroke-width='1.5'/%3E%3Cuse href='%23e1' x='-40' y='144'/%3E%3Ctext x='-36' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E12A%3C/text%3E%3Cuse href='%23e3' x='62' y='144'/%3E%3Ctext x='66' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E13A%3C/text%3E%3Cuse href='%23e2' x='164' y='144'/%3E%3Ctext x='168' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E14A%3C/text%3E%3Cuse href='%23e1' x='266' y='144'/%3E%3Ctext x='270' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E15A%3C/text%3E%3Cuse href='%23e3' x='368' y='144'/%3E%3Ctext x='372' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E16A%3C/text%3E%3Cuse href='%23e2' x='470' y='144'/%3E%3Ctext x='474' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E17A%3C/text%3E%3Cuse href='%23e1' x='572' y='144'/%3E%3Ctext x='576' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E18A%3C/text%3E%3Cuse href='%23e3' x='674' y='144'/%3E%3Ctext x='678' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E19A%3C/text%3E%3Cuse href='%23e2' x='776' y='144'/%3E%3Ctext x='780' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E20A%3C/text%3E%3Cuse href='%23e1' x='878' y='144'/%3E%3Ctext x='882' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E21A%3C/text%3E%3Cuse href='%23e3' x='980' y='144'/%3E%3Ctext x='984' y='208' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E22A%3C/text%3E%3Crect x='0' y='348' width='1000' height='116' fill='%230a0e20'/%3E%3Crect x='0' y='348' width='1000' height='116' fill='url(%23perf)' /%3E%3Cline x1='0' y1='348.75' x2='1000' y2='348.75' stroke='%232a3566' stroke-width='1.5'/%3E%3Cline x1='0' y1='463.25' x2='1000' y2='463.25' stroke='%232a3566' stroke-width='1.5'/%3E%3Cuse href='%23e1' x='-23' y='376'/%3E%3Ctext x='-19' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E31A%3C/text%3E%3Cuse href='%23e3' x='79' y='376'/%3E%3Ctext x='83' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E32A%3C/text%3E%3Cuse href='%23e2' x='181' y='376'/%3E%3Ctext x='185' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E33A%3C/text%3E%3Cuse href='%23e1' x='283' y='376'/%3E%3Ctext x='287' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E34A%3C/text%3E%3Cuse href='%23e3' x='385' y='376'/%3E%3Ctext x='389' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E35A%3C/text%3E%3Cuse href='%23e2' x='487' y='376'/%3E%3Ctext x='491' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E36A%3C/text%3E%3Cuse href='%23e1' x='589' y='376'/%3E%3Ctext x='593' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E37A%3C/text%3E%3Cuse href='%23e3' x='691' y='376'/%3E%3Ctext x='695' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E38A%3C/text%3E%3Cuse href='%23e2' x='793' y='376'/%3E%3Ctext x='797' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E39A%3C/text%3E%3Cuse href='%23e1' x='895' y='376'/%3E%3Ctext x='899' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E40A%3C/text%3E%3Cuse href='%23e3' x='997' y='376'/%3E%3Ctext x='1001' y='440' fill='%23ffc46b' fill-opacity='.55' font-family='monospace' font-size='8'%3E41A%3C/text%3E%3C/svg%3E") center / 100% 100% no-repeat; opacity: .8;
   -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
-html.claro .yt-hueco::before { opacity: .35; }
+html.claro .yt-hueco::before, html.claro .yt-tira-sola::before { opacity: .35; }
+.yt-tira-sola { position: relative; max-width: 900px; height: 116px; margin: 18px 0; }
+.yt-tira-sola::before { inset: 0 -120px; background-size: 100% 465.5%; background-position: center 27.36%; }
 
 /* en la ficha, el video sin el titulito de arriba (abajo ya dice la seccion), y separado de lo que sigue */
 .yt-caja[data-modo="en-ficha"] .yt-m-titulo { display: none; }
@@ -2065,3 +2067,52 @@ html.tauri #fondos { height: calc(100vh - var(--tauri-alto, 50px)); }
 ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--texto) 38%, transparent); border-width: 2px; }
 ::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-corner { background: transparent; }
+.fnd-captura img { cursor: zoom-in; }
+/* Fondos > Tuyos: "Subidos por vos" como las capturas de cada juego */
+.fnd-seccion .fnd-botones { margin-left: auto; display: flex; gap: 8px; }
+.fnd-seccion .fnd-botones .fnd-subir { margin-left: 0; }
+.fnd-captura [data-subido-ver] { cursor: zoom-in; }
+.fnd-sin-vista { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tenue); }
+.fnd-captura-nombre { position: absolute; left: 0; right: 40px; bottom: 0; padding: 14px 8px 6px; font-size: 12px; font-weight: 600; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(transparent, rgba(0, 0, 0, .65)); pointer-events: none; }
+.fnd-captura.puesto { box-shadow: inset 0 0 0 2px var(--menta); }
+.captura-borrar { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
+  background: rgba(10, 16, 34, .78); color: #fff; cursor: pointer; opacity: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); transition: opacity .2s, background .2s, transform .2s; }
+.captura-borrar svg { width: 15px; height: 15px; }
+.fnd-captura:hover .captura-borrar, .captura-borrar:focus-visible { opacity: 1; }
+.captura-borrar:hover { background: #ff5d6c; transform: scale(1.08); }
+/* 16/12: Lista de fondo con mas forma. Cada seccion es una tarjeta con el color de su fuente, con una llave para
+   apagarla (en gris y no suena). La caja de YouTube, adentro de la tarjeta de musica, queda apoyada: sin sombra ni borde que gira */
+.fondo-grupo { position: relative; margin: 0 0 18px; padding: 14px 10px 6px; border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 55%), color-mix(in srgb, var(--noche-2) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 22%, var(--linea)); transition: filter .35s, opacity .35s, background .35s; }
+.fondo-grupo + .fondo-grupo { margin-top: 0; }
+.fondo-grupo-h { padding: 0 12px 6px; }
+.fondo-grupo-h .fondo-punto { box-shadow: 0 0 10px var(--c); }
+.fondo-grupo .temas.temas-fondo { padding: 0 0 4px; }
+.fondo-grupo .tema-alba { color: color-mix(in srgb, var(--c) 35%, #ffc46b); }
+.fondo-llave { margin-left: auto; position: relative; width: 40px; height: 22px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--c); transition: background .25s; flex: none; }
+.fondo-llave i { position: absolute; top: 3px; left: 21px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); transition: left .25s var(--ease); }
+.fondo-llave[aria-checked="false"] { background: color-mix(in srgb, var(--texto) 22%, transparent); }
+.fondo-llave[aria-checked="false"] i { left: 3px; }
+.fondo-grupo.apagada { background: color-mix(in srgb, var(--noche-2) 50%, transparent); border-color: var(--linea); }
+.fondo-grupo.apagada .fondo-grupo-h .fondo-punto { background: var(--tenue); box-shadow: none; }
+.fondo-grupo.apagada ol { filter: grayscale(1); opacity: .45; }
+.fondo-grupo.apagada .tema { cursor: default; }
+.fondo-grupo.apagada .tema:hover { background: none; }
+
+.yt-caja[data-modo="en-ficha"] .yt-marco { animation: none; box-shadow: none; border: 1px solid var(--linea); background: var(--noche-2); }
+.yt-caja[data-modo="en-ficha"] { border-radius: 14px; }
+
+/* 16/12: disco <-> cuadro de pelicula, suave: la tapa cambia de forma de a poco y el conjunto hace un fundido con giro */
+.disquito-vinilo, .mini-vinilo { transition: border-radius .45s var(--ease), box-shadow .5s; }
+.disquito-tapa, .mini-tapa { transition: width .45s var(--ease), height .45s var(--ease), border-radius .45s var(--ease); }
+body.suena-video .forma-cambia .disquito-vinilo, body.suena-video .forma-cambia .mini-vinilo { animation-name: forma-cambia, filme-corre; animation-duration: .55s, .5s; animation-timing-function: var(--ease), linear; animation-iteration-count: 1, infinite; }
+body:not(.suena-video) .forma-cambia .disquito-vinilo, body:not(.suena-video) .forma-cambia .mini-vinilo { animation: forma-cambia .55s var(--ease); }
+@keyframes forma-cambia { from { opacity: .25; scale: .82; rotate: -10deg; filter: blur(2px); } }
+@media (prefers-reduced-motion: reduce) { .forma-cambia .disquito-vinilo, .forma-cambia .mini-vinilo { animation-name: none !important; } }
+
+/* 16/12: la caja del video adentro de su hueco: se mueve con la pagina, sin viajar ni llegar tarde */
+.yt-caja.adentro { position: absolute; inset: 0; z-index: 1; transition: none; animation: none; }
+.yt-caja.adentro:hover { transform: none; }

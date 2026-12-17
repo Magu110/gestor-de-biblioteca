@@ -127,17 +127,26 @@ def appinfo(buscar=None, completo=False):
     """{appid: {'nombre', 'tipo'}} leyendo appcache/appinfo.vdf (binario). buscar: set de appids (str).
     Con completo, tambien 'comun': la seccion common entera (arte, juego padre...)."""
     ruta = os.path.join(STEAM, 'appcache', 'appinfo.vdf')
+    # desde el 16/12/2026 Steam lo guarda partido en appcache\appinfo\appinfo_00.vdf ... appinfo_ff.vdf
+    carpeta = os.path.join(STEAM, 'appcache', 'appinfo')
+    nuevo = not os.path.isfile(ruta) and os.path.isdir(carpeta)
+    leer = (lambda b, c: _appinfo_partido(carpeta, b, c)) if nuevo else (lambda b, c: _appinfo(ruta, b, c))
     if completo:
-        return _appinfo(ruta, buscar, True)
+        return leer(buscar, True)
     try:
-        st = os.stat(ruta)
+        if nuevo:
+            st = [e.stat() for e in os.scandir(carpeta) if e.name.startswith('appinfo_')]
+            firma = (max((x.st_mtime_ns for x in st), default=0), sum(x.st_size for x in st))
+        else:
+            x = os.stat(ruta)
+            firma = (x.st_mtime_ns, x.st_size)
     except OSError:
         return {}
-    clave = (st.st_mtime_ns, st.st_size, None if buscar is None else frozenset(buscar))
+    clave = (*firma, None if buscar is None else frozenset(buscar))
     if clave not in _appinfo_memo:
         if len(_appinfo_memo) > 4:
             _appinfo_memo.clear()
-        _appinfo_memo[clave] = _appinfo(ruta, buscar, False)
+        _appinfo_memo[clave] = leer(buscar, False)
     return {k: dict(v) for k, v in _appinfo_memo[clave].items()}
 
 
@@ -173,6 +182,39 @@ def _appinfo(ruta, buscar, completo):
             except Exception:
                 pass
         pos = fin
+    return res
+
+
+def _appinfo_partido(carpeta, buscar, completo):
+    """El formato nuevo: 256 archivos. Cada uno: encabezado, su propia tabla de textos y despues los juegos,
+    cada uno como un KV binario que arranca con la seccion "appinfo" y su "appid" (las claves son indices de la tabla)."""
+    res = {}
+    try:
+        archivos = sorted(e.path for e in os.scandir(carpeta) if e.name.startswith('appinfo_') and e.name.endswith('.vdf'))
+    except OSError:
+        return res
+    for ruta in archivos:
+        try:
+            data = open(ruta, 'rb').read()
+            tam_tabla, tam_datos = struct.unpack_from('<II', data, 28)
+            inicio = len(data) - tam_datos
+            tabla = [t.decode('utf-8', 'replace') for t in data[inicio - tam_tabla:inicio].split(b'\x00')]
+            marca = b'\x00' + struct.pack('<I', tabla.index('appinfo')) + b'\x02' + struct.pack('<I', tabla.index('appid'))
+        except (OSError, struct.error, ValueError):
+            continue
+        pos = data.find(marca, inicio)
+        while pos >= 0:
+            appid, = struct.unpack_from('<i', data, pos + len(marca))
+            if buscar is None or str(appid) in buscar:
+                try:
+                    kv = _kv_binario(data, pos + 5, tabla)[0]   # solo la seccion appinfo (lo que sigue es del proximo juego)
+                    c = kv.get('common', {})
+                    res[str(appid)] = {'nombre': c.get('name', ''), 'tipo': str(c.get('type', '')).lower()}
+                    if completo:
+                        res[str(appid)]['comun'] = c
+                except Exception:
+                    pass
+            pos = data.find(marca, pos + 1)
     return res
 
 

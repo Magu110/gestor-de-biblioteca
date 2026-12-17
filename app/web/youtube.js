@@ -152,6 +152,9 @@ function ytSoltar() {   // deja de ser la fuente: se para el video y se esconde 
   if (yp.listo) yp.player.stopVideo();
   rep.yt = false; yp.estado = -1; yp.emitido = ''; clearInterval(yp.reloj);
   ubicarYT();
+  // lo que quedaba del video en la pagina (su lugar vacio y sus secciones) se va: queda una sola tira de pelicula
+  $$('#musica .yt-hueco.grande').forEach(h => { h.outerHTML = '<div class="yt-tira-sola" aria-hidden="true"></div>'; });
+  $$('#musica #yt-caps').forEach(c => { c.hidden = true; c.innerHTML = ''; });
 }
 function ytVolumen() {
   if (!yp.listo) return;
@@ -206,13 +209,27 @@ for (const prop of ['paused', 'currentTime', 'duration', 'volume', 'muted']) {
 
 // ---------- donde se ve el video: sobre su hueco en la ficha de musica, flotando en la esquina o escondido ----------
 let ytScroll = 0;
+// 16/12: la caja del video va ADENTRO de su hueco (con moveBefore el video se muda sin recargarse), asi se mueve con
+// la pagina como cualquier otra cosa. Antes iba fija encima y se reubicaba al scrollear: llegaba tarde y parecia flotar.
+const ytMudable = typeof Element.prototype.moveBefore === 'function';
+function ytAlCuerpo() {
+  const c = $('#yt-caja');
+  if (!ytMudable || !c || c.parentElement === document.body) return;
+  document.body.moveBefore(c, null);
+  c.classList.remove('adentro');
+}
 function ubicarYT() {
   const c = $('#yt-caja'); if (!c) return;
-  if (!rep.yt) { c.hidden = true; document.body.classList.remove('yt-flotando'); return; }
+  if (!rep.yt) { ytAlCuerpo(); c.hidden = true; document.body.classList.remove('yt-flotando'); return; }
   c.hidden = false;
   const hueco = musicaAbierta() && ytConVideo() ? $('#musica .yt-hueco') : null;
   let modo;
-  if (hueco) {
+  if (hueco && ytMudable) {
+    if (c.parentElement !== hueco) hueco.moveBefore(c, null);
+    c.classList.add('adentro');
+    for (const k of ['left', 'top', 'width', 'height', 'clipPath', 'visibility']) c.style[k] = '';
+    modo = 'en-ficha';
+  } else if (hueco) {
     const r = hueco.getBoundingClientRect();
     modo = 'en-ficha';
     Object.assign(c.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
@@ -226,6 +243,7 @@ function ubicarYT() {
     const w = Math.min(340, innerWidth * .3), h = w * 9 / 16 + 44, abajo = rep.vista === 'barra' ? 112 : 22;
     Object.assign(c.style, { left: (innerWidth - w - 22) + 'px', top: (innerHeight - h - abajo) + 'px', width: w + 'px', height: h + 'px' });
   } else {
+    ytAlCuerpo();
     modo = 'escondido';   // sigue sonando, pero no se ve (ficha abierta con un tema oficial, o el flotante oculto)
   }
   c.dataset.modo = modo;

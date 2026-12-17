@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Gestor de biblioteca</title>
+<style>
+  /* el mismo fondo que la intro, para que no haya un fogonazo blanco mientras arranca Python */
+  html, body { margin: 0; height: 100%; background: #0d1630; }
+  @media (prefers-color-scheme: light) { html, body { background: #fff7f2; } }
+</style>
+</head>
+<body>
+<script>
+  // espera a que el servidor de Python conteste y pasa a la app
+  const URL_APP = 'http://127.0.0.1:47820/';
+  (async function esperar() {
+    for (;;) {
+      try { await fetch(URL_APP, { mode: 'no-cors', cache: 'no-store' }); return location.replace(URL_APP); }
+      catch { await new Promise(r => setTimeout(r, 150)); }
+    }
+  })();
+</script>
+</body>
+</html>

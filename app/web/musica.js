@@ -123,6 +123,7 @@ function pintarDiscoMusica(id) {
     <button class="otro-disco${d.id === x.id ? ' actual' : ''}" data-disco="${d.id}" title="${esc(d.corto)}" aria-label="${esc(d.corto)}">
       ${d.tapa ? `<img src="${urlTapaDisco(d.id)}" alt="">` : icono('nota')}</button>`).join('')}</nav>` : '';
   panel.dataset.disco = x.id;
+  ytAlCuerpo();
   panel.innerHTML = `${barraMusica('disco')}
     <header class="ficha-cabeza musica-cabeza">
       ${x.tapa ? `<div class="fondo" style="background-image:url('${urlTapaDisco(x.id)}')"></div>` : ''}
@@ -170,6 +171,7 @@ function armarMusica(vista, id) {
   panel.dataset.vista = vista;
   if (vista === 'disco') return pintarDiscoMusica(id);
   delete panel.dataset.disco;
+  ytAlCuerpo();
   panel.innerHTML = barraMusica(vista) + `<div class="musica-cuerpo">${{ inicio: vistaInicio, local: vistaLocal, fondo: vistaFondo, spotify: () => vistaBuscar('spotify'), youtube: () => vistaBuscar('youtube') }[vista]()}</div>`;
   panel.scrollTop = 0;
   if (vista === 'inicio') { onda.ultimo = 0; moverOnda(); }
@@ -302,24 +304,27 @@ function tarjetaFondo() {
   </button>`;
 }
 function vistaFondo() {
-  const l = listaArranque(), marcas = marcasArranque();
+  const todas = listaArranque(true), l = listaArranque(), marcas = marcasArranque(), apagadas = fondoApagadas();
   const seg = l.reduce((s, e) => s + (discoPorId(e.id).formatos[e.f][e.i].seg || 0), 0);
   const suena = esFondo() && !audio.paused;
+  const k = new Map(l.map((e, i) => [claveLista(e), i]));   // el numero de cada tema en la lista que suena
   return `<header class="fondo-cabeza">
       <span class="fondo-sol grande">${icono('alba')}</span>
       <div>
         <h2 class="musica-h">Lista de fondo</h2>
-        <p class="musica-sub">Los temas marcados con el amanecer, de todos tus discos. Suenan al azar cuando abrís la app (o con F5); la música local, en MP3.${l.length ? ` Son <span id="fondo-cuenta">${l.length}</span>${seg ? `, ${duracionLarga(seg)}` : ''}.` : ''}</p>
+        <p class="musica-sub">Los temas que marcaste con el amanecer en tu música local, YouTube y Spotify. Suenan al azar cuando abrís la app. Apagá una sección para que no suene.${l.length ? ` Suenan <span id="fondo-cuenta">${l.length}</span>${seg ? `, ${duracionLarga(seg)}` : ''}.` : ''}</p>
       </div>
       ${l.length ? `<button class="play-grande" data-play-fondo aria-label="${suena ? 'Pausar' : 'Escuchar la lista'}" title="${suena ? 'Pausar' : 'Escuchar la lista, al azar'}">${icono(suena ? 'pausa' : 'jugar')}</button>` : ''}
     </header>
-    ${l.length ? GRUPOS_FONDO.map(([clave, nombre, color]) => {
-      const g = l.map((e, k) => [e, k]).filter(([e]) => fuenteDeDisco(e.id) === clave);
-      return g.length ? `<section class="fondo-grupo" style="--c:${color}"><h3 class="fondo-grupo-h"><span class="fondo-punto" aria-hidden="true"></span>${nombre}<small>${g.length} ${g.length === 1 ? 'tema' : 'temas'}</small></h3>
+    ${todas.length ? GRUPOS_FONDO.map(([clave, nombre, color]) => {
+      const g = todas.filter(e => fuenteDeDisco(e.id) === clave).map(e => [e, k.get(claveLista(e)) ?? -1]);
+      const off = apagadas.has(clave);
+      return g.length ? `<section class="fondo-grupo${off ? ' apagada' : ''}" style="--c:${color}"><h3 class="fondo-grupo-h"><span class="fondo-punto" aria-hidden="true"></span>${nombre}<small>${g.length} ${g.length === 1 ? 'tema' : 'temas'}${off ? ' · no suenan' : ''}</small>
+        <button type="button" class="fondo-llave" role="switch" aria-checked="${!off}" data-fuente-fondo="${clave}" title="${off ? `Volver a sumar ${nombre} a la lista` : `Que ${nombre} no suene en la lista`}" aria-label="${nombre} en la lista de fondo"><i></i></button></h3>
       <ol class="temas temas-fondo" aria-label="${nombre}">${g.map(([e, k]) => {
       const d = discoPorId(e.id), t = d.formatos[e.f][e.i];
-      return `<li><button class="tema${rep.disco === e.id && rep.formato === e.f && rep.i === e.i ? ' sonando' : ''}" data-tema-fondo="${k}" data-disco-id="${e.id}" data-tema-formato="${e.f}" data-tema="${e.i}" style="--k:${k}">
-        <span class="tema-n">${d.tapa ? `<img class="tema-tapa" src="${urlTapaDisco(d.id)}" alt="">` : `<span class="num">${k + 1}</span>`}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tema-t">${esc(t.titulo)}<small>${esc(d.corto)}</small></span><span class="tema-alba${estaMarcado(marcas, e.id, t.titulo) ? ' si' : ''}" role="button" tabindex="0" data-arranque="${esc(t.titulo)}" data-disco-id="${e.id}" aria-pressed="true" aria-label="Sacar de la lista de fondo" title="Sacar de la lista de fondo">${icono('alba')}</span><span class="tema-d">${t.seg ? mmss(t.seg) : ''}</span><span class="tema-p">${t.bytes ? peso(t.bytes) : ''}</span>
+      return `<li><button class="tema${rep.disco === e.id && rep.formato === e.f && rep.i === e.i ? ' sonando' : ''}" ${k >= 0 ? `data-tema-fondo="${k}"` : 'disabled'} data-disco-id="${e.id}" data-tema-formato="${e.f}" data-tema="${e.i}" style="--k:${k}">
+        <span class="tema-n">${d.tapa ? `<img class="tema-tapa" src="${urlTapaDisco(d.id)}" alt="">` : `<span class="num">${k >= 0 ? k + 1 : ''}</span>`}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tema-t">${esc(t.titulo)}<small>${esc(d.corto)}</small></span><span class="tema-alba${estaMarcado(marcas, e.id, t.titulo) ? ' si' : ''}" role="button" tabindex="0" data-arranque="${esc(t.titulo)}" data-disco-id="${e.id}" aria-pressed="true" aria-label="Sacar de la lista de fondo" title="Sacar de la lista de fondo">${icono('alba')}</span><span class="tema-d">${t.seg ? mmss(t.seg) : ''}</span><span class="tema-p">${t.bytes ? peso(t.bytes) : ''}</span>
       </button></li>`;
     }).join('')}</ol></section>` : '';
     }).join('') : `<div class="musica-vacio"><p>Todavía no marcaste temas. Abrí un disco de <button class="enlace" data-musica-ir="local">Música local</button> y tocá el amanecer al lado de los que quieras que suenen de fondo.</p></div>`}`;
@@ -437,7 +442,7 @@ function vistaBuscar(donde) {
       </form>
     </div>
     ${donde === 'spotify' ? `<div id="spo-resultados">${spoResultados()}</div><div id="spotify-cuenta">${spotifyCuenta()}</div>` : ''}
-    ${donde === 'youtube' ? `${ytConVideo() ? '<div class="yt-hueco grande" aria-hidden="true"></div>' + ytCapsLista() : ''}<div id="yt-vistos">${ytVistosHtml()}</div><ul class="yt-lista" id="yt-lista">${ytFilas()}</ul>` : ''}
+    ${donde === 'youtube' ? `${ytConVideo() ? '<div class="yt-hueco grande" aria-hidden="true"></div>' + ytCapsLista() : '<div class="yt-tira-sola" aria-hidden="true"></div>'}<div id="yt-vistos">${ytVistosHtml()}</div><ul class="yt-lista" id="yt-lista">${ytFilas()}</ul>` : ''}
     <div id="bso" data-donde="${donde}">${bsoHtml(donde)}</div>`;
 }
 
@@ -454,7 +459,24 @@ function guardarMarcas(m) {
   localStorage.arranqueMusica = JSON.stringify(m);
 }
 const estaMarcado = (m, id, titulo) => (m[id] || []).some(t => t.toLowerCase() === titulo.toLowerCase());
-function listaArranque() {
+// fuentes que sacaste de la lista de fondo (local, youtube, spotify): se ven en gris y no suenan
+const fondoApagadas = () => { try { return new Set(JSON.parse(localStorage.fondoApagadas || '[]')); } catch { return new Set(); } };
+function alternarFuenteFondo(clave) {
+  const a = fondoApagadas();
+  a.has(clave) ? a.delete(clave) : a.add(clave);
+  localStorage.fondoApagadas = JSON.stringify([...a]);
+  refrescarListaSonando();
+  // si lo que suena es de la fuente que apagaste, pasa al siguiente que si suena
+  if (a.has(clave) && esFondo() && fuenteDeDisco(rep.disco) === clave) {
+    if (rep.lista?.length) siguienteLista(); else controlReproductor('cerrar');
+  }
+}
+// todas: tambien las de las fuentes apagadas (para mostrarlas en gris)
+function listaArranque(todas = false) {
+  const res = todas ? listaArranqueTodas() : listaArranqueTodas().filter(e => !fondoApagadas().has(fuenteDeDisco(e.id)));
+  return res;
+}
+function listaArranqueTodas() {
   const m = marcasArranque(), res = [];
   for (const [id, titulos] of Object.entries(m)) {
     const x = discoPorId(id);
@@ -485,7 +507,7 @@ function arrancarMusica() {
 // la lista que suena se pone al dia cuando marcas o desmarcas (la de fondo, o la del amanecer de un disco)
 function refrescarListaSonando() {
   if (!rep.lista) return;
-  rep.lista = rep.listaDisco ? listaArranque().filter(e => e.id === rep.listaDisco) : listaArranque();
+  rep.lista = rep.listaDisco ? listaArranque(true).filter(e => e.id === rep.listaDisco) : listaArranque();
   rep.listaPos = rep.lista.findIndex(e => e.id === rep.disco && e.i === rep.i);
 }
 const claveLista = e => e.id + '|' + e.i;
@@ -674,7 +696,14 @@ function refrescarAhora() {
   const b = document.body, hay = !!rep.disco;
   b.classList.toggle('suena-youtube', hay && !!rep.yt);
   b.classList.toggle('suena-local', hay && !rep.yt && !rep.sp);
-  b.classList.toggle('suena-video', !!(hay && rep.yt && ytConVideo() && yp.arranco));
+  // de un video a otro sigue siendo pelicula mientras el nuevo carga: no vuelve a disco ni repite la animacion
+  const video = !!(hay && rep.yt && ytConVideo() && (yp.arranco || b.classList.contains('suena-video')));
+  if (video !== b.classList.contains('suena-video')) {
+    b.classList.toggle('suena-video', video);
+    // el cambio de forma (disco <-> pelicula) con un fundido corto en vez de un salto
+    $$('.disquito, #rep-mini').forEach(e => { e.classList.toggle('forma-cambia', false); void e.offsetWidth; e.classList.toggle('forma-cambia', true); });
+    clearTimeout(refrescarAhora.t); refrescarAhora.t = setTimeout(() => $$('.forma-cambia').forEach(e => e.classList.toggle('forma-cambia', false)), 600);
+  }
   document.body.classList.toggle('suena-spotify', !!(rep.sp && rep.disco));
   if (!musicaAbierta() || !rep.disco) return;
   const sec = $('#musica .sonando-ahora:not(.vacio)'); if (!sec) return;

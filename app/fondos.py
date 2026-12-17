@@ -63,8 +63,9 @@ def listar():
         if not _limpio[0]:
             _limpio[0] = True
             threading.Thread(target=_limpiar_vistas, daemon=True).start()
-    ya = puestos()
-    fondos = [{**x, 'puesto': x['_ruta'] in ya} for x in _lista[1]]
+    ya, fijados = puestos(), _fijados()
+    fondos = [{**x, 'puesto': x['_ruta'] in ya, 'fijado': fijados.get(x['id'], 0)} for x in _lista[1]]
+    fondos += fotos_para_lista(fijados, any(x['puesto'] for x in fondos) and corriendo())
     fondos.sort(key=lambda x: (not x['puesto'], -x['fecha']))
     return {'hay': True, 'fondos': [{k: v for k, v in x.items() if k != '_ruta'} for x in fondos]}
 
@@ -119,7 +120,10 @@ def _leer_todos():
         except (OSError, ValueError):
             continue
         prev = p.get('preview') or ''
-        res.append({'id': e.name, 'titulo': p.get('title') or e.name, 'tipo': TIPOS.get((p.get('type') or '').lower(), p.get('type') or ''),
+        tipo = TIPOS.get((p.get('type') or '').lower(), p.get('type') or '')
+        if os.path.splitext(p.get('gestorOrigen') or '')[1].lower() in IMAGENES:
+            tipo = 'Foto'   # armado desde una imagen: por dentro es un video quieto
+        res.append({'id': e.name, 'titulo': p.get('title') or e.name, 'tipo': tipo,
                     'origen': origen, 'animada': prev.lower().endswith('.gif'), 'hay_vista': os.path.isfile(os.path.join(e.path, prev)) if prev else False,
                     '_ruta': os.path.normcase(os.path.normpath(e.path)), 'fecha': int(e.stat().st_mtime),
                     'etiquetas': p.get('tags') or []})
@@ -135,6 +139,8 @@ def _carpeta(fid):
 
 def vista(fid, animada=False):
     """Ruta de la vista previa: la original si se pide animada; si no, una imagen quieta guardada en cache."""
+    if es_foto(fid):
+        return miniatura(ruta_foto(fid))
     d = _carpeta(fid)
     with open(os.path.join(d, 'project.json'), encoding='utf-8-sig') as f:
         prev = os.path.join(d, os.path.basename(json.load(f).get('preview') or ''))
@@ -199,8 +205,46 @@ def _control(*args):
     subprocess.Popen([os.path.join(WE, 'wallpaper64.exe'), '-control', *args], cwd=WE, creationflags=plataforma.SIN_VENTANA)
 
 
-def poner(fid, monitor=None):
+# los propios que pusiste de fondo desde el Gestor, con la hora: "Ultimo fijado" muestra solo esos
+FIJADOS = os.path.join(detector.ADMIN, 'datos', 'fondos-fijados.json')
+
+
+def _fijados():
+    try:
+        with open(FIJADOS, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _anotar_fijado(fid):
+    f = _fijados()
+    f[fid] = int(time.time())
+    os.makedirs(os.path.dirname(FIJADOS), exist_ok=True)
+    with open(FIJADOS, 'w', encoding='utf-8') as g:
+        json.dump(f, g, ensure_ascii=False, indent=1)
+
+
+def archivo(fid):
+    """El video (o la foto) de un fondo propio, para verlo en el visor."""
+    if es_foto(fid):
+        return ruta_foto(fid)
     d = _carpeta(fid)
+    if os.path.normcase(os.path.dirname(d)) != os.path.normcase(PROPIOS):
+        raise PermissionError('Solo los fondos tuyos se ven en el visor.')
+    with open(os.path.join(d, 'project.json'), encoding='utf-8-sig') as f:
+        p = os.path.join(d, os.path.basename(json.load(f).get('file') or ''))
+    if not os.path.isfile(p):
+        raise FileNotFoundError('No encontré el archivo del fondo.')
+    return p
+
+
+def poner(fid, monitor=None):
+    if es_foto(fid):
+        return poner_foto(fid)
+    d = _carpeta(fid)
+    if os.path.normcase(os.path.dirname(d)) == os.path.normcase(PROPIOS):
+        _anotar_fijado(fid)
     args = ['openWallpaper', '-file', os.path.join(d, 'project.json')]
     if monitor is not None:
         args += ['-monitor', str(int(monitor))]
@@ -219,7 +263,9 @@ IMAGENES = ('.png', '.jpg', '.jpeg', '.webp', '.bmp')
 
 def crear(origen, titulo, mover=False):
     """Arma un fondo propio de Wallpaper Engine (carpeta en myprojects con project.json y vista previa).
-    Un video se usa tal cual; una imagen se convierte en un video quieto de 10 segundos que se repite."""
+    Un video se usa tal cual; una imagen queda como foto para el fondo normal de Windows (no necesita Wallpaper Engine)."""
+    if os.path.splitext(origen)[1].lower() in IMAGENES:
+        return crear_foto(origen, titulo)
     if not hay():
         raise LookupError('No encontré Wallpaper Engine.')
     ext = os.path.splitext(origen)[1].lower()
@@ -264,6 +310,9 @@ def crear(origen, titulo, mover=False):
 def de_archivo(origen):
     """El fondo propio que ya se armo con ese archivo (una captura usada antes), o None."""
     clave = os.path.normcase(os.path.normpath(origen))
+    for fid, x in _fotos().items():
+        if x.get('origen') == clave:
+            return fid
     if os.path.isdir(PROPIOS):
         for e in os.scandir(PROPIOS):
             try:
@@ -277,6 +326,8 @@ def de_archivo(origen):
 
 def borrar(fid):
     """Solo los propios (myprojects) van a la Papelera; los del Workshop se borran desuscribiendose."""
+    if es_foto(fid):
+        return borrar_foto(fid)
     d = _carpeta(fid)
     if os.path.normcase(os.path.dirname(d)) != os.path.normcase(PROPIOS):
         raise ValueError('Ese fondo es del Workshop: se borra desuscribiéndote desde Steam.')
@@ -302,3 +353,141 @@ def miniatura(origen, ancho=480):
     except (OSError, subprocess.SubprocessError):
         return origen
     return destino if os.path.isfile(destino) else origen
+
+
+# ---------- 16/12: fotos como fondo normal de Windows ----------
+# Una foto fija no necesita Wallpaper Engine: se guarda una copia (jpg, como mucho 4K) en datos\fondos-fotos
+# y se pone con el fondo de Windows. Consumo cero; Wallpaper Engine queda para los fondos que se mueven.
+FOTOS = os.path.join(detector.ADMIN, 'datos', 'fondos-fotos')
+_INDICE_FOTOS = os.path.join(FOTOS, 'fotos.json')
+
+
+def _fotos():
+    try:
+        with open(_INDICE_FOTOS, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _guardar_fotos(d):
+    os.makedirs(FOTOS, exist_ok=True)
+    with open(_INDICE_FOTOS, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+
+
+def es_foto(fid):
+    return str(fid).startswith('foto-') and fid in _fotos()
+
+
+def ruta_foto(fid):
+    x = _fotos().get(fid)
+    if not x:
+        raise FileNotFoundError('No encontré esa foto.')
+    p = os.path.join(FOTOS, x['archivo'])
+    if not os.path.isfile(p):
+        raise FileNotFoundError('No encontré el archivo de esa foto.')
+    return p
+
+
+def crear_foto(origen, titulo, fecha=None, clave_origen=None):
+    """Guarda una foto para usarla de fondo de Windows. Devuelve su id."""
+    titulo = (titulo or os.path.splitext(os.path.basename(origen))[0]).strip()[:80]
+    base = 'foto-' + (''.join(c if c.isalnum() or c in '-_' else '-' for c in titulo).strip('-') or 'fondo')[:60]
+    indice = _fotos()
+    fid, k = base, 2
+    while fid in indice:
+        fid, k = f'{base}-{k}', k + 1
+    os.makedirs(FOTOS, exist_ok=True)
+    archivo = fid + '.jpg'
+    destino = os.path.join(FOTOS, archivo)
+    if FFMPEG:
+        subprocess.run([FFMPEG, '-v', 'quiet', '-y', '-i', origen, '-frames:v', '1',
+                        '-vf', "scale='min(3840,iw)':'min(2160,ih)':force_original_aspect_ratio=decrease", '-q:v', '2', destino],
+                       timeout=60, creationflags=plataforma.SIN_VENTANA)
+    if not os.path.isfile(destino):   # sin ffmpeg (o si fallo): la imagen tal cual
+        archivo = fid + os.path.splitext(origen)[1].lower()
+        destino = os.path.join(FOTOS, archivo)
+        shutil.copy2(origen, destino)
+    indice[fid] = {'titulo': titulo, 'archivo': archivo, 'fecha': int(fecha or time.time()),
+                   'origen': clave_origen if clave_origen is not None else os.path.normcase(os.path.normpath(origen))}
+    _guardar_fotos(indice)
+    return fid
+
+
+def _fondo_windows_actual():
+    if os.name != 'nt':
+        return ''
+    import ctypes
+    b = ctypes.create_unicode_buffer(1024)
+    ctypes.windll.user32.SystemParametersInfoW(0x0073, len(b), b, 0)   # SPI_GETDESKWALLPAPER
+    return os.path.normcase(os.path.normpath(b.value)) if b.value else ''
+
+
+def _poner_fondo_windows(ruta):
+    if os.name != 'nt':
+        raise OSError('Poner una foto de fondo por ahora anda solo en Windows.')
+    import ctypes, winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Control Panel\Desktop', 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, 'WallpaperStyle', 0, winreg.REG_SZ, '10')   # rellenar la pantalla
+        winreg.SetValueEx(k, 'TileWallpaper', 0, winreg.REG_SZ, '0')
+    if not ctypes.windll.user32.SystemParametersInfoW(0x0014, 0, ruta, 3):   # SPI_SETDESKWALLPAPER, guardar y avisar
+        raise OSError('Windows no quiso cambiar el fondo.')
+
+
+def poner_foto(fid):
+    p = ruta_foto(fid)
+    if corriendo():
+        sacar()   # si Wallpaper Engine tiene un fondo puesto, tapa al de Windows
+    _poner_fondo_windows(p)
+    _anotar_fijado(fid)
+
+
+def borrar_foto(fid):
+    p = ruta_foto(fid)
+    import respaldos
+    respaldos.a_la_papelera(p)
+    indice = _fotos()
+    indice.pop(fid, None)
+    _guardar_fotos(indice)
+
+
+def fotos_para_lista(fijados, hay_we_puesto):
+    actual = _fondo_windows_actual()
+    res = []
+    for fid, x in _fotos().items():
+        p = os.path.normcase(os.path.normpath(os.path.join(FOTOS, x['archivo'])))
+        res.append({'id': fid, 'titulo': x['titulo'], 'tipo': 'Foto', 'origen': 'propio', 'animada': False, 'hay_vista': True,
+                    'fecha': x.get('fecha', 0), 'etiquetas': ['Propio'], 'foto': True,
+                    'puesto': p == actual and not hay_we_puesto, 'fijado': fijados.get(fid, 0)})
+    return res
+
+
+def migrar_fotos():
+    """Los fondos propios de Wallpaper Engine que salieron de una imagen (videos quietos) pasan a ser fotos.
+    La carpeta vieja va a la Papelera (se puede recuperar). Devuelve cuantas paso."""
+    if not os.path.isdir(PROPIOS):
+        return 0
+    n, fijados = 0, _fijados()
+    for e in list(os.scandir(PROPIOS)):
+        try:
+            with open(os.path.join(e.path, 'project.json'), encoding='utf-8-sig') as f:
+                p = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if os.path.splitext(p.get('gestorOrigen') or '')[1].lower() not in IMAGENES:
+            continue
+        video = os.path.join(e.path, os.path.basename(p.get('file') or ''))
+        if not os.path.isfile(video):
+            continue
+        fid = crear_foto(video, p.get('title') or e.name, fecha=int(e.stat().st_mtime), clave_origen=p.get('gestorOrigen'))
+        if e.name in fijados:
+            fijados[fid] = fijados.pop(e.name)
+        import respaldos
+        respaldos.a_la_papelera(e.path)
+        n += 1
+    os.makedirs(os.path.dirname(FIJADOS), exist_ok=True)
+    with open(FIJADOS, 'w', encoding='utf-8') as g:
+        json.dump(fijados, g, ensure_ascii=False, indent=1)
+    _lista[0] = None
+    return n

@@ -145,7 +145,7 @@ async function instalarApp() {
   try { await api('/api/ventana/instalar', {}); aviso('Se abrió Brave en una ventana común: tocá «Instalar» ahí.', { ms: 9000 }); }
   catch (e) { fallo(e); }
 }
-if (!pidioInstalar && !conBarraPropia()) setTimeout(async () => {
+if (!window.__TAURI__ && !pidioInstalar && !conBarraPropia()) setTimeout(async () => {
   const v = await api('/api/ventana').catch(() => null); if (!v) return;
   const n = +(localStorage.ofertaApp || 0);
   if (!v.instalada && n < 3) {

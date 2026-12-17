@@ -5,6 +5,7 @@ const cerrarAvisos = () => $$('.aviso').forEach(a => a.remove());
 /* ---------- fondos de pantalla (Wallpaper Engine) ----------
    Las vistas previas son imagenes quietas; la animada se carga solo mientras el mouse esta encima. */
 const fnd = { lista: null, tipo: '', q: '', origen: 'workshop', corriendo: false, hay: true, encendiendo: false };
+const urlFondoArchivo = id => `/fondo-archivo?id=${encodeURIComponent(id)}&t=${encodeURIComponent(TOKEN)}`;
 const urlFondo = (id, animada) => `/fondo-vista?id=${encodeURIComponent(id)}&t=${encodeURIComponent(TOKEN)}${animada ? '&animada=1' : ''}`;
 async function abrirFondos() {
   const d = $('#fondos'); d.showModal(); fnd.capturas = null;   // las capturas se vuelven a buscar cada vez que se abre
@@ -28,7 +29,7 @@ function pintarFondos() {
   $('#fondos .fondos-grilla').innerHTML = l.length ? l.map(f => `<li class="fnd${f.puesto ? ' puesto' : ''}" data-fondo="${esc(f.id)}" data-animada="${f.animada ? 1 : 0}">
       <div class="fondo-img">${f.hay_vista ? `<img src="${urlFondo(f.id)}" alt="" loading="lazy" decoding="async">` : icono('fondos')}${f.puesto ? `<span class="sello">${fnd.pausado ? 'Puesto · en pausa' : 'Puesto'}</span>` : ''}</div>
       <div class="fondo-pie"><b title="${esc(f.titulo)}">${esc(f.titulo)}</b><small>${esc(f.tipo)}</small></div>
-      <div class="fondo-acciones">${f.puesto ? `<button type="button" class="boton fondo-pausa" data-fondo-pausa aria-pressed="${fnd.pausado}" title="${fnd.pausado ? 'Está en pausa: tocá para que siga' : 'Pausar el movimiento del fondo'}">${icono(fnd.pausado ? 'jugar' : 'pausa')}${fnd.pausado ? 'En pausa' : 'Pausar'}</button>` : `<button type="button" class="boton" data-fondo-poner="${esc(f.id)}">Ponerlo</button>`}${f.origen === 'propio' ? `<button type="button" class="icono-boton" data-fondo-borrar="${esc(f.id)}" data-titulo="${esc(f.titulo)}" title="Mandar a la Papelera" aria-label="Mandar a la Papelera">${icono('papelera')}</button>` : ''}<button type="button" class="icono-boton" data-fondo-we title="Abrir en Wallpaper Engine (para cambiarle cosas o desuscribirte)" aria-label="Abrir en Wallpaper Engine">${icono('lapiz')}</button></div>
+      <div class="fondo-acciones">${f.puesto && f.tipo === 'Foto' ? '' : f.puesto ? `<button type="button" class="boton fondo-pausa" data-fondo-pausa aria-pressed="${fnd.pausado}" title="${fnd.pausado ? 'Está en pausa: tocá para que siga' : 'Pausar el movimiento del fondo'}">${icono(fnd.pausado ? 'jugar' : 'pausa')}${fnd.pausado ? 'En pausa' : 'Pausar'}</button>` : `<button type="button" class="boton" data-fondo-poner="${esc(f.id)}">Ponerlo</button>`}${f.origen === 'propio' ? `<button type="button" class="icono-boton" data-fondo-borrar="${esc(f.id)}" data-titulo="${esc(f.titulo)}" title="Mandar a la Papelera" aria-label="Mandar a la Papelera">${icono('papelera')}</button>` : ''}${f.foto ? '' : `<button type="button" class="icono-boton" data-fondo-we title="Abrir en Wallpaper Engine (para cambiarle cosas o desuscribirte)" aria-label="Abrir en Wallpaper Engine">${icono('lapiz')}</button>`}</div>
     </li>`).join('') : `<li class="vacio-mods">${fnd.lista ? 'No hay fondos con eso.' : 'Cargando…'}</li>`;
   const g = $('#fondos .fondos-grilla');
   if (fnd.lista && !g.querySelector('.fnd')) g.innerHTML = `<li class="vacio-mods">${fnd.q || fnd.tipo ? 'No hay fondos con eso.' : fnd.origen === 'propio'
@@ -50,11 +51,11 @@ $('#fondos').addEventListener('click', async ev => {
   if (poner) return ocupado(poner, async () => {
     await api('/api/fondos/poner', { id: poner.dataset.fondoPoner });
     fnd.lista.forEach(f => { f.puesto = f.id === poner.dataset.fondoPoner; });
-    aviso('Fondo puesto.'); pintarFondos(); fotoFondoPuesto();
+    aviso(poner.dataset.fondoPoner.startsWith('foto-') ? 'Foto puesta de fondo de Windows.' : 'Fondo puesto.'); pintarFondos(); fotoFondoPuesto();
   });
   const borrar = ev.target.closest('[data-fondo-borrar]');
   if (borrar) return ocupado(borrar, async () => {
-    if (!await confirmar('¿Mandar el fondo a la Papelera?', `«${borrar.dataset.titulo}» va a la Papelera de Windows (se puede recuperar).`, 'Mandar a la Papelera', true)) return;
+    if (!await confirmar('¿Mandar el fondo a la Papelera?', `Se borra la copia de «${borrar.dataset.titulo}» que guardó el Gestor y va a la Papelera de Windows (se puede recuperar). Tu foto o video original no se toca.`, 'Mandar a la Papelera', true)) return;
     await api('/api/fondos/borrar', { id: borrar.dataset.fondoBorrar });
     fnd.lista = fnd.lista.filter(f => f.id !== borrar.dataset.fondoBorrar); aviso('Fondo a la Papelera.'); pintarFondos();
   });
@@ -89,17 +90,39 @@ function pintarTuyos(propios) {
   const grupos = (fnd.capturas || []).filter(x => !q || coincide(sinAcentos(x.nombre), q));
   const titulo = (t, extra = '') => `<li class="fnd-seccion"><h3>${t}</h3>${extra}</li>`;
   let html = '';
-  const subir = `<button type="button" class="boton fantasma chico fnd-subir" data-fondo-subir>Subir una foto o un video…</button>`;
-  if (propios.length) html += titulo('Último fijado', subir) + [...g.querySelectorAll('.fnd')].map(e => e.outerHTML).join('');
-  else if (!q) html += titulo('Último fijado', subir) + `<li class="vacio-mods">Todavía no fijaste fondos tuyos. Tocá el botoncito de una captura de abajo, subí una foto o un video, o soltalo acá.</li>`;
-  html += grupos.map(x => titulo(esc(x.nombre), `<small>${x.total} captura${x.total === 1 ? '' : 's'}</small>`) + `<li class="fnd-capturas"><ul>${x.fotos.map(f => `
-    <li class="fnd-captura"><img src="${urlMiniatura(x.id, f.n)}" alt="" loading="lazy" decoding="async">
+  const subir = `<button type="button" class="boton fantasma chico fnd-subir" data-fondo-subir>Subir una foto o un video</button>`;
+  // arriba solo el ultimo que pusiste de fondo (no los que nada mas subiste)
+  const ultimo = propios.filter(f => f.fijado || f.puesto).sort((a, b) => (b.puesto - a.puesto) || (b.fijado - a.fijado))[0];
+  const tarjeta = ultimo && g.querySelector(`.fnd[data-fondo="${CSS.escape(ultimo.id)}"]`);
+  if (tarjeta) html += titulo('Último fijado') + tarjeta.outerHTML;
+  // tus subidos, como las capturas de cada juego: de a 5, con "Ver todos"; si son muchisimos, el resto en la carpeta
+  const MAX = 40, todos = fnd.verSubidos;
+  const subidos = [...propios].sort((a, b) => b.fecha - a.fecha);
+  const visibles = subidos.slice(0, todos ? MAX : 5);
+  const botones = `<span class="fnd-botones">${subidos.length > 5 ? `<button type="button" class="boton fantasma chico" data-ver-subidos>${todos ? 'Ver menos' : `Ver todos (${subidos.length})`}</button>` : ''}<button type="button" class="boton fantasma chico" data-fondos-carpeta>Abrir carpeta</button>${subir}</span>`;
+  if (subidos.length || !q) html += titulo('Subidos por vos', `${subidos.length ? `<small>${subidos.length} fondo${subidos.length === 1 ? '' : 's'}</small>` : ''}${botones}`);
+  if (subidos.length) html += `<li class="fnd-capturas"><ul>${visibles.map((f, k) => `
+    <li class="fnd-captura${f.puesto ? ' puesto' : ''}">${f.hay_vista ? `<img src="${urlFondo(f.id)}" alt="Ver «${esc(f.titulo)}»" loading="lazy" decoding="async" data-subido-ver="${k}">` : `<span class="fnd-sin-vista" data-subido-ver="${k}">${icono('fondos')}</span>`}
+      <span class="fnd-captura-nombre">${esc(f.titulo)}</span>
+      <button type="button" class="captura-borrar" data-fondo-borrar="${esc(f.id)}" data-titulo="${esc(f.titulo)}" title="Mandar a la Papelera" aria-label="Mandar a la Papelera">${icono('papelera')}</button>
+      <button type="button" class="captura-a-fondo" data-fondo-poner="${esc(f.id)}" title="Ponerlo de fondo de pantalla" aria-label="Ponerlo de fondo de pantalla">${icono('fondos')}</button></li>`).join('')}</ul></li>`
+    + (todos && subidos.length > MAX ? `<li class="vacio-mods">Y ${subidos.length - MAX} más: <button type="button" class="boton fantasma chico" data-fondos-carpeta>Abrir la carpeta</button></li>` : '');
+  else if (!q) html += `<li class="vacio-mods">Todavía no subiste fondos. Subí una foto o un video, soltalo acá, o tocá el botoncito de una captura de abajo.</li>`;
+  fnd.subidos = visibles;
+  html += grupos.map(x => titulo(esc(x.nombre), `<small>${x.total} captura${x.total === 1 ? '' : 's'}</small>`) + `<li class="fnd-capturas"><ul>${x.fotos.map((f, k) => `
+    <li class="fnd-captura"><img src="${urlMiniatura(x.id, f.n)}" alt="Ver la captura" loading="lazy" decoding="async" data-fondo-ver="${esc(x.id)}" data-i="${k}">
       <button type="button" class="captura-a-fondo" data-captura-fondo="${esc(x.id)}" data-n="${f.n}" title="Ponerla de fondo de pantalla" aria-label="Ponerla de fondo de pantalla">${icono('fondos')}</button></li>`).join('')}</ul></li>`).join('');
   if (!fnd.capturas) html += `<li class="vacio-mods">Buscando tus capturas…</li>`;
   else if (q && !propios.length && !grupos.length) html = `<li class="vacio-mods">No hay fondos con eso.</li>`;
   g.innerHTML = html;
 }
 $('#fondos').addEventListener('click', ev => {
+  if (ev.target.closest('[data-ver-subidos]')) { fnd.verSubidos = !fnd.verSubidos; return pintarFondos(); }
+  if (ev.target.closest('[data-fondos-carpeta]')) return api('/api/fondos/carpeta', {}).catch(fallo);
+  const sub = ev.target.closest('[data-subido-ver]');
+  if (sub) return abrirVisorDe(null, fnd.subidos.map(f => ({ fondo: f.id, fecha: f.fecha, video: !f.foto, src: urlFondoArchivo(f.id) })), +sub.dataset.subidoVer);
+  const ver = ev.target.closest('[data-fondo-ver]');
+  if (ver) { const g = fnd.capturas?.find(x => x.id === ver.dataset.fondoVer); if (g) abrirVisorDe(g.id, g.fotos, +ver.dataset.i); return; }
   const b = ev.target.closest('[data-captura-fondo]'); if (!b) return;
   ocupado(b, async () => {
     aviso('Armando el fondo…', { ms: 20000 });

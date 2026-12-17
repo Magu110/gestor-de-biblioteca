@@ -74,6 +74,7 @@ document.addEventListener('click', async ev => {
   if (t.dataset.playDisco) return playDisco(t.dataset.playDisco);
   if ('playFondo' in t.dataset) return playFondo();
   if (t.dataset.temaFondo) return playFondo(+t.dataset.temaFondo);
+  if (t.dataset.fuenteFondo) { alternarFuenteFondo(t.dataset.fuenteFondo); return irMusica('fondo'); }
   if ('modoAlba' in t.dataset) { rep.alba = !rep.alba; localStorage.albaMusica = rep.alba ? '1' : '0'; return refrescarPlay(); }
   if (t.dataset.bajarMusica) {
     try { await api('/api/bajar-musica', { id: t.dataset.bajarMusica }); aviso('Steam va a bajar la banda sonora. Cuando termine, tocá Actualizar.'); }
@@ -166,7 +167,7 @@ document.addEventListener('click', async ev => {
     $$('.aviso').forEach(a => a.remove()); aviso('Listo: es tu fondo de pantalla.');
     fnd.lista = null; fotoFondoPuesto();   // la ventana de fondos y el boton de arriba la muestran ya
   });
-  if ('visorCarpeta' in t.dataset) return api('/api/carpeta', { ruta: visor.lista[visor.i].ruta, seleccionar: true }).catch(fallo);
+  if ('visorCarpeta' in t.dataset) { const x = visor.lista[visor.i]; return (x.fondo ? api('/api/fondos/carpeta', { id: x.fondo }) : api('/api/carpeta', { ruta: x.ruta, seleccionar: true })).catch(fallo); }
   if ('editarOpinion' in t.dataset) return editarOpinion();
   if ('cancelarOpinion' in t.dataset) return cancelarOpinion();
   if ('guardarOpinion' in t.dataset) return guardarOpinion(t);
