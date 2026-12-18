@@ -107,6 +107,7 @@ document.addEventListener('click', async ev => {
   if (t.id === 'btn-historico') return cambiarModo();
   if (t.id === 'btn-mas-antes') { estado.verAntes = !estado.verAntes; return pintar(false); }
   if (t.id === 'btn-ver-ocultos') { estado.verOcultos = !estado.verOcultos; return pintar(false); }
+  if ('steamDescargas' in t.dataset) return api('/api/steam/descargas', {}).then(() => aviso('Abrí las Descargas de Steam: ahí sigue o empieza la actualización.')).catch(fallo);
   if (t.dataset.instalar) return ocupado(t, () => instalarJuego(t.dataset.instalar, t.dataset.donde));
   if (t.dataset.config) return ocupado(t, () => configurar(t.dataset.config, t.dataset.valor || ''));
   if (t.dataset.video) return abrirVisor(+t.dataset.video, true);
@@ -303,7 +304,12 @@ $('#orden-estante').addEventListener('change', ev => { estado.orden = localStora
 pintarControlesEstante();
 
 /* ---------- mantener vivo el servidor mientras la pagina esta abierta ---------- */
-const latido = () => api('/api/latido', {}).catch(() => {});
+// el latido tambien dice que juego esta abierto (lo ve el servidor cada 30 s): su tapa muestra "Jugando"
+const latido = () => api('/api/latido', {}).then(r => {
+  const ids = new Set((r.jugando || []).map(x => x.id));
+  $$('.tapa[data-id]').forEach(t => t.classList.toggle('jugando', ids.has(t.dataset.id)));
+  estado.jugando = r.jugando || [];
+}).catch(() => {});
 latido();
 setInterval(latido, 20000);
 addEventListener('pagehide', () => navigator.sendBeacon('/api/adios?t=' + encodeURIComponent(TOKEN)));

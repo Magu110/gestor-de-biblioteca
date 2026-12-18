@@ -75,6 +75,7 @@ function pintar(animar) {
   if (animar) setTimeout(() => document.body.classList.remove('repartir'), 2500);
 }
 
+const TEXTO_ACTUALIZAR = { pendiente: 'Steam tiene una actualización para bajar', pausada: 'La actualización quedó a medias, en pausa', bajando: 'Steam lo está actualizando' };
 function tapa(j, i, extra = false) {
   const nMods = j.mods.filter(m => m.id !== 'workshop' && m.existe && !m.soloVer).length;
   let meta;
@@ -83,11 +84,13 @@ function tapa(j, i, extra = false) {
   else if (j.solo_steam) meta = [horas(j.minutos), j.ultima_vez ? `jugado ${haceCuanto(j.ultima_vez)}` : ''].filter(Boolean).join(', ') || 'En tu biblioteca de Steam';
   else meta = j.ultima_vez ? `Jugado ${haceCuanto(j.ultima_vez)}` : 'Partidas guardadas';
   const giro = ((i * 7) % 5) - 2;
-  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}"${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
+  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}" data-id="${j.id}"${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
     <button type="button" data-ficha="${j.id}" aria-label="${esc(j.nombre)}: ver ficha">
       ${imagenTapa(j, `data-tapa="${j.id}"`)}
       ${nMods ? `<span class="sello">${icono('caja')} Mods</span>` : ''}
       ${j.solo_en_linea ? '<span class="sello sello-red">Solo en línea</span>' : ''}
+      ${j.actualizar ? `<span class="sello sello-act" title="${esc(TEXTO_ACTUALIZAR[j.actualizar])}">${icono('bajar')} Actualizar</span>` : ''}
+      <span class="sello sello-jugando">Jugando</span>
       ${opinionDe(j.id)?.estrellas ? estrellas(opinionDe(j.id).estrellas, { clase: 'tapa-estrellas', todas: false }) : ''}
       <span class="tapa-nombre">${esc(j.nombre)}</span>
       <span class="tapa-meta">${meta}</span>

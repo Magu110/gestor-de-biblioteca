@@ -80,6 +80,7 @@ Todo lo personal queda en la carpeta del proyecto y **no se sube al repositorio*
 | `catalogo.json` | Juegos agregados o corregidos a mano, carpetas de partidas, cómo se abre cada uno. |
 | `opiniones.json` | Tus opiniones y estrellas. |
 | `horas-extra.json` | Horas leídas de partidas de juegos que no pasan por Steam. |
+| `datos/sesiones.json` | Las sesiones de juego que anotó Save Room (cuándo empezó y terminó cada una). |
 | `datos/` | La sesión de Spotify, el registro del servidor (`datos/servidor.log`) y estado de la ventana. |
 | `cache/` | Portadas, vistas previas y lo que se puede volver a generar. |
 
@@ -133,6 +134,13 @@ Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`
 - **Cerrar:** en la app propia, la X deja Save Room junto al reloj; **dos toques** en la X lo cierran del todo.
 - **Ocultar un juego:** en su ficha, pestaña *Configuración*, botón **Ocultar juego**. No borra nada. Los ocultos van al estante *Ocultos*, al final de la página, y desde su ficha se vuelven a mostrar.
 - **Sin conexión:** Save Room se fija si hay internet de verdad (no alcanza con que el wifi esté prendido) y lo vuelve a mirar cada minuto. Sin internet queda en gris todo lo que lo necesita: YouTube, Spotify, Modrinth, los botones **Instalar** y los juegos que **solo se juegan en línea**, que además llevan el sello *Solo en línea*. Los de Steam se reconocen solos por sus categorías de la tienda (sin un jugador ni juego local); los demás se marcan en el catálogo con `"soloEnLinea": true`. Al tocar **Jugar** sin conexión, Save Room abre el juego igual y te dice cómo es el modo sin conexión de su tienda. Cuando vuelve internet, avisa y pone todo al día solo.
+- **Sesiones de juego:** mientras Save Room está abierto (también minimizado junto al reloj), cada 30 segundos se fija si hay un juego corriendo, venga de la tienda que venga, y anota cuándo empezó y cuándo terminó. Así cuenta horas también para los juegos de Xbox, Epic, GOG y los sueltos. Su tapa muestra **Jugando** mientras tanto.
+- **Mientras jugás:** el fondo animado de Wallpaper Engine se pausa, así el juego tiene la placa de video para él solo, y vuelve cuando lo cerrás (si lo habías pausado vos, no se toca). Al cerrar el juego se hace un respaldo de sus partidas, y se guardan los últimos 10 respaldos automáticos de cada juego.
+- **Actualizar:** si Steam tiene una actualización pendiente o a medias de un juego, su tapa dice **Actualizar** y la ficha tiene un botón que abre las Descargas de Steam.
+- **Liberar espacio:** debajo de la barra del disco. Muestra lo que se puede mandar a la Papelera, con su peso: restos de juegos desinstalados, la caché de shaders de Steam (se vuelve a armar sola), temporales de descargas que ya terminaron, respaldos automáticos viejos y videos de más de 300 MB. Nada se borra sin preguntar.
+- **Versión nueva:** con internet, Save Room se fija en GitHub si salió una versión más nueva y avisa una vez, con un botón para ver las novedades.
+- **App de NVIDIA:** si está instalada, se usa la última vez que abriste cada juego según NVIDIA (también los que no son de Steam), y sus capturas y videos (`Videos\NVIDIA\<juego>`) aparecen en la pestaña *Capturas*.
+- **Con joystick:** conectá un control de Xbox, PlayStation u otro. La cruz o la palanca izquierda mueven el marco, **A** elige, **B** vuelve, **Y** juega (con una ficha abierta), **Start** busca, **LB/RB** cambian de pestaña en la ficha y la palanca derecha desplaza.
 - Tecla `/`: buscar un juego.
 
 ## La ficha de cada juego
@@ -173,6 +181,9 @@ En esta carpeta está `ajustes.json`. Lo podés abrir con el Bloc de notas y cam
 | `estrellas` | Cuántas estrellas tiene la calificación | 7 |
 | `capturasVistaPrevia` | Cuántas capturas se muestran en la pestaña *Capturas* | 5 |
 | `cuentaSteam` | De qué cuenta de Steam salen las horas y las fechas. Así no se mezclan los juegos de otras personas de la familia de Steam que usaron esta PC. Con 0, usa la que tiene la sesión iniciada | 0 |
+| `respaldoAntesDeJugarDias` | Al tocar **Jugar**, si el último respaldo de las partidas tiene más de estos días, se hace uno antes de abrir. 9999 lo apaga | 7 |
+| `respaldoAlCerrarMinutos` | Al cerrar un juego después de jugar al menos estos minutos, se hace un respaldo de sus partidas. 9999 lo apaga | 5 |
+| `respaldosAutomaticos` | Cuántos respaldos automáticos (antes de jugar y al cerrar) se guardan por juego; los más viejos van a la Papelera. Los que hacés a mano no se borran nunca | 10 |
 
 Guardá el archivo y recargá la página con F5. Si el archivo se rompe, borralo: se vuelve a crear con los valores iniciales.
 

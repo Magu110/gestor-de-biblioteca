@@ -18,12 +18,18 @@ AJUSTES_BASE = {
                        'para no mezclar los juegos de otras personas de la familia de Steam. 0 = la que tiene la sesion iniciada.',
         'respaldoAntesDeJugarDias': 'Al tocar Jugar, si el ultimo respaldo de las partidas tiene mas de estos dias, se hace uno '
                                     'antes de abrir el juego. Un numero muy grande (por ejemplo 9999) lo apaga.',
+        'respaldoAlCerrarMinutos': 'Al cerrar un juego despues de jugar al menos estos minutos, se hace un respaldo de sus partidas. '
+                                   'Un numero muy grande (por ejemplo 9999) lo apaga.',
+        'respaldosAutomaticos': 'Cuantos respaldos automaticos (antes de jugar y al cerrar) se guardan por juego. Los mas viejos van '
+                                'a la Papelera. Los que hiciste a mano no se borran nunca.',
     },
     'opinionCorta': 140,
     'estrellas': 7,
     'capturasVistaPrevia': 5,
     'cuentaSteam': 0,
     'respaldoAntesDeJugarDias': 7,
+    'respaldoAlCerrarMinutos': 5,
+    'respaldosAutomaticos': 10,
 }
 IMAGENES = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')
 VIDEOS = ('.mp4', '.webm', '.mkv', '.mov')

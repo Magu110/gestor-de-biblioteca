@@ -230,6 +230,47 @@ def procesos():
     return res
 
 
+
+def procesos_con_ruta():
+    """{pid: ruta del .exe} de los programas abiertos. En Windows con la API (sin abrir tasklist ni PowerShell:
+    unos milisegundos), asi se puede preguntar seguido. Los que no dejan leer su ruta (del sistema) no aparecen."""
+    res = {}
+    if ES_WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+        k, ps = ctypes.windll.kernel32, ctypes.windll.psapi
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k.QueryFullProcessImageNameW.argtypes = (wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
+        k.CloseHandle.argtypes = (wintypes.HANDLE,)
+        n = 4096
+        pids = (wintypes.DWORD * n)()
+        usados = wintypes.DWORD()
+        if not ps.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(usados)):
+            return res
+        buf = ctypes.create_unicode_buffer(1024)
+        for pid in pids[:usados.value // ctypes.sizeof(wintypes.DWORD)]:
+            if not pid:
+                continue
+            h = k.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                continue
+            try:
+                largo = wintypes.DWORD(1024)
+                if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(largo)):
+                    res[int(pid)] = buf.value
+            finally:
+                k.CloseHandle(h)
+    else:
+        for e in os.scandir('/proc') if os.path.isdir('/proc') else []:
+            if e.name.isdigit():
+                try:
+                    res[int(e.name)] = os.readlink(os.path.join(e.path, 'exe'))
+                except OSError:
+                    pass
+    return res
+
+
 # ---------- powershell ----------
 def powershell(*args, timeout=30, **kw):
     """Corre powershell sin ventana (subprocess.run con capture_output). En Linux no hay: OSError."""

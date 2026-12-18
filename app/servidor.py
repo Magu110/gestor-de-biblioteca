@@ -8,6 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+import sesiones, espacio
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
 
 PUERTO = 47820
@@ -233,6 +234,101 @@ def respaldo_antes_de_jugar(j):
     threading.Thread(target=hacer, daemon=True).start()
     hecho.wait(8)
     return True
+
+
+# ---------- sesiones de juego: el fondo animado se pausa mientras jugas y se hace un respaldo al cerrar ----------
+_fondo_juego = {'por': None, 'desde': 0}   # quien pauso Wallpaper Engine: un juego (su id), 'abriendo' o nadie
+ESPERA_JUEGO = 180   # si tocaste Jugar y en 3 minutos no aparece ningun juego corriendo, el fondo vuelve
+
+
+def pausar_fondo_para_jugar(por):
+    """Pausa Wallpaper Engine (si esta andando y no lo pausaste vos) para que el juego tenga la placa de video."""
+    try:
+        if _fondo_juego['por']:
+            if _fondo_juego['por'] == 'abriendo':
+                _fondo_juego['por'] = por
+            return
+        if fondos.corriendo() and not fondos.pausado():
+            fondos.pausar(True)
+            _fondo_juego.update(por=por, desde=time.time())
+    except Exception as e:
+        log(f'pausar el fondo: {e}')
+
+
+def reanudar_fondo(por=None):
+    if not _fondo_juego['por'] or (por and _fondo_juego['por'] != por):
+        return
+    _fondo_juego['por'] = None
+    try:
+        if fondos.pausado():   # si mientras tanto lo cambiaste a mano, no se toca
+            fondos.pausar(False)
+    except Exception as e:
+        log(f'reanudar el fondo: {e}')
+
+
+def _al_empezar(j):
+    log(f'jugando: {j["nombre"]}')
+    pausar_fondo_para_jugar(j['id'])
+
+
+def _al_terminar(j, minutos):
+    if not sesiones.jugando():
+        reanudar_fondo()
+    if not minutos:
+        return
+    respaldos.anotar(j['nombre'], 'sesión de juego', f'{minutos} min')
+    _estado['t'] = 0   # la proxima vez que la pagina pide la lista, salen las horas nuevas
+    juego = next((x for x in _estado['juegos'] if x['id'] == j['id']), None)
+    a = personal.ajustes()
+    if juego and juego.get('partidas') and minutos >= a.get('respaldoAlCerrarMinutos', 5):
+        try:
+            respaldos.respaldar_partidas(juego['nombre'], juego['partidas'], 'al cerrar')
+            respaldos.limpiar_automaticos(juego['nombre'], a.get('respaldosAutomaticos', 10))
+        except Exception as e:
+            log(f'respaldo al cerrar ({juego["nombre"]}): {e}')
+
+
+def _cada_vuelta():
+    if _fondo_juego['por'] == 'abriendo' and time.time() - _fondo_juego['desde'] > ESPERA_JUEGO:
+        reanudar_fondo('abriendo')
+
+
+# ---------- version: avisa si en GitHub hay una mas nueva ----------
+REPO = 'Magu110/gestor-de-biblioteca'
+_version = {'t': 0, 'ultima': None}
+
+
+def version_actual():
+    """La version de esta copia: app/VERSION en la instalada (la escribe armar-instalador.ps1); en el codigo, el ultimo tag."""
+    try:
+        with open(os.path.join(AQUI, 'VERSION'), encoding='utf-8') as f:
+            return f.read().strip().lstrip('v')
+    except OSError:
+        pass
+    try:
+        r = subprocess.run(['git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], cwd=AQUI, capture_output=True,
+                           text=True, timeout=5, creationflags=plataforma.SIN_VENTANA)
+        return r.stdout.strip().lstrip('v') or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def version_nueva():
+    """{actual, ultima, url, notas, hay}. Pregunta a GitHub como mucho cada 6 horas, y solo con internet."""
+    import urllib.request
+    if time.time() - _version['t'] > 6 * 3600 and en_linea():
+        _version['t'] = time.time()
+        try:
+            req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases/latest', headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'save-room'})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                d = json.load(r)
+            _version['ultima'] = {'version': (d.get('tag_name') or '').lstrip('v'), 'url': d.get('html_url'), 'notas': (d.get('body') or '')[:4000]}
+        except Exception as e:
+            log(f'version nueva: {e}')
+    actual, u = version_actual(), _version['ultima']
+    num = lambda v: tuple(int(x) for x in re.findall(r'\d+', v or '')[:3])
+    hay = bool(actual and u and u['version'] and num(u['version']) > num(actual))
+    return {'actual': actual, 'ultima': u and u['version'], 'url': u and u['url'], 'notas': u and u['notas'], 'hay': hay}
 
 
 def abrir_juego(j):
@@ -763,6 +859,10 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
+            if ruta == '/api/version':
+                return self._enviar(200, version_nueva())
+            if ruta == '/api/espacio':
+                return self._enviar(200, espacio.listar(juegos()))
             if ruta == '/api/conexion':   # navigator.onLine solo mira la placa de red: esto prueba internet de verdad
                 return self._enviar(200, {'en_linea': en_linea(q.get('forzar') == '1')})
             if ruta == '/api/musica':
@@ -870,15 +970,27 @@ class Manejador(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(largo) or b'{}') if largo else {}
             if ruta == '/api/latido':
                 _ultimo_latido[0] = time.time(); _hubo_pagina[0] = True; _adios[0] = 0
-                return self._enviar(200, {})
+                return self._enviar(200, {'jugando': sesiones.jugando()})
             if ruta == '/api/cerrar':
                 threading.Timer(0.5, lambda: os._exit(0)).start()
                 return self._enviar(200, {})
             if ruta == '/api/abrir':
                 j = buscar(d['id'])
                 hizo = respaldo_antes_de_jugar(j)
+                pausar_fondo_para_jugar('abriendo')
                 abrir_juego(j)
                 return self._enviar(200, {'ok': True, 'respaldo': hizo})
+            if ruta == '/api/version/abrir':   # las notas de la version nueva, en GitHub
+                u = _version['ultima']
+                if not u or not str(u.get('url', '')).startswith(f'https://github.com/{REPO}/'):
+                    raise ValueError('No hay una versión nueva para abrir.')
+                webbrowser.open(u['url'])
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/espacio/liberar':
+                return self._enviar(200, {'n': espacio.liberar(str(d.get('ruta', '')))})
+            if ruta == '/api/steam/descargas':   # la pantalla de Descargas de Steam: ahi se sigue o se empieza una actualizacion
+                plataforma.abrir('steam://open/downloads')
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/bajar-musica':   # le pide a Steam que baje una banda sonora tuya
                 if not any(x['id'] == str(d.get('id')) for x in musica.para_bajar()):
                     raise ValueError('Esa banda sonora no está entre las tuyas para bajar.')
@@ -1144,6 +1256,9 @@ def main():
             abrir_ventana(url)
         return
     threading.Thread(target=juegos, daemon=True).start()   # empieza a detectar mientras abre la ventana
+    if '--puerto' not in sys.argv:   # las pruebas usan otro puerto: ahi no se anotan sesiones
+        # la lista que ya esta en memoria: la vigia no dispara la deteccion (esa corre cuando la pagina la pide)
+        threading.Thread(target=sesiones.vigilar, args=(lambda: _estado['juegos'], _al_empezar, _al_terminar, _cada_vuelta, log), daemon=True).start()
     if '--siempre' not in sys.argv:   # --siempre: no se apaga solo (para pruebas)
         threading.Thread(target=vigilante, args=(srv,), daemon=True).start()
     if '--sin-ventana' not in sys.argv:

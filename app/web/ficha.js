@@ -345,7 +345,8 @@ async function instalarJuego(id, donde) {
 
 /* ---------- jugar o instalar ---------- */
 function botonJugar(j) {
-  if (j.instalado) return `<button class="boton grande" data-jugar="${j.id}"${j.solo_en_linea ? ` data-necesita-red="Sin conexión: ${esc(j.nombre)} solo se juega en línea."` : ''}${j.abrir_directo
+  const act = j.instalado && j.actualizar ? `<button class="boton fantasma" data-steam-descargas data-necesita-red="Sin conexión: Steam actualiza cuando vuelva internet." title="${esc(TEXTO_ACTUALIZAR[j.actualizar])}">${icono('bajar')} ${j.actualizar === 'bajando' ? 'Actualizando…' : 'Actualizar en Steam'}</button>` : '';
+  if (j.instalado) return act + `<button class="boton grande" data-jugar="${j.id}"${j.solo_en_linea ? ` data-necesita-red="Sin conexión: ${esc(j.nombre)} solo se juega en línea."` : ''}${j.abrir_directo
     ? ' title="Se abre directo, sin pasar por Steam, para que no lo actualice y no se rompan los mods. Las horas se leen de tus partidas."' : ''}>${icono('jugar')} Jugar</button>`;
   const t = j.solo_steam || (j.steam && j.tienda === 'steam') ? 'steam' : (j.tienda !== 'otra' ? j.tienda : '');
   const ayuda = t === 'steam' ? 'Abre la ventana de instalar de Steam' : t ? `Abre ${{ xbox: 'Microsoft Store', epic: 'la tienda de Epic', gog: 'la tienda de GOG' }[t]} para instalarlo` : 'Te pregunta desde qué tienda instalarlo';

@@ -39,7 +39,8 @@ function pintarDisco(inst) {
   const lista = estado.discos?.length ? estado.discos : (estado.disco ? [{ unidad: 'C:', ...estado.disco }] : []);
   if (!lista.length) return;
   const varios = lista.length > 1;
-  $('#disco').innerHTML = lista.map(d => barraDisco(d, varios ? inst.filter(j => unidadDe(j) === d.unidad) : inst, varios)).join('');
+  $('#disco').innerHTML = lista.map(d => barraDisco(d, varios ? inst.filter(j => unidadDe(j) === d.unidad) : inst, varios)).join('') +
+    `<button type="button" class="boton fantasma chico disco-liberar" data-espacio title="Restos, cachés, respaldos viejos y videos pesados que se pueden mandar a la Papelera">${icono('papelera')} Liberar espacio</button>`;
 }
 function barraDisco(d, inst, varios) {
   const usado = d.total - d.libre;

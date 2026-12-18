@@ -2384,3 +2384,30 @@ body:has(.reproductor.con-video:not([hidden])) .avisos { bottom: 22px; }
 @media (max-width: 760px) { .reproductor.con-video { width: calc(100vw - 32px); left: 16px; } }
 /* ventanita angosta (al lado de una ficha con poco margen): el volumen queda solo con su boton */
 @container (max-width: 340px) { .reproductor.con-video #rep-volumen { display: none; } .reproductor.con-video .rep-azar { display: none; } }
+
+/* ---------- 18/12: actualizar, jugando, liberar espacio y joystick ---------- */
+.sello-act { left: auto; right: 8px; background: rgb(18 40 90 / .92); color: #9cc4ff; }
+.sello-jugando { display: none; left: auto; right: 8px; top: auto; bottom: 56px; background: #3ee6a8; color: #062a1c; }
+.tapa.jugando .sello-jugando { display: inline-flex; }
+.tapa.jugando img { box-shadow: 0 0 0 3px #3ee6a8; }
+.disco-liberar { margin-top: 10px; }
+#espacio { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(560px, 100vw); padding: 0; border: 0; border-left: 1px solid var(--linea); background: var(--noche); color: var(--texto); overflow: auto; }
+#espacio[open] { animation: pend-entra .35s var(--ease) both; }
+#espacio::backdrop { background: rgba(5, 9, 22, .55); }
+#espacio header { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: var(--noche); border-bottom: 1px solid var(--linea); z-index: 1; }
+#espacio h2 { margin: 0; font-size: 20px; flex: 1; }
+#espacio-total { color: var(--acento); font-weight: 600; }
+#espacio-lista { padding: 6px 22px 28px; }
+#espacio section { margin-top: 18px; }
+#espacio h3 { margin: 0 0 4px; font-size: 16px; display: flex; justify-content: space-between; }
+#espacio h3 small { color: var(--tenue); font-weight: 500; }
+#espacio .nota { color: var(--tenue); font-size: 13px; margin: 0 0 8px; }
+#espacio ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#espacio li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 12px; }
+#espacio li b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+#espacio li small { color: var(--tenue); font-size: 12px; }
+/* con joystick: un marco bien visible en lo elegido */
+body.con-mando :focus { outline: 3px solid var(--acento); outline-offset: 4px; border-radius: 10px; }
+body.con-mando .tapa button:focus { transform: translateY(-6px) scale(1.04); }
+@media (prefers-reduced-motion: reduce) { body.con-mando .tapa button:focus { transform: none; } }
+

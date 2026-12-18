@@ -109,6 +109,20 @@ def respaldar_partidas(juego, rutas, nota='manual'):
     return destino
 
 
+AUTOMATICOS = (' antes de jugar.zip', ' al cerrar.zip')
+
+
+def limpiar_automaticos(juego, quedarse=10):
+    """Deja los ultimos `quedarse` respaldos automaticos (antes de jugar y al cerrar) de un juego y manda el resto a la
+    Papelera. Los que hiciste a mano no se tocan nunca. Devuelve cuantos mando."""
+    viejos = [r for r in listar(juego) if r['archivo'].lower().endswith(AUTOMATICOS)][max(1, quedarse):]
+    for r in viejos:
+        plataforma.a_la_papelera(r['ruta'])
+    if viejos:
+        anotar(juego, 'limpiar respaldos', f'{len(viejos)} respaldos automáticos viejos a la Papelera (quedan los últimos {quedarse})')
+    return len(viejos)
+
+
 def respaldar_mod(juego, ruta, accion):
     preparar_raiz()
     carpeta = carpeta_nueva(os.path.join(RAIZ, 'Mods', _seguro(juego)), 'respaldo', f'Respaldos de mods de {juego}')

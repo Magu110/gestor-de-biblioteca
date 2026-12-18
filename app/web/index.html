@@ -83,7 +83,7 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     <div id="numeros"></div>
   </section>
 
-  <section class="disco" id="disco" aria-label="Espacio en el disco C:"></section>
+  <section class="disco" id="disco" aria-label="Espacio en los discos"></section>
 
   <section class="sugerencias" id="sugerencias" hidden></section>
 
@@ -151,6 +151,13 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     <button type="button" class="icono-boton" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
   </header>
   <ol></ol>
+</dialog>
+
+<dialog id="espacio" aria-label="Liberar espacio">
+  <header><h2>Liberar espacio</h2><span id="espacio-total"></span>
+    <button type="button" class="icono-boton" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+  </header>
+  <div id="espacio-lista"></div>
 </dialog>
 
 <dialog id="fondos" aria-label="Fondos de pantalla">
@@ -268,6 +275,8 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
 <script src="/web/spotify.js"></script>
 <script src="/web/fondos.js"></script>
 <script src="/web/encabezado.js"></script>
+<script src="/web/espacio.js"></script>
+<script src="/web/mando.js"></script>
 <script src="/web/app.js"></script>
 <script src="/web/pendientes.js"></script>
 </body>

@@ -26,6 +26,9 @@ foreach ($a in $archivos) {
     Copy-Item -LiteralPath $origen -Destination $destino
 }
 "Codigo: $($archivos.Count) archivos"
+# la version, para que la app instalada sepa cual es y avise cuando haya una mas nueva en GitHub
+$numero = if ($Version) { $Version } else { (Get-Content (Join-Path $tauri 'tauri.conf.json') -Raw | ConvertFrom-Json).version }
+[IO.File]::WriteAllText((Join-Path $paquete 'app\VERSION'), $numero)
 
 # 2) Python portable (se baja una vez y queda guardado en target\descargas)
 $descargas = Join-Path $tauri 'target\descargas'

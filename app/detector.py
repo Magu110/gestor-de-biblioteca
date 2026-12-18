@@ -5,7 +5,7 @@ Uso por consola (lo usa armar-juegos.ps1):  python detector.py --json
 """
 import struct
 import os, re, json, glob, time, threading, unicodedata, zlib
-import steam, plataforma
+import steam, plataforma, nvidia, sesiones
 
 U = os.path.expanduser('~')
 # los datos van en la carpeta del proyecto; la app instalada pasa otra (SAVE_ROOM_DATOS = %APPDATA%\Save Room)
@@ -375,7 +375,7 @@ def detectar(medir_ahora=False):
         if tipos.get(s['appid'], {}).get('tipo') in ('music', 'tool', 'dlc', 'video', 'config'):
             continue
         instalados.append({'nombre': s['nombre'], 'carpeta': s['carpeta'], 'tienda': 'steam', 'steam': s['appid'],
-                           'bytes': s['bytes'], 'ultima_vez': s['ultima_vez'], 'workshop': s['workshop']})
+                           'bytes': s['bytes'], 'ultima_vez': s['ultima_vez'], 'workshop': s['workshop'], 'estado_steam': s.get('estado', 0)})
     instalados += detectar_xbox() + detectar_gog() + detectar_epic()
 
     por_steam = {str(j.get('steam')): j for j in cat['juegos'] if j.get('steam')}
@@ -612,6 +612,16 @@ def _firma(ruta):
         return '0'
 
 
+def _estado_actualizacion(f):
+    if f & 512:
+        return 'pausada'
+    if f & (256 | 1024):
+        return 'bajando'
+    if f & 2:
+        return 'pendiente'
+    return None
+
+
 def _armar(nombre, c, inst, hist):
     carpeta = inst['carpeta'] if inst else None
     appid = str((inst or {}).get('steam') or c.get('steam') or '') or None
@@ -623,6 +633,9 @@ def _armar(nombre, c, inst, hist):
         p = resolver(r, carpeta)
         if p:
             capturas += sorted(glob.glob(p)) if any(ch in p for ch in '*?') else ([p] if os.path.exists(p) else [])
+    nv_capturas = nvidia.carpeta_capturas([nombre, (nvidia.buscar(nombre, carpeta, normalizar) or {}).get('nombre')], normalizar)
+    if nv_capturas:   # capturas y videos de la app de NVIDIA (Alt+F1 / Alt+F9): Videos\NVIDIA\<juego>
+        capturas.append(nv_capturas)
     if appid:   # capturas de Steam (F12): una carpeta por numero de juego, en cada cuenta
         capturas += glob.glob(os.path.join(steam.STEAM, 'userdata', CUENTA['id'] or '*', '760', 'remote', appid, 'screenshots'))
 
@@ -650,6 +663,14 @@ def _armar(nombre, c, inst, hist):
         ultima, origen_fecha = _ultima_minecraft(), 'launcher'
     if not ultima and partidas:
         ultima, origen_fecha = _ultima_partida(partidas), 'partidas'
+    # la app de NVIDIA anota cuando abriste cada juego que reconoce, tambien fuera de Steam
+    nv = nvidia.buscar(nombre, carpeta, normalizar)
+    if nv and nv['ultima'] > ultima:
+        ultima, origen_fecha = nv['ultima'], 'nvidia'
+    # las sesiones que anoto Save Room mirando los programas abiertos
+    ses = sesiones.totales().get(normalizar(nombre) or re.sub(r'\W', '', nombre))
+    if ses and ses['ultima'] > ultima:
+        ultima, origen_fecha = ses['ultima'], 'sesiones'
 
     minutos = hist.get(appid, {}).get('minutos', 0) if appid else 0
     origen_horas = 'steam' if minutos else None
@@ -661,6 +682,8 @@ def _armar(nombre, c, inst, hist):
         m = minutos_gog().get(normalizar(nombre), 0)
         if m > minutos:
             minutos, origen_horas = m, 'gog'
+    if ses and ses['minutos'] > minutos:   # juegos de Xbox, Epic, GOG o sueltos: las horas que conto Save Room
+        minutos, origen_horas = ses['minutos'], 'sesiones'
     if partidas:   # si las partidas dicen mas que Steam (por ejemplo, porque lo abris sin Steam), valen esas
         segun_partidas = minutos_partidas(partidas)
         if segun_partidas > minutos:
@@ -700,6 +723,8 @@ def _armar(nombre, c, inst, hist):
         'en_catalogo': bool(c),
         'arte_id': str(c.get('arte') or appid or '') or None,   # numero de Steam para instalar o ver en la tienda
         'pfn': pfn,
+        # Steam: falta actualizar (pendiente), se esta bajando (bajando) o quedo a medias (pausada)
+        'actualizar': _estado_actualizacion((inst or {}).get('estado_steam', 0)),
         # soloEnLinea en el catalogo manda; si no esta, detectar() lo deduce de las categorias de Steam
         'solo_en_linea': c.get('soloEnLinea') if isinstance(c.get('soloEnLinea'), bool) else None,
         'ajustes': {k: c[k] for k in ('tienda', 'abrirDirecto', 'fondo', 'portada') if c.get(k)},

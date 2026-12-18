@@ -63,6 +63,7 @@ def instalados():
                 'carpeta': os.path.join(lib, 'common', st.get('installdir', '')),
                 'bytes': int(st.get('SizeOnDisk') or 0),
                 'ultima_vez': int(st.get('LastPlayed') or 0),
+                'estado': int(st.get('StateFlags') or 0),   # 2 falta actualizar, 256 actualizando, 512 en pausa, 1024 empezo
                 'workshop': os.path.join(lib, 'workshop', 'content', str(st.get('appid'))),
             })
     return res
