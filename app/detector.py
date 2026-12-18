@@ -22,7 +22,7 @@ TOKENS = {
     '{VC}': os.path.join(U, 'Videos', 'Captures'),
 }
 CAPTURAS_JUEGOS = TOKENS['{CJ}']
-XBOX = r'C:\XboxGames'
+XBOX = r'C:\XboxGames'   # la de siempre; la app de Xbox puede instalar en cualquier disco (ver carpetas_xbox)
 OCULTOS = {'desktop.ini', 'thumbs.db'}
 
 
@@ -67,6 +67,8 @@ def guardar_catalogo(cat):
 _cache = {}
 _cache_ruta = os.path.join(DATOS, 'cache-tamanos.json')
 _cache_lock = threading.Lock()
+SUAVE = threading.local()   # en el hilo que mide por detras, SUAVE.si = True: pausas cortas entre carpetas
+PAUSA_CADA, PAUSA_SEG = 400, 0.015   # cada 400 archivos, 15 ms quieto: la primera medicion tarda un poco mas y calienta menos
 
 
 def _cargar_cache():
@@ -93,6 +95,7 @@ def medir(ruta, limite=None):
         st = os.stat(ruta)
         return st.st_size, int(st.st_mtime)
     pila = [ruta]
+    suave, proxima_pausa = getattr(SUAVE, 'si', False), PAUSA_CADA
     while pila:
         d = pila.pop()
         try:
@@ -113,6 +116,9 @@ def medir(ruta, limite=None):
             pass
         if limite and n > limite:
             break
+        if suave and n >= proxima_pausa:
+            time.sleep(PAUSA_SEG)
+            proxima_pausa = n + PAUSA_CADA
     return total, int(ultima)
 
 
@@ -152,11 +158,37 @@ def aumids_xbox():
     return _aumids
 
 
+def carpetas_xbox():
+    """Las carpetas donde la app de Xbox instala juegos, en todos los discos. Cada disco que tiene una anota su
+    nombre en X:\\.GamingRoot ("RGBX", 4 bytes de version y las rutas en UTF-16, relativas a la raiz)."""
+    res = []
+    for raiz in plataforma.unidades_locales():
+        try:
+            with open(os.path.join(raiz, '.GamingRoot'), 'rb') as f:
+                data = f.read(4096)
+        except OSError:
+            continue
+        if data[:4] != b'RGBX':
+            continue
+        for r in data[8:].decode('utf-16-le', 'ignore').split('\x00'):
+            p = os.path.join(raiz, r.strip('\\/'))
+            if r and os.path.isdir(p) and os.path.normcase(p) not in map(os.path.normcase, res):
+                res.append(p)
+    if os.path.isdir(XBOX) and os.path.normcase(XBOX) not in map(os.path.normcase, res):
+        res.append(XBOX)
+    return res
+
+
 def detectar_xbox():
     res = []
-    if not os.path.isdir(XBOX):
-        return res
-    for e in os.scandir(XBOX):
+    for base in carpetas_xbox():
+        res += _detectar_xbox_en(base)
+    return res
+
+
+def _detectar_xbox_en(base):
+    res = []
+    for e in os.scandir(base):
         if e.is_dir() and os.path.isdir(os.path.join(e.path, 'Content')):
             aumid = None
             for n, a in aumids_xbox().items():
@@ -405,6 +437,16 @@ def detectar(medir_ahora=False):
         j = _armar(nombre, por_steam.get(appid) or {'steam': appid}, None, hist)
         j.update(solo_steam=True, en_catalogo=False)
         juegos[k] = j
+
+    # juegos que solo se juegan en linea: sin internet quedan en gris
+    sin_marca = {j['steam'] for j in juegos.values() if j['solo_en_linea'] is None and j.get('steam')}
+    if sin_marca:
+        cats = steam.appinfo(sin_marca)
+        for j in juegos.values():
+            if j['solo_en_linea'] is None and j.get('steam'):
+                j['solo_en_linea'] = bool(steam.solo_en_linea(cats.get(str(j['steam']), {}).get('cat')))
+    for j in juegos.values():
+        j['solo_en_linea'] = bool(j['solo_en_linea'])
 
     ocultos = set(cat.get('ocultos', []))   # los que ocultaste desde la ficha: siguen detectados, la pagina no los muestra
     for j in juegos.values():
@@ -658,6 +700,8 @@ def _armar(nombre, c, inst, hist):
         'en_catalogo': bool(c),
         'arte_id': str(c.get('arte') or appid or '') or None,   # numero de Steam para instalar o ver en la tienda
         'pfn': pfn,
+        # soloEnLinea en el catalogo manda; si no esta, detectar() lo deduce de las categorias de Steam
+        'solo_en_linea': c.get('soloEnLinea') if isinstance(c.get('soloEnLinea'), bool) else None,
         'ajustes': {k: c[k] for k in ('tienda', 'abrirDirecto', 'fondo', 'portada') if c.get(k)},
         'partidas_catalogo': [resolver(p, carpeta) for p in c.get('partidas', []) if resolver(p, carpeta)],
         'peso_extra': [p for p in (resolver(r, carpeta) for r in c.get('pesoExtra', [])) if p and os.path.exists(p)] if inst else [],

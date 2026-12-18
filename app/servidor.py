@@ -35,8 +35,16 @@ def log(msg):
 
 
 # ---------- estado ----------
+ESPERA_MEDIR = 8   # segundos: al abrir, primero la pagina, la musica y las portadas; despues se mide
+
+
 def _medir_fondo(lista):
     try:
+        # por detras y sin apuro: prioridad baja (tambien de disco) y pausas cortas. Lo pesado es la primera vez en
+        # una PC nueva (carpetas de Xbox, GOG y juegos sueltos); despues queda guardado 24 h en cache-tamanos.json
+        plataforma.prioridad_baja()
+        detector.SUAVE.si = True
+        time.sleep(ESPERA_MEDIR)
         for j in lista:
             detector.completar_tamanos(j)
         detector._guardar_cache()
@@ -539,11 +547,50 @@ def armar_supercarpeta():
 
 
 def disco():
-    t, usado, libre = shutil.disk_usage('C:\\')
+    raiz = 'C:\\' if plataforma.ES_WINDOWS else '/'
+    t, usado, libre = shutil.disk_usage(raiz)
     return {'total': t, 'libre': libre}
 
 
+def discos(lista):
+    """Una barra por disco: el del sistema y cada uno donde haya un juego instalado (Steam, Xbox, Epic... en D:, E:).
+    Las unidades de la nube (Google Drive) no cuentan aunque tengan algo."""
+    locales = plataforma.unidades_locales()
+    sistema = 'C:\\' if plataforma.ES_WINDOWS else '/'
+    usadas = [sistema] + sorted({u for j in lista if j.get('instalado') for u in [plataforma.unidad_de(j.get('instalacion'))]
+                                 if u and u in locales and u != sistema})
+    res = []
+    for u in usadas:
+        try:
+            t, _, libre = shutil.disk_usage(u)
+        except OSError:
+            continue
+        res.append({'unidad': u.rstrip('\\') or u, 'raiz': u, 'total': t, 'libre': libre})
+    return res
+
+
 # ---------- HTTP ----------
+
+_conexion = {'t': 0, 'en': True}
+
+
+def en_linea(forzar=False):
+    """Hay internet si se puede abrir una conexion a alguno de estos servidores (DNS publicos y YouTube).
+    Se recuerda 10 segundos: la pagina pregunta seguido y cada prueba sin internet tarda hasta 1,5 s."""
+    import socket
+    if not forzar and time.time() - _conexion['t'] < 10:
+        return _conexion['en']
+    en = False
+    for host, puerto in (('1.1.1.1', 443), ('8.8.8.8', 53), ('www.youtube.com', 443)):
+        try:
+            socket.create_connection((host, puerto), timeout=1.5).close()
+            en = True
+            break
+        except OSError:
+            continue
+    _conexion.update(t=time.time(), en=en)
+    return en
+
 class Manejador(BaseHTTPRequestHandler):
     server_version = 'AdministradorDeJuegos/1'
 
@@ -716,6 +763,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
+            if ruta == '/api/conexion':   # navigator.onLine solo mira la placa de red: esto prueba internet de verdad
+                return self._enviar(200, {'en_linea': en_linea(q.get('forzar') == '1')})
             if ruta == '/api/musica':
                 return self._enviar(200, {'discos': musica.para_pagina(juegos()), 'carpeta': musica.MUSICA,
                                           'para_bajar': musica.para_bajar_pagina(juegos()),
@@ -723,7 +772,7 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/juegos':
                 lista = juegos(q.get('refrescar') == '1')
                 aviso, _super['aviso'] = _super['aviso'], None   # el aviso se muestra una sola vez
-                return self._enviar(200, {'juegos': lista, 'midiendo': _estado['midiendo'], 'disco': disco(),
+                return self._enviar(200, {'juegos': lista, 'midiendo': _estado['midiendo'], 'disco': disco(), 'discos': discos(lista),
                                           'sugerencias': _estado['sugerencias'], 'actualizado': _estado['t'],
                                           'supercarpeta': {'trabajando': _super['trabajando'], 'aviso': aviso},
                                           'opiniones': personal.opiniones(), 'ajustes': personal.ajustes(),

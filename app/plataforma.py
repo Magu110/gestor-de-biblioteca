@@ -10,6 +10,59 @@ U = os.path.expanduser('~')
 SIN_VENTANA = 0x08000000 if ES_WINDOWS else 0   # CREATE_NO_WINDOW: que no aparezca la consola negra
 
 
+
+# ---------- prioridad baja: para medir carpetas por detras sin calentar el disco ni frenar los juegos ----------
+def prioridad_baja():
+    """Baja la prioridad del hilo actual. En Windows, el "modo de fondo" baja tambien la prioridad de disco
+    (lo que mas calienta el SSD). En Linux, nice 19 (en Linux la prioridad es por hilo). Si no se puede, sigue igual."""
+    try:
+        if ES_WINDOWS:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.GetCurrentThread.restype = ctypes.c_void_p   # sin esto, en 64 bits el identificador se corta y no hace nada
+            k.SetThreadPriority.argtypes = (ctypes.c_void_p, ctypes.c_int)
+            k.SetThreadPriority(k.GetCurrentThread(), 0x00010000)   # THREAD_MODE_BACKGROUND_BEGIN
+        else:
+            import threading
+            os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 19)
+    except Exception:
+        pass
+
+
+
+# ---------- discos ----------
+def unidades_locales():
+    """Las unidades de disco de esta PC (C:\\, D:\\...). Deja afuera las de red, los lectores de CD y las unidades
+    virtuales de la nube (Google Drive, por ejemplo): leerlas puede bajar archivos. En Linux, solo /."""
+    if not ES_WINDOWS:
+        return ['/']
+    import ctypes, string
+    k = ctypes.windll.kernel32
+    res = []
+    mascara = k.GetLogicalDrives()
+    for i, letra in enumerate(string.ascii_uppercase):
+        if not mascara >> i & 1:
+            continue
+        raiz = letra + ':\\'
+        if k.GetDriveTypeW(raiz) not in (2, 3):   # 2 extraible (discos USB), 3 fijo
+            continue
+        nombre, fs = ctypes.create_unicode_buffer(261), ctypes.create_unicode_buffer(261)
+        if not k.GetVolumeInformationW(raiz, nombre, 261, None, None, None, fs, 261):
+            continue   # sin disco puesto
+        if any(x in nombre.value.lower() for x in ('google drive', 'onedrive', 'dropbox', 'icloud')):
+            continue
+        res.append(raiz)
+    return res
+
+
+def unidad_de(ruta):
+    """C:\\ para una ruta de C:. En Linux, /."""
+    if not ES_WINDOWS:
+        return '/'
+    d = os.path.splitdrive(ruta or '')[0]
+    return d.upper() + '\\' if d else None
+
+
 # ---------- registro de Windows ----------
 def registro(raiz, clave, valor):
     """Lee un valor del registro de Windows (raiz: 'HKCU', 'HKLM' o 'HKCR'). None si no esta o no es Windows."""

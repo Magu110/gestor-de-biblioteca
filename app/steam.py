@@ -208,7 +208,7 @@ def _appinfo(ruta, buscar, completo):
             try:
                 kv = _kv_binario(data, inicio_kv, tabla)[0]
                 c = kv.get('appinfo', kv).get('common', {})
-                res[str(appid)] = {'nombre': c.get('name', ''), 'tipo': str(c.get('type', '')).lower()}
+                res[str(appid)] = {'nombre': c.get('name', ''), 'tipo': str(c.get('type', '')).lower(), 'cat': _categorias(c)}
                 if completo:
                     res[str(appid)]['comun'] = c
             except Exception:
@@ -241,13 +241,32 @@ def _appinfo_partido(carpeta, buscar, completo):
                 try:
                     kv = _kv_binario(data, pos + 5, tabla)[0]   # solo la seccion appinfo (lo que sigue es del proximo juego)
                     c = kv.get('common', {})
-                    res[str(appid)] = {'nombre': c.get('name', ''), 'tipo': str(c.get('type', '')).lower()}
+                    res[str(appid)] = {'nombre': c.get('name', ''), 'tipo': str(c.get('type', '')).lower(), 'cat': _categorias(c)}
                     if completo:
                         res[str(appid)]['comun'] = c
                 except Exception:
                     pass
             pos = data.find(marca, pos + 1)
     return res
+
+
+# categorias de la tienda de Steam que sirven sin internet: 2 un jugador, 24/37/39 pantalla compartida, 47/48 red local
+SIN_INTERNET = {2, 24, 37, 39, 47, 48}
+EN_LINEA = {1, 9, 27, 36, 38, 49}   # multijugador, cooperativo, entre plataformas, en linea
+
+
+def _categorias(c):
+    try:
+        return sorted(int(k.split('_')[1]) for k in (c.get('category') or {}) if k.startswith('category_'))
+    except (ValueError, AttributeError):
+        return []
+
+
+def solo_en_linea(cat):
+    """Sin un jugador ni juego local, pero con multijugador: no se puede jugar sin internet. Sin categorias: no se sabe (None)."""
+    if not cat:
+        return None
+    return not (set(cat) & SIN_INTERNET) and bool(set(cat) & EN_LINEA)
 
 
 def _texto(b):

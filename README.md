@@ -118,7 +118,7 @@ Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`
 ## Qué se ve
 
 - **Arriba:** van pasando lo último que jugaste y los juegos que más jugás o venís jugando seguido, con botón para jugar. Los puntitos de arriba sirven para elegir uno. Si dejás el mouse encima, se queda quieto.
-- **La barra del disco:** cuánto ocupa cada juego y cuánto espacio queda libre en C:.
+- **La barra del disco:** cuánto ocupa cada juego y cuánto espacio queda libre. Si tenés juegos en más de un disco (Steam, Xbox, Epic o GOG en D:, por ejemplo), sale una barra por disco. Las unidades de la nube, como Google Drive, no se leen.
 - **Instalados:** las portadas ordenadas por la última vez que jugaste. Las que dicen **Mods** tienen mods puestos.
 - **Desinstalados, con partidas en la PC:** juegos que ya no están pero dejaron partidas guardadas. Si los volvés a instalar, las encuentran solas. Algunos dicen *Quedan restos*: son archivos que quedaron de la instalación y se pueden borrar a mano.
 - **Jugaste antes:** los juegos que jugaste en Steam y no dejaron nada en esta PC, ordenados por horas. Se ven los primeros 18; el botón de abajo muestra el resto, y la búsqueda los encuentra todos.
@@ -132,6 +132,7 @@ Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`
 - **Videos de YouTube:** mientras suena un video, la barra de abajo es una ventanita con el video y los mismos controles. Al desplazarte o tocar otra cosa se achica hasta el disco flotante, y un toque al disco la vuelve a abrir. Con la **chinche** queda fija; si abrís la ficha de un juego, se corre al margen libre de la izquierda.
 - **Cerrar:** en la app propia, la X deja Save Room junto al reloj; **dos toques** en la X lo cierran del todo.
 - **Ocultar un juego:** en su ficha, pestaña *Configuración*, botón **Ocultar juego**. No borra nada. Los ocultos van al estante *Ocultos*, al final de la página, y desde su ficha se vuelven a mostrar.
+- **Sin conexión:** Save Room se fija si hay internet de verdad (no alcanza con que el wifi esté prendido) y lo vuelve a mirar cada minuto. Sin internet queda en gris todo lo que lo necesita: YouTube, Spotify, Modrinth, los botones **Instalar** y los juegos que **solo se juegan en línea**, que además llevan el sello *Solo en línea*. Los de Steam se reconocen solos por sus categorías de la tienda (sin un jugador ni juego local); los demás se marcan en el catálogo con `"soloEnLinea": true`. Al tocar **Jugar** sin conexión, Save Room abre el juego igual y te dice cómo es el modo sin conexión de su tienda. Cuando vuelve internet, avisa y pone todo al día solo.
 - Tecla `/`: buscar un juego.
 
 ## La ficha de cada juego
@@ -187,6 +188,8 @@ Guardá el archivo y recargá la página con F5. Si el archivo se rompe, borralo
 Los juegos instalados de Steam, Xbox, GOG y Epic aparecen solos. Si un juego no muestra sus partidas o sus mods, se agregan en `catalogo.json`, en esta carpeta. Las abreviaturas están explicadas al principio del archivo.
 
 **Juegos con mods que Steam podría romper** (como GTA San Andreas): en su entrada del catálogo, `"abrirDirecto": "{INST}/gta-sa.exe"` hace que **Jugar** abra ese `.exe` directo, igual que un acceso directo, sin pasar por Steam. Así Steam no lo actualiza y no pisa los mods. Steam no cuenta esas horas, pero el administrador las lee de tus partidas (en GTA SA y en los de Bethesda).
+
+**Juegos que solo se juegan en línea:** `"soloEnLinea": true` lo marca (sin internet queda en gris) y `"soloEnLinea": false` le saca la marca si la detección de Steam se equivoca.
 
 Si la página encuentra una carpeta con el nombre de un juego, te pregunta **¿Estas carpetas son partidas?** y la anota sola.
 

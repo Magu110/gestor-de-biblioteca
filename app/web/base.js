@@ -28,6 +28,36 @@ async function api(ruta, datos) {
   return j;
 }
 
+/* ---------- conexion ----------
+   navigator.onLine solo dice si la placa de red esta prendida: el servidor prueba internet de verdad (/api/conexion).
+   Se vuelve a preguntar cada minuto (cada 15 s sin conexion) y cuando Windows avisa un cambio. Lo que necesita internet
+   lleva data-necesita-red: sin conexion queda gris y un toque solo muestra el aviso. Los demas escuchan el evento "conexion". */
+const conexion = { en: navigator.onLine, sabido: false, reloj: 0 };
+const enLinea = () => conexion.en;
+async function revisarConexion(forzar = false) {
+  clearTimeout(conexion.reloj);
+  let en = navigator.onLine;
+  if (en) {
+    try { en = (await api('/api/conexion' + (forzar ? '?forzar=1' : ''))).en_linea; }
+    catch { return; }   // el servidor se cerro: no hay nada que marcar
+  }
+  const cambio = conexion.sabido && en !== conexion.en, primera = !conexion.sabido;
+  Object.assign(conexion, { en, sabido: true });
+  document.body.classList.toggle('sin-conexion', !en);
+  conexion.reloj = setTimeout(revisarConexion, en ? 60000 : 15000);
+  if (cambio || (primera && !en)) dispatchEvent(new CustomEvent('conexion', { detail: { en, primera } }));
+}
+addEventListener('online', () => revisarConexion(true));
+addEventListener('offline', () => revisarConexion(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarConexion(); });
+document.addEventListener('click', ev => {
+  if (conexion.en) return;
+  const b = ev.target.closest('[data-necesita-red]');
+  if (b) { ev.stopPropagation(); ev.preventDefault(); aviso(b.dataset.necesitaRed || 'Sin conexión: esto necesita internet. Vuelve solo cuando haya.'); }
+}, true);
+document.body.classList.toggle('sin-conexion', !navigator.onLine);
+revisarConexion();
+
 /* ---------- formato ---------- */
 const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });

@@ -33,9 +33,15 @@ function armarMarca() {
 armarMarca();
 mostrarModo(false);
 
+// una barra por disco: el del sistema y cada uno donde haya juegos (con un solo disco, como siempre)
+const unidadDe = j => { const m = /^([a-z]):/i.exec(j.instalacion || ''); return m ? m[1].toUpperCase() + ':' : '/'; };
 function pintarDisco(inst) {
-  const d = estado.disco;
-  if (!d) return;
+  const lista = estado.discos?.length ? estado.discos : (estado.disco ? [{ unidad: 'C:', ...estado.disco }] : []);
+  if (!lista.length) return;
+  const varios = lista.length > 1;
+  $('#disco').innerHTML = lista.map(d => barraDisco(d, varios ? inst.filter(j => unidadDe(j) === d.unidad) : inst, varios)).join('');
+}
+function barraDisco(d, inst, varios) {
   const usado = d.total - d.libre;
   const orden = [...inst].filter(j => j.bytes).sort((a, b) => b.bytes - a.bytes);
   const grandes = orden.slice(0, 6), resto = orden.slice(6);
@@ -50,10 +56,11 @@ function pintarDisco(inst) {
   const leyenda = grandes.map((j, i) => `<span><i style="background:${colores[i]}"></i>${esc(j.nombre)} ${peso(j.bytes)}</span>`).join('') +
     (restoB ? `<span><i style="background:#5a6fb0"></i>Otros ${resto.length} juegos ${peso(restoB)}</span>` : '') +
     `<span><i style="background:#2b3f72"></i>Todo lo demás</span>`;
-  $('#disco').innerHTML = `
-    <div class="disco-texto"><span>Los juegos ocupan <strong>${peso(enJuegos)}</strong> del disco C:</span><span><strong>${peso(d.libre)}</strong> libres de ${peso(d.total)}</span></div>
-    <div class="disco-barra" role="img" aria-label="Juegos ${peso(enJuegos)}, libres ${peso(d.libre)} de ${peso(d.total)}">${segs.join('')}</div>
-    <div class="disco-leyenda">${leyenda}</div>`;
+  const nombre = d.unidad === '/' ? 'del disco' : `del disco ${esc(d.unidad)}`;
+  return `<div class="disco-uno${varios ? ' varios' : ''}">
+    <div class="disco-texto"><span>Los juegos ocupan <strong>${peso(enJuegos)}</strong> ${nombre}</span><span><strong>${peso(d.libre)}</strong> libres de ${peso(d.total)}</span></div>
+    <div class="disco-barra" role="img" aria-label="Disco ${esc(d.unidad)}: juegos ${peso(enJuegos)}, libres ${peso(d.libre)} de ${peso(d.total)}">${segs.join('')}</div>
+    <div class="disco-leyenda">${leyenda}</div></div>`;
 }
 
 function pintarSugerencias() {

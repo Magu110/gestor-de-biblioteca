@@ -43,7 +43,7 @@ async function cargarSpotify() {
     if (sub && !spo.estado.conectado) sub.textContent = `La búsqueda se abre ${estado.spotifyApp ? 'en la app de Spotify' : 'en Spotify, en el navegador'}.`;
   }
   // con permiso de reproducir, el reproductor se prepara al abrir la pestaña de Spotify (asi el primer tema arranca al toque)
-  if (spPuede() && navigator.onLine) spCargarSdk();
+  if (spPuede() && enLinea()) spCargarSdk();
 }
 document.addEventListener('submit', async ev => {
   if (!ev.target.matches('[data-spotify-client]')) return;

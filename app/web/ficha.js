@@ -164,7 +164,7 @@ function panelMods() {
   }).join('');
   const u = mods.find(MC_SECCIONES.find(s => s.id === sec).es);
   const cuerpo = !u ? '' : u.minecraft ? `<section class="bloque" id="mc-bloque"><div class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</div></section>` : bloqueMods(u);
-  return intro + `<div class="segmentos mc-secciones" role="tablist" aria-label="Qué ver">${tabs}</div>` + cuerpo + '<section class="bloque modrinth" id="modrinth"></section>';
+  return intro + `<div class="segmentos mc-secciones" role="tablist" aria-label="Qué ver">${tabs}</div>` + cuerpo + '<section class="bloque modrinth" id="modrinth" data-necesita-red="Sin conexión: Modrinth vuelve cuando haya internet. Tus mods se pueden activar y desactivar igual."></section>';
 }
 const MC_SECCIONES = [
   { id: 'mods', titulo: 'Mods', tipo: 'mod', es: u => u.minecraft },
@@ -345,11 +345,11 @@ async function instalarJuego(id, donde) {
 
 /* ---------- jugar o instalar ---------- */
 function botonJugar(j) {
-  if (j.instalado) return `<button class="boton grande" data-jugar="${j.id}"${j.abrir_directo
+  if (j.instalado) return `<button class="boton grande" data-jugar="${j.id}"${j.solo_en_linea ? ` data-necesita-red="Sin conexión: ${esc(j.nombre)} solo se juega en línea."` : ''}${j.abrir_directo
     ? ' title="Se abre directo, sin pasar por Steam, para que no lo actualice y no se rompan los mods. Las horas se leen de tus partidas."' : ''}>${icono('jugar')} Jugar</button>`;
   const t = j.solo_steam || (j.steam && j.tienda === 'steam') ? 'steam' : (j.tienda !== 'otra' ? j.tienda : '');
   const ayuda = t === 'steam' ? 'Abre la ventana de instalar de Steam' : t ? `Abre ${{ xbox: 'Microsoft Store', epic: 'la tienda de Epic', gog: 'la tienda de GOG' }[t]} para instalarlo` : 'Te pregunta desde qué tienda instalarlo';
-  return `<button class="boton grande azul" data-instalar="${j.id}"${t ? ` data-donde="${t}"` : ''} title="${ayuda}">${icono('bajar')} Instalar</button>`;
+  return `<button class="boton grande azul" data-instalar="${j.id}"${t ? ` data-donde="${t}"` : ''} data-necesita-red="Sin conexión: para instalar hace falta internet." title="${ayuda}">${icono('bajar')} Instalar</button>`;
 }
 
 async function ocultarJuego(ocultar) {
@@ -680,7 +680,7 @@ function pintarModrinth() {
       </div>
       <ul class="modrinth-lista" id="modrinth-lista"></ul>
       <div class="modrinth-pie" id="modrinth-pie"></div>
-      <p class="nota">Se baja directo a su carpeta. Lo de CurseForge: <button type="button" class="enlace" data-mr-curseforge>buscalo en el navegador</button> y arrastralo a la zona de soltar.</p>
+      <p class="nota">Se baja directo a su carpeta. Lo de CurseForge: <button type="button" class="enlace" data-mr-curseforge data-necesita-red>buscalo en el navegador</button> y arrastralo a la zona de soltar.</p>
     </div>`;
   if (abierto) { llenarCategorias(s.tipo); buscarModrinth(true); }
 }

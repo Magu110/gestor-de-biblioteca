@@ -415,7 +415,7 @@ function vistaLocal() {
         <span class="album-tapa">${d.tapa ? `<img src="${urlTapaDisco(d.id)}" alt="" loading="lazy">` : icono('nota')}</span>
         <span class="album-nombre">${esc(d.corto)}</span>
         <span class="album-origen">${d.juego ? `De ${esc(d.juego.nombre)}` : 'Banda sonora de Steam'}</span>
-        <button class="boton fantasma chico" data-bajar-musica="${d.id}">${icono('bajar')} Bajar con Steam</button>
+        <button class="boton fantasma chico" data-bajar-musica="${d.id}" data-necesita-red="Sin conexión: Steam la baja cuando vuelva internet.">${icono('bajar')} Bajar con Steam</button>
       </div>`).join('')}</div>` : ''}
     <h3 class="musica-seccion">Audios de la compu</h3>
     ${compu.length ? `<div class="albumes">${compu.filter(d => d.origen === 'sueltos').map(tarjetaAlbum).join('')}</div>` : ''}
@@ -485,7 +485,7 @@ function listaArranqueTodas() {
     const set = new Set(titulos.map(t => t.toLowerCase()));
     x.formatos[f].forEach((t, i) => { if (set.has(t.titulo.toLowerCase())) res.push({ id, f, i }); });
   }
-  return navigator.onLine ? res : res.filter(e => !esOnline(e.id));   // sin conexion, solo lo de la compu
+  return enLinea() ? res : res.filter(e => !esOnline(e.id));   // sin conexion, solo lo de la compu
 }
 function marcarArranque(id, titulo) {
   const m = marcasArranque();
@@ -632,14 +632,16 @@ function pintarSonando() {
 
 /* ---------- sin conexion: YouTube y Spotify quedan grises; solo la musica de la compu ---------- */
 function marcarConexion() {
-  const sin = !navigator.onLine;
-  document.body.classList.toggle('sin-conexion', sin);
+  const sin = !enLinea();
   $$('.fuente-youtube, .fuente-spotify, .fuente-chica').forEach(b => { b.toggleAttribute('aria-disabled', sin); if (sin) b.title = 'Sin conexión: solo la música de la compu'; });
 }
-addEventListener('online', () => { marcarConexion(); aviso('Volvió la conexión.'); });
-addEventListener('offline', () => { marcarConexion(); aviso('Sin conexión: YouTube y Spotify quedan en pausa hasta que vuelva.'); });
+addEventListener('conexion', ev => {
+  marcarConexion();
+  if (musicaAbierta()) pintarMusica($('#musica').dataset.vista);   // las listas de YouTube y Spotify aparecen o se van
+  if (!ev.detail.en && (rep.yt || rep.sp)) audio.pause();   // un tema de internet se cortaria solo: mejor en pausa
+});
 document.addEventListener('click', ev => {
-  if (!document.body.classList.contains('sin-conexion')) return;
+  if (enLinea()) return;
   const b = ev.target.closest('.fuente-youtube, .fuente-spotify, .fuente-chica, [data-buscar-en]');
   if (b) { ev.stopPropagation(); ev.preventDefault(); aviso('Sin conexión: por ahora, solo la música de la compu.'); }
 }, true);

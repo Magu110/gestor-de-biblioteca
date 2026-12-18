@@ -5,7 +5,7 @@
 async function cargar(refrescar = false, primera = false) {
   try {
     const d = await api('/api/juegos' + (refrescar ? '?refrescar=1' : ''));
-    Object.assign(estado, { juegos: d.juegos.filter(j => !j.oculto), ocultos: d.juegos.filter(j => j.oculto), cuentaSteam: d.cuenta_steam, disco: d.disco, sugerencias: d.sugerencias, midiendo: d.midiendo, opiniones: d.opiniones || {}, ajustes: d.ajustes || estado.ajustes });
+    Object.assign(estado, { juegos: d.juegos.filter(j => !j.oculto), ocultos: d.juegos.filter(j => j.oculto), cuentaSteam: d.cuenta_steam, disco: d.disco, discos: d.discos, sugerencias: d.sugerencias, midiendo: d.midiendo, opiniones: d.opiniones || {}, ajustes: d.ajustes || estado.ajustes });
     pintar(primera);
     cargarMusica();   // tambien al Actualizar: asi aparece la musica recien bajada
     if (d.supercarpeta?.aviso) aviso(d.supercarpeta.aviso, { ms: 6000 });
@@ -83,10 +83,11 @@ function tapa(j, i, extra = false) {
   else if (j.solo_steam) meta = [horas(j.minutos), j.ultima_vez ? `jugado ${haceCuanto(j.ultima_vez)}` : ''].filter(Boolean).join(', ') || 'En tu biblioteca de Steam';
   else meta = j.ultima_vez ? `Jugado ${haceCuanto(j.ultima_vez)}` : 'Partidas guardadas';
   const giro = ((i * 7) % 5) - 2;
-  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}">
+  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}"${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
     <button type="button" data-ficha="${j.id}" aria-label="${esc(j.nombre)}: ver ficha">
       ${imagenTapa(j, `data-tapa="${j.id}"`)}
       ${nMods ? `<span class="sello">${icono('caja')} Mods</span>` : ''}
+      ${j.solo_en_linea ? '<span class="sello sello-red">Solo en línea</span>' : ''}
       ${opinionDe(j.id)?.estrellas ? estrellas(opinionDe(j.id).estrellas, { clase: 'tapa-estrellas', todas: false }) : ''}
       <span class="tapa-nombre">${esc(j.nombre)}</span>
       <span class="tapa-meta">${meta}</span>
@@ -386,7 +387,7 @@ const res = { sel: 0, items: [], online: { q: '', yt: [], sp: null }, reloj: 0 }
 // YouTube y Spotify se buscan un rato despues de dejar de escribir (no en cada letra), y solo con conexion
 function buscarOnline(q) {
   clearTimeout(res.reloj);
-  if (q.length < 3 || !navigator.onLine || res.online.q === q) return;
+  if (q.length < 3 || !enLinea() || res.online.q === q) return;
   res.reloj = setTimeout(async () => {
     const conSp = spo.estado ? !!spo.estado.conectado : await api('/api/spotify').then(e => !!(spo.estado = e).conectado).catch(() => false);
     const [y, s] = await Promise.all([
@@ -428,8 +429,8 @@ function pintarResultados(mantener) {
     const img = r.x.tapa ? `<img src="${urlTapaDisco(r.x.id)}" alt="" loading="lazy">` : icono('nota');
     if (r.tipo === 'disco') return `${cab}<li data-k="${k}" role="option"><span class="res-img cuadrada">${img}</span><span><b>${esc(r.x.corto || r.x.nombre)}</b><small>Disco · ${Object.values(r.x.formatos)[0].length} temas · Enter para escuchar</small></span></li>`;
     return `${cab}<li data-k="${k}" role="option"><span class="res-img cuadrada">${img}</span><span><b>${esc(r.t.titulo)}</b><small>${esc(r.x.corto || r.x.nombre)}</small></span></li>`;
-  }).join('') + (res.online.q !== q && q.length >= 3 && navigator.onLine ? '<li class="res-vacio res-buscando">Buscando en YouTube y Spotify…</li>' : '')
-    : (q.length >= 3 && navigator.onLine && res.online.q !== q ? '<li class="res-vacio">Buscando también en YouTube y Spotify…</li>' : '<li class="res-vacio">Nada con ese nombre.</li>');
+  }).join('') + (res.online.q !== q && q.length >= 3 && enLinea() ? '<li class="res-vacio res-buscando">Buscando en YouTube y Spotify…</li>' : '')
+    : (q.length >= 3 && enLinea() && res.online.q !== q ? '<li class="res-vacio">Buscando también en YouTube y Spotify…</li>' : '<li class="res-vacio">Nada con ese nombre.</li>');
   ul.hidden = false; $('#buscar').setAttribute('aria-expanded', 'true'); marcarResultado();
 }
 function marcarResultado() {

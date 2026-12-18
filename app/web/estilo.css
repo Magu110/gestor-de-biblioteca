@@ -239,6 +239,7 @@ main { padding: 0 clamp(16px, 4vw, 48px) 80px; }
 .disco { margin: 28px 0 8px; }
 .disco-texto { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--tenue); font-size: 14px; margin-bottom: 8px; }
 .disco-texto strong { color: var(--texto); font-weight: 600; }
+.disco-uno.varios + .disco-uno.varios { margin-top: 18px; }   /* con juegos en mas de un disco, una barra por disco */
 .disco-barra {
   display: flex; height: 14px; border-radius: 999px; overflow: hidden;
   background: var(--noche-3);
@@ -1566,6 +1567,13 @@ body.yt-flotando #rep-mini { display: none; }   /* el video ocupa el lugar del d
 /* sin conexion */
 body.sin-conexion .fuente-youtube, body.sin-conexion .fuente-spotify, body.sin-conexion .fuente-chica { filter: grayscale(1); opacity: .45; cursor: not-allowed; }
 body.sin-conexion .fuente-youtube:hover, body.sin-conexion .fuente-spotify:hover { transform: none; }
+/* todo lo que necesita internet (instalar, Modrinth, Jugar de los juegos solo en linea...) y las tapas de esos juegos */
+body.sin-conexion [data-necesita-red] { filter: grayscale(1); opacity: .45; cursor: not-allowed; }
+body.sin-conexion [data-necesita-red] * { pointer-events: none; }
+body.sin-conexion .tapa[data-en-linea] img { filter: grayscale(1) brightness(.75); }
+body.sin-conexion .tapa[data-en-linea] .tapa-nombre, body.sin-conexion .tapa[data-en-linea] .tapa-meta { opacity: .55; }
+.sello-red { display: none; }
+body.sin-conexion .sello-red { display: inline-flex; left: auto; right: 8px; background: rgb(20 20 30 / .85); color: #ddd; }
 
 .spo-lista.cargando-lista { opacity: .6; pointer-events: none; }
 .spo-lista.cargando-lista img { animation: latido 1s ease-in-out infinite; }

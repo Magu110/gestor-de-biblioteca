@@ -148,7 +148,7 @@ document.addEventListener('click', async ev => {
     const r = await api('/api/modrinth/instalar', { proyecto: t.dataset.modrinth, tipo: mcSeccion().tipo, version: estado.mc.version });
     aviso(`Instalado: ${t.dataset.titulo} ${r.version}.`); await refrescarMods();
   });
-  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); aviso(r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…'); });
+  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))), { ms: enLinea() ? 4500 : 9000 }); });
   if ('cerrar' in t.dataset) return cerrarFicha();
   if (t.dataset.pestana) {
     const cambiar = () => { estado.pestana = t.dataset.pestana; pintarFicha(false); };
@@ -319,3 +319,22 @@ document.addEventListener('submit', ev => {
   ocupado(f.querySelector('button:not([type=button])'), () => configurar(f.dataset.form, valor));
 });
 $('#visor').addEventListener('close', () => { const v = $('#visor-video'); v.pause(); v.removeAttribute('src'); v.load(); });
+
+/* ---------- sin conexion: cada tienda tiene su modo sin conexion; Save Room abre el juego igual y avisa que esperar ---------- */
+function ayudaSinConexion(j) {
+  if (!j || j.abrir_directo) return '';
+  return {
+    steam: 'Sin conexión, Steam ofrece «Iniciar en modo sin conexión» si ya entraste antes en esta PC. Tus partidas en la nube se suben solas cuando vuelva internet.',
+    epic: 'Sin conexión, Epic deja jugar si abriste el juego al menos una vez con internet.',
+    xbox: 'Sin conexión, los juegos de Microsoft Store andan si esta PC es tu «dispositivo sin conexión» (Microsoft Store, Configuración, Permisos sin conexión).',
+    gog: 'Los juegos de GOG andan sin conexión.',
+  }[j.tienda] || '';
+}
+// al cortarse avisa; al volver, se pone al dia lo que quedo esperando (la lista, la ficha abierta, Modrinth y el reproductor de Spotify)
+addEventListener('conexion', ev => {
+  if (!ev.detail.en) return aviso('Sin conexión: lo que necesita internet queda en gris (YouTube, Spotify, Modrinth, instalar y los juegos solo en línea). El resto anda igual.', { ms: 7000 });
+  aviso('Volvió la conexión: todo anda de nuevo.');
+  cargar(false);
+  if (estado.ficha) recargarFicha().catch(() => {});
+  if (spo.estado?.reproducir && !window.Spotify) { sp.falla = null; $('#sp-sdk')?.remove(); spCargarSdk(); }   // si no pudo cargar sin internet, otra vez
+});
