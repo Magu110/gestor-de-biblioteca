@@ -46,6 +46,13 @@ $pth = Get-ChildItem $py -Filter 'python*._pth' | Select-Object -First 1
 Add-Content -LiteralPath $pth.FullName -Value '..\app'
 "Python $pyVersion listo"
 
+# 2b) lo opcional de requirements.txt (YouTube Music): en app\vendor, bajado para ese mismo Python y Windows de 64 bits
+$vendor = Join-Path $paquete 'app\vendor'
+$pyCorto = ($pyVersion -split '\.')[0..1] -join '.'
+python -m pip install --quiet --disable-pip-version-check --no-compile --target $vendor --python-version $pyCorto --platform win_amd64 --only-binary=:all: -r (Join-Path $aqui 'requirements.txt')
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo bajar lo de requirements.txt.' }
+"Librerias opcionales listas"
+
 # 3) compilar y armar el instalador
 Push-Location $tauri
 $extra = @()

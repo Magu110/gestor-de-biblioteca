@@ -366,6 +366,11 @@ async function recorrido(base) {
     await ev(`(irMusica('${v}'), true)`); await dormir(500);
     await paso('musica-' + v);
   }
+  // el interruptor de Reproductores stream: YouTube Music (sin cuenta en la prueba: los pasos para conectar) y de vuelta a Spotify
+  await clic('#musica [data-stream-cambiar]');
+  await esperar(`!!document.querySelector('#musica .fuente-titulo[data-fuente="ytmusic"]') && !document.querySelector('#spotify-cuenta .girar')`, 15000, 'youtube music');
+  await paso('musica-ytmusic');
+  await clic('#musica [data-stream-cambiar]'); await dormir(400);
   if (await ev(`(estado.musica || []).length > 0`)) {
     await ev(`(irMusica('disco', [...estado.musica].sort((a, b) => String(a.id).localeCompare(String(b.id)))[0].id), true)`); await dormir(500);
     await paso('musica-disco');

@@ -11,6 +11,9 @@ horas-extra.json
 conjuntos-minecraft.json
 *.anterior
 
+# librerias opcionales (requirements.txt), instaladas en app/vendor
+app/vendor/
+
 # Windows y Python
 desktop.ini
 Thumbs.db

@@ -1,0 +1,4 @@
+# Opcional: solo para YouTube Music con tu cuenta (el resto de Save Room usa solo Python).
+# Se instala en app/vendor:  python -m pip install --target app/vendor -r requirements.txt
+# El instalador de Windows ya la trae puesta.
+ytmusicapi>=1.10

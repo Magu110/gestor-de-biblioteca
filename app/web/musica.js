@@ -190,7 +190,8 @@ function barraMusica(vista) {
 }
 
 // "desde Música local" (o "desde Lista de fondo"): lleva a esa fuente
-const fuenteAhora = () => rep.yt ? `desde <button class="enlace" data-musica-ir="youtube">YouTube</button>`
+const fuenteAhora = () => rep.yt && discoPorId(rep.disco)?.ytm ? `desde <button class="enlace" data-ytm-ver>YouTube Music</button>`
+  : rep.yt ? `desde <button class="enlace" data-musica-ir="youtube">YouTube</button>`
   : rep.sp ? `desde <button class="enlace" data-musica-ir="spotify">Spotify</button>`
   : esFondo()
   ? `desde <button class="enlace" data-musica-ir="fondo">Lista de fondo</button>`
@@ -217,7 +218,7 @@ function vistaInicio() {
           <button class="icono-boton" data-rep="sig" aria-label="Tema siguiente" title="Tema siguiente">${icono('flecha')}</button>
           <button class="icono-boton redondo modo-azar" data-rep="azar" aria-pressed="${rep.azar}" title="${rep.azar ? 'Al azar: prendido' : 'Al azar'}" aria-label="Al azar">${icono('mezclar')}</button>
           <button class="icono-boton redondo parar-musica" data-rep="cerrar" title="Parar la música" aria-label="Parar la música">${icono('parar')}</button>
-          ${x.sp ? `<button class="boton fantasma" data-${x.spTipo ? `spo-abrir="${x.spTipo}/${x.id.slice(3)}"` : 'musica-ir="spotify"'}>${x.spTipo ? 'Ver la lista' : 'Ver en Spotify'}</button>` : x.yt ? `<button class="boton fantasma" data-musica-ir="youtube">Ver la búsqueda</button>` : `<button class="boton fantasma" data-disco="${x.id}">Ver el disco</button>`}
+          ${x.sp ? `<button class="boton fantasma" data-${x.spTipo ? `spo-abrir="${x.spTipo}/${x.id.slice(3)}"` : 'musica-ir="spotify"'}>${x.spTipo ? 'Ver la lista' : 'Ver en Spotify'}</button>` : x.ytm ? `<button class="boton fantasma" data-ytm-ver>Ver en YouTube Music</button>` : x.yt ? `<button class="boton fantasma" data-musica-ir="youtube">Ver la búsqueda</button>` : `<button class="boton fantasma" data-disco="${x.id}">Ver el disco</button>`}
           ${ytConVideo() ? `<label class="ahora-vol-h" title="Volumen: ${volumenActual()}%">${icono('volumen')}<input type="range" id="ahora-volumen" min="0" max="100" value="${volumenActual()}" style="--v:${volumenActual()}%" aria-label="Volumen"></label>` : ''}
         </div>
         <div class="ahora-avance">
@@ -253,9 +254,9 @@ function vistaInicio() {
       </button>
       <button class="fuente fuente-spotify${fuenteQueSuena() === 'spotify' ? ' sonando' : ''}" data-musica-ir="spotify" style="--c:${FUENTES.spotify.color}; --k:1">
         <span class="fuente-sonando">${EQ} Sonando</span>
-        <span class="fuente-arte"><span class="fuente-icono"><svg viewBox="4 4 16 16" aria-hidden="true"><path d="M6.4 9.6c3.9-1.3 8.2-.9 11.4 1.1" stroke-width="1.75"/><path d="M7.2 12.6c3.2-.9 6.6-.6 9.2 1" stroke-width="1.5"/><path d="M8 15.4c2.4-.6 4.9-.4 6.9.7" stroke-width="1.3"/></svg></span></span>
-        <span class="fuente-nombre">Spotify</span>
-        <span class="fuente-dato">Tus listas y álbumes, y buscar temas</span>
+        <span class="fuente-arte dos"><span class="fuente-icono"><svg viewBox="4 4 16 16" aria-hidden="true"><path d="M6.4 9.6c3.9-1.3 8.2-.9 11.4 1.1" stroke-width="1.75"/><path d="M7.2 12.6c3.2-.9 6.6-.6 9.2 1" stroke-width="1.5"/><path d="M8 15.4c2.4-.6 4.9-.4 6.9.7" stroke-width="1.3"/></svg></span><span class="fuente-icono ytm-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.6"/><path d="M10.3 9.3v5.4l4.5-2.7z"/></svg></span></span>
+        <span class="fuente-nombre">Reproductores stream</span>
+        <span class="fuente-dato">Spotify o YouTube Music: tus listas y álbumes, y buscar temas</span>
       </button>
       <button class="fuente fuente-youtube${fuenteQueSuena() === 'youtube' ? ' sonando' : ''}" data-musica-ir="youtube" style="--c:${FUENTES.youtube.color}; --k:2">
         <span class="fuente-sonando">${EQ} Sonando</span>
@@ -426,18 +427,20 @@ function vistaLocal() {
 }
 
 function vistaBuscar(donde) {
-  const f = FUENTES[donde];
+  const st = donde === 'spotify' ? stream.fuente : donde;   // "spotify" es el apartado de streaming: Spotify o YouTube Music
+  const f = donde === 'spotify' ? STREAM[st] : FUENTES[donde];
   const dondeAbre = donde === 'spotify' ? (estado.spotifyApp ? 'en la app de Spotify' : 'en Spotify, en el navegador') : 'acá mismo';
   const vistos = new Set();   // "Call of Duty ... - Multiplayer" y el juego son la misma musica
   const juegos = [...estado.juegos].filter(j => j.instalado || j.minutos > 60)
     .sort((a, b) => (b.ultima_vez || 0) - (a.ultima_vez || 0))
     .map(j => ({ ...j, nombre: j.nombre.replace(/\s*[-:]\s*(Multiplayer|Multijugador)$/i, '') }))
     .filter(j => { const k = j.nombre.toLowerCase().replace(/[^a-z0-9]/g, ''); return !vistos.has(k) && vistos.add(k); }).slice(0, 14);
+  const titulo = `<h2 class="musica-h fuente-titulo" data-fuente="${st}"><span class="ft-ico" aria-hidden="true">${st === 'spotify' ? '<i></i><i></i><i></i><i></i>' : '<b></b>'}</span><span class="ft-texto">${f.nombre}</span></h2>`;
   return `<div class="buscar-cabeza" style="--c:${f.color}">
-      <h2 class="musica-h fuente-titulo" data-fuente="${donde}"><span class="ft-ico" aria-hidden="true">${donde === 'spotify' ? '<i></i><i></i><i></i><i></i>' : '<b></b>'}</span><span class="ft-texto">${f.nombre}</span></h2>
-      <p class="musica-sub">${donde === 'youtube' ? 'Los resultados y el video se ven acá mismo, sin cuenta. Al darle play se pausa tu música.' : spo.estado && !spo.estado.conectado ? `La búsqueda se abre ${dondeAbre}.` : 'Temas, álbumes y listas, acá mismo. Tocá uno para escucharlo o entrar.'}</p>
+      ${donde === 'spotify' ? `<div class="stream-cabeza">${interruptorStream()}${titulo}</div>` : titulo}
+      <p class="musica-sub">${donde === 'youtube' ? 'Los resultados y el video se ven acá mismo, sin cuenta. Al darle play se pausa tu música.' : st === 'ytmusic' ? 'Temas, álbumes y listas de YouTube Music, acá mismo. Suenan con el reproductor de YouTube.' : spo.estado && !spo.estado.conectado ? `La búsqueda se abre ${dondeAbre}.` : 'Temas, álbumes y listas, acá mismo. Tocá uno para escucharlo o entrar.'}</p>
       <form class="buscar-musica" data-buscar-musica="${donde}" role="search">
-        <input name="q" type="search" placeholder="Un juego, un tema, un compositor" aria-label="Qué buscar en ${f.nombre}" autocomplete="off" value="${esc(donde === 'youtube' ? yt.q : spb.q)}">
+        <input name="q" type="search" placeholder="Un juego, un tema, un compositor" aria-label="Qué buscar en ${f.nombre}" autocomplete="off" value="${esc(donde === 'youtube' ? yt.q : st === 'ytmusic' ? ytm.q : spb.q)}">
         <button class="boton">Buscar en ${f.nombre}</button>
       </form>
     </div>
@@ -647,7 +650,8 @@ document.addEventListener('click', ev => {
 }, true);
 marcarConexion();
 
-function fuenteQueSuena() { return rep.disco ? (rep.yt ? 'youtube' : rep.sp ? 'spotify' : 'local') : null; }
+// la tarjeta "Reproductores stream" (fuente-spotify) tambien suena con YouTube Music
+function fuenteQueSuena() { return rep.disco ? (rep.yt ? (discoPorId(rep.disco)?.ytm ? 'spotify' : 'youtube') : rep.sp ? 'spotify' : 'local') : null; }
 
 // ---------- el amanecer tambien para YouTube y Spotify: lo marcado suena al abrir (con conexion) ----------
 // Los discos de internet marcados se guardan aparte (localStorage.discosAlba): la lista de los ultimos 6 se va renovando.

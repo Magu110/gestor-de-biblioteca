@@ -4,6 +4,7 @@
 /* ---------- Spotify con tu cuenta: tus listas y lo ultimo que escuchaste, con el reproductor de Spotify incrustado ---------- */
 const spo = { estado: null, datos: null, embed: null, cargando: false };
 function spotifyCuenta() {
+  if (typeof esYtm === 'function' && esYtm()) return ytmCuenta();   // el interruptor de "Reproductores stream"
   const e = spo.estado;
   if (!e) { cargarSpotify(); return `<div class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</div>`; }
   if (!e.configurado) return `<div class="spo-pasos">
@@ -40,7 +41,7 @@ async function cargarSpotify() {
     spo.cargando = false;
     const el = $('#spotify-cuenta'); if (el) el.innerHTML = spotifyCuenta();
     const sub = $('#musica[data-vista="spotify"] .buscar-cabeza .musica-sub');
-    if (sub && !spo.estado.conectado) sub.textContent = `La búsqueda se abre ${estado.spotifyApp ? 'en la app de Spotify' : 'en Spotify, en el navegador'}.`;
+    if (sub && !spo.estado.conectado && !esYtm()) sub.textContent = `La búsqueda se abre ${estado.spotifyApp ? 'en la app de Spotify' : 'en Spotify, en el navegador'}.`;
   }
   // con permiso de reproducir, el reproductor se prepara al abrir la pestaña de Spotify (asi el primer tema arranca al toque)
   if (spPuede() && enLinea()) spCargarSdk();
@@ -282,6 +283,7 @@ function spoRecientes() {
     ${r.length > 5 ? `<button class="boton fantasma chico spo-mas" data-spo-mas-rec>${spf.todosRec ? 'Mostrar menos' : `Ver más (${r.length})`}</button>` : ''}`;
 }
 function spoResultados() {
+  if (typeof esYtm === 'function' && esYtm()) return ytmResultados();
   if (spb.cargando) return GIRANDO();
   const r = spb.res; if (!r) return '';
   if (!r.temas.length && !r.albumes.length && !r.listas.length) return `<p class="vacio-mods">Sin resultados para «${esc(spb.q)}».</p>`;

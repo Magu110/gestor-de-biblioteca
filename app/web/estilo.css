@@ -2527,3 +2527,31 @@ body.modo-tv.con-mando :focus-visible { outline-width: 4px; }
 
 /* ---------- ficha: ¿cuanto dura? ---------- */
 .enlace-chico { border: 0; background: none; padding: 0; color: var(--acento); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Reproductores stream: Spotify o YouTube Music ---------- */
+.fuente-arte.dos { display: flex; align-items: center; }
+.fuente-arte.dos .fuente-icono { width: 74px; height: 74px; flex: none; }
+.fuente-arte.dos .fuente-icono svg { width: 50px; height: 50px; }
+.fuente-arte.dos .ytm-ico { margin-left: -16px; background: #ff0033; box-shadow: 0 0 0 4px #0c1430; }
+.fuente-spotify .ytm-ico svg { width: 46px; height: 46px; fill: none; stroke: #fff; stroke-width: 1.7; }
+.fuente-spotify .ytm-ico svg path { fill: #fff; stroke: none; }
+.stream-cabeza { display: flex; align-items: center; gap: 16px; }
+.stream-cabeza .fuente-titulo { margin: 0; }
+.stream-switch { position: relative; flex: none; width: 30px; height: 56px; margin-bottom: 12px; padding: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--linea); background: rgb(255 255 255 / .05); transition: border-color .2s, background .2s; }
+.stream-switch:hover { border-color: var(--c); background: rgb(255 255 255 / .09); }
+.stream-switch i { position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: #1ed760; box-shadow: 0 2px 8px -2px #1ed760;
+  transition: transform .35s var(--ease), background .3s, box-shadow .3s; }
+.stream-switch[aria-checked="true"] i { transform: translateY(26px); background: #ff2d55; box-shadow: 0 2px 8px -2px #ff2d55; }
+.stream-switch:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.fuente-titulo[data-fuente="ytmusic"] .ft-ico { border-radius: 50%; background: #ff0033; }
+.fuente-titulo[data-fuente="ytmusic"] .ft-ico b { display: grid; place-items: center; width: 26px; height: 26px; border: 2.5px solid #fff; border-radius: 50%; box-sizing: border-box; }
+.fuente-titulo[data-fuente="ytmusic"] .ft-ico b::after { content: ""; margin-left: 3px; border-left: 9px solid #fff; border-top: 5.5px solid transparent; border-bottom: 5.5px solid transparent; }
+.fuente-titulo[data-fuente="ytmusic"]::after { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ff0033, #ff2d55 40%, transparent); }
+.ytm-conectar { display: grid; gap: 8px; margin: 8px 0 12px; }
+.ytm-conectar textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--linea); background: rgb(255 255 255 / .04); color: inherit; font: 12px ui-monospace, Consolas, monospace; resize: vertical; }
+.ytm-conectar button { justify-self: start; background: #ff2d55; color: #fff; }
+.ytm-conectar button:hover { background: #ff4a6b; }
+.ytm-cmd { padding: 10px 12px; border-radius: 8px; background: rgb(255 255 255 / .05); font-size: 12px; overflow-x: auto; }
+.spo-pasos kbd { padding: 0 5px; border: 1px solid var(--linea); border-radius: 4px; font: 600 12px var(--f-texto); }
+@media (prefers-reduced-motion: reduce) { .stream-switch i { transition: none; } }

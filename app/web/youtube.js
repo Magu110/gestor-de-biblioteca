@@ -26,6 +26,7 @@ async function buscarMusica(donde, q) {
   q = (q || '').trim();
   if (!q) return aviso('Escribí qué buscar.', { error: true });
   if (donde === 'youtube') return buscarYouTube(q);
+  if (donde === 'spotify' && esYtm()) return enLinea() ? buscarYtm(q) : aviso('Sin conexión: YouTube Music necesita internet.');
   if (donde === 'spotify' && enLinea() && (spo.estado ? spo.estado.conectado : await api('/api/spotify').then(e => (spo.estado = e).conectado).catch(() => false))) return buscarSpotify(q);
   try {
     const r = await api('/api/buscar-musica', { donde, q });

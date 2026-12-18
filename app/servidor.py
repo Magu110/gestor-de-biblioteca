@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import sesiones, espacio, datos_personales
+import sesiones, espacio, datos_personales, ytmusica
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
 
 PUERTO = 47820
@@ -974,6 +974,17 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, spotify.album(q.get('id', '')))
             if ruta == '/api/spotify/buscar':
                 return self._enviar(200, spotify.buscar(q.get('q', '')))
+            # YouTube Music con tu cuenta (en el apartado de Spotify, con el interruptor)
+            if ruta == '/api/ytmusic':
+                return self._enviar(200, ytmusica.estado())
+            if ruta == '/api/ytmusic/datos':
+                return self._enviar(200, ytmusica.datos(q.get('forzar') == '1'))
+            if ruta == '/api/ytmusic/lista':
+                return self._enviar(200, ytmusica.lista(q.get('id', '')))
+            if ruta == '/api/ytmusic/album':
+                return self._enviar(200, ytmusica.album(q.get('id', '')))
+            if ruta == '/api/ytmusic/buscar':
+                return self._enviar(200, ytmusica.buscar(q.get('q', '')))
             if ruta == '/api/youtube/capitulos':
                 return self._enviar(200, {'capitulos': youtube.capitulos(q.get('v', ''))})
             if ruta == '/api/ventana':
@@ -1178,6 +1189,10 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/spotify/salir':
                 spotify.salir()
                 return self._enviar(200, spotify.estado())
+            if ruta == '/api/ytmusic/conectar':
+                return self._enviar(200, ytmusica.conectar(d.get('encabezados')))
+            if ruta == '/api/ytmusic/salir':
+                return self._enviar(200, ytmusica.salir())
             if ruta == '/api/fondos/borrar':
                 fondos.borrar(d['id'])
                 return self._enviar(200, {'ok': True})
