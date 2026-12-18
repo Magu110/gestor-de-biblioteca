@@ -6,6 +6,7 @@ $('#destacado').innerHTML = `<div class="cargando">Buscando tus juegos…</div>`
 cargar(false, true).then(() => {
   const [id, pestana] = decodeURIComponent(location.hash.slice(1)).split('/');   // ej. #minecraft/mods
   if (id) abrirFicha(id, pestana || 'resumen');
+  else if (!localStorage.bienvenidaVista) setTimeout(abrirBienvenida, MENOS_MOVIMIENTO ? 300 : 3400);   // despues de la apertura
 });
 
 // la apertura: una animacion corta (2,2 s) la primera vez que se abre la app en la sesion. Termina con el logo

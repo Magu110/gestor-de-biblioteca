@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import sesiones, espacio
+import sesiones, espacio, datos_personales
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
 
 PUERTO = 47820
@@ -271,11 +271,29 @@ def _al_empezar(j):
     pausar_fondo_para_jugar(j['id'])
 
 
+# lo que paso al cerrar cada juego, para el resumen de la pagina ("Jugaste 1 h 20 min a X · partida respaldada")
+_terminadas = {'n': 0, 'lista': []}
+
+
+def terminadas_desde(n):
+    return [x for x in _terminadas['lista'] if x['n'] > n]
+
+
+def _anotar_terminada(j, minutos, respaldo):
+    _terminadas['n'] += 1
+    total = (sesiones.totales().get(j['id']) or {}).get('minutos')
+    _terminadas['lista'] = (_terminadas['lista'] + [{'n': _terminadas['n'], 'id': j['id'], 'nombre': j['nombre'], 'minutos': minutos,
+                                                    'respaldo': respaldo, 'total': total, 'cuando': int(time.time())}])[-10:]
+
+
 def _al_terminar(j, minutos):
     if not sesiones.jugando():
         reanudar_fondo()
     if not minutos:
-        return
+        return _anotar_terminada(j, 0, False)
+    if minutos >= 10 and (personal.estados().get(j['id']) or {}).get('estado') == 'pendiente':
+        personal.guardar_estado(j['id'], 'en-curso')
+    respaldo = False
     respaldos.anotar(j['nombre'], 'sesión de juego', f'{minutos} min')
     _estado['t'] = 0   # la proxima vez que la pagina pide la lista, salen las horas nuevas
     juego = next((x for x in _estado['juegos'] if x['id'] == j['id']), None)
@@ -283,14 +301,31 @@ def _al_terminar(j, minutos):
     if juego and juego.get('partidas') and minutos >= a.get('respaldoAlCerrarMinutos', 5):
         try:
             respaldos.respaldar_partidas(juego['nombre'], juego['partidas'], 'al cerrar')
+            respaldo = True
             respaldos.limpiar_automaticos(juego['nombre'], a.get('respaldosAutomaticos', 10))
         except Exception as e:
             log(f'respaldo al cerrar ({juego["nombre"]}): {e}')
+    _anotar_terminada(j, minutos, respaldo)
 
 
 def _cada_vuelta():
     if _fondo_juego['por'] == 'abriendo' and time.time() - _fondo_juego['desde'] > ESPERA_JUEGO:
         reanudar_fondo('abriendo')
+
+
+def bienvenida():
+    """Lo que muestra el primer arranque: las carpetas que usa Save Room y los programas que encontro."""
+    def carpeta(r):
+        return {'ruta': r, 'existe': os.path.isdir(r)}
+    return {
+        'respaldos': carpeta(respaldos.RAIZ),
+        'musica': carpeta(musica.MUSICA),
+        'datos': carpeta(os.path.join(detector.ADMIN, 'datos')),
+        'steam': os.path.isdir(steam.STEAM) if steam.STEAM else False,
+        'fondos': fondos.hay(),
+        'nvidia': bool(detector.nvidia.juegos()),
+        'discos': [u.rstrip(os.sep) for u in plataforma.unidades_locales()],
+    }
 
 
 # ---------- version: avisa si en GitHub hay una mas nueva ----------
@@ -322,13 +357,59 @@ def version_nueva():
             req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases/latest', headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'save-room'})
             with urllib.request.urlopen(req, timeout=6) as r:
                 d = json.load(r)
-            _version['ultima'] = {'version': (d.get('tag_name') or '').lstrip('v'), 'url': d.get('html_url'), 'notas': (d.get('body') or '')[:4000]}
+            exe = next((a for a in d.get('assets') or [] if str(a.get('name', '')).lower().endswith('-setup.exe')), None)
+            _version['ultima'] = {'version': (d.get('tag_name') or '').lstrip('v'), 'url': d.get('html_url'), 'notas': (d.get('body') or '')[:4000],
+                                  'instalador': exe and exe.get('browser_download_url'), 'bytes': exe and exe.get('size')}
         except Exception as e:
             log(f'version nueva: {e}')
     actual, u = version_actual(), _version['ultima']
     num = lambda v: tuple(int(x) for x in re.findall(r'\d+', v or '')[:3])
     hay = bool(actual and u and u['version'] and num(u['version']) > num(actual))
-    return {'actual': actual, 'ultima': u and u['version'], 'url': u and u['url'], 'notas': u and u['notas'], 'hay': hay}
+    return {'actual': actual, 'ultima': u and u['version'], 'url': u and u['url'], 'notas': u and u['notas'], 'hay': hay,
+            'puede_instalar': bool(hay and instalada() and u.get('instalador'))}
+
+
+def instalada():
+    """La copia instalada (con el instalador) trae app/VERSION; la del codigo, no: esa se pone al dia con git."""
+    return os.path.isfile(os.path.join(AQUI, 'VERSION'))
+
+
+_bajando = {'estado': None, 'hecho': 0, 'total': 0, 'error': None}
+
+
+def bajar_e_instalar():
+    """Baja el instalador de la version nueva (de GitHub, del repo de Save Room) y lo abre: el instalador pregunta
+    y cierra Save Room para reemplazarlo. Corre en un hilo; la pagina sigue el avance con /api/version/avance."""
+    import urllib.request, tempfile
+    u = _version['ultima'] or {}
+    url = u.get('instalador') or ''
+    if not url.startswith(f'https://github.com/{REPO}/releases/download/'):
+        raise ValueError('No encontré el instalador de la versión nueva.')
+    if _bajando['estado'] == 'bajando':
+        return
+    _bajando.update(estado='bajando', hecho=0, total=u.get('bytes') or 0, error=None)
+
+    def trabajo():
+        destino = os.path.join(tempfile.gettempdir(), os.path.basename(url))
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'save-room'})
+            with urllib.request.urlopen(req, timeout=30) as r, open(destino + '.part', 'wb') as f:
+                _bajando['total'] = int(r.headers.get('Content-Length') or _bajando['total'] or 0)
+                while True:
+                    b = r.read(1 << 18)
+                    if not b:
+                        break
+                    f.write(b); _bajando['hecho'] += len(b)
+            if _bajando['total'] and _bajando['hecho'] != _bajando['total']:
+                raise IOError('La descarga quedó incompleta.')
+            os.replace(destino + '.part', destino)
+            log(f'version nueva bajada: {destino}')
+            _bajando['estado'] = 'listo'
+            plataforma.abrir(destino)
+        except Exception as e:
+            log(f'bajar version nueva: {e!r}')
+            _bajando.update(estado='error', error=str(e))
+    threading.Thread(target=trabajo, daemon=True).start()
 
 
 def abrir_juego(j):
@@ -863,6 +944,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, version_nueva())
             if ruta == '/api/espacio':
                 return self._enviar(200, espacio.listar(juegos()))
+            if ruta == '/api/bienvenida':   # el primer arranque: donde guarda cada cosa y que encontro
+                return self._enviar(200, bienvenida())
             if ruta == '/api/conexion':   # navigator.onLine solo mira la placa de red: esto prueba internet de verdad
                 return self._enviar(200, {'en_linea': en_linea(q.get('forzar') == '1')})
             if ruta == '/api/musica':
@@ -875,7 +958,7 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, {'juegos': lista, 'midiendo': _estado['midiendo'], 'disco': disco(), 'discos': discos(lista),
                                           'sugerencias': _estado['sugerencias'], 'actualizado': _estado['t'],
                                           'supercarpeta': {'trabajando': _super['trabajando'], 'aviso': aviso},
-                                          'opiniones': personal.opiniones(), 'ajustes': personal.ajustes(),
+                                          'opiniones': personal.opiniones(), 'estados': personal.estados(), 'ajustes': personal.ajustes(),
                                           'cuenta_steam': steam.cuentas().get(detector.CUENTA['id'] or '', {}).get('nombre')})
             if ruta == '/api/juego':
                 return self._enviar(200, detalle(buscar(q.get('id', ''))))
@@ -897,6 +980,13 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, {'instalada': bool(app_instalada())})
             if ruta == '/api/youtube':
                 return self._enviar(200, {'resultados': youtube.buscar(q.get('q', ''))})
+            if ruta == '/api/capturas/todas':   # la galeria: las de todos los juegos juntas, de la mas nueva a la mas vieja
+                todas = []
+                for j in juegos():
+                    if j.get('capturas'):
+                        todas += [{'id': j['id'], 'nombre': j['nombre'], 'n': i, 'fecha': x['fecha']} for i, x in enumerate(personal.capturas(j)['imagenes'])]
+                todas.sort(key=lambda x: -x['fecha'])
+                return self._enviar(200, {'capturas': todas[:600], 'total': len(todas)})
             if ruta == '/api/fondos/capturas':   # en "Tuyos": las ultimas capturas de cada juego, para ponerlas de fondo
                 grupos = []
                 for j in juegos():
@@ -960,6 +1050,12 @@ class Manejador(BaseHTTPRequestHandler):
                     if os.path.exists(tmp):
                         os.remove(tmp)
                 return self._enviar(200, {'ok': True, 'id': fid})
+            if ruta == '/api/datos/importar':
+                if largo > 200 * 1024 ** 2:
+                    raise ValueError('Ese archivo es demasiado grande para ser una exportación de Save Room.')
+                r = datos_personales.importar(self.rfile.read(largo))
+                _estado['t'] = 0
+                return self._enviar(200, r)
             if ruta == '/api/subir':
                 if largo > 2 * 1024 ** 3:
                     raise ValueError('El archivo es demasiado grande.')
@@ -970,7 +1066,10 @@ class Manejador(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(largo) or b'{}') if largo else {}
             if ruta == '/api/latido':
                 _ultimo_latido[0] = time.time(); _hubo_pagina[0] = True; _adios[0] = 0
-                return self._enviar(200, {'jugando': sesiones.jugando()})
+                if d.get('mirar'):
+                    sesiones.despertar()
+                return self._enviar(200, {'jugando': sesiones.jugando(), 'terminadas': terminadas_desde(int(d.get('desde') or 0)),
+                                          'ultima': _terminadas['n']})
             if ruta == '/api/cerrar':
                 threading.Timer(0.5, lambda: os._exit(0)).start()
                 return self._enviar(200, {})
@@ -979,7 +1078,21 @@ class Manejador(BaseHTTPRequestHandler):
                 hizo = respaldo_antes_de_jugar(j)
                 pausar_fondo_para_jugar('abriendo')
                 abrir_juego(j)
-                return self._enviar(200, {'ok': True, 'respaldo': hizo})
+                b = plataforma.bateria()
+                return self._enviar(200, {'ok': True, 'respaldo': hizo, 'bateria': b if b and not b['enchufada'] else None})
+            if ruta == '/api/version/instalar':   # baja el instalador nuevo y lo abre
+                bajar_e_instalar()
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/version/avance':
+                return self._enviar(200, dict(_bajando))
+            if ruta == '/api/datos/exportar':
+                r = datos_personales.exportar()
+                plataforma.mostrar_en_carpeta(r['ruta'], True)
+                return self._enviar(200, r)
+            if ruta == '/api/hltb':   # cuanto dura: la busqueda del juego en HowLongToBeat, en tu navegador
+                j = buscar(d['id'])
+                webbrowser.open('https://howlongtobeat.com/?q=' + urllib.parse.quote(j['nombre']))
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/version/abrir':   # las notas de la version nueva, en GitHub
                 u = _version['ultima']
                 if not u or not str(u.get('url', '')).startswith(f'https://github.com/{REPO}/'):
@@ -1151,6 +1264,9 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/opinion':
                 j = buscar(d['id'])
                 return self._enviar(200, {'ok': True, 'opinion': personal.guardar_opinion(j['id'], d.get('texto'), d.get('estrellas'))})
+            if ruta == '/api/estado-juego':   # para jugar, en curso, terminado o lo dejaste (vacio lo saca)
+                j = buscar(d['id'])
+                return self._enviar(200, {'ok': True, 'estado': personal.guardar_estado(j['id'], d.get('estado') or '')})
             if ruta == '/api/sugerencia':
                 if d['accion'] == 'aceptar':
                     detector.agregar_partida(d['nombre'], d['ruta'])

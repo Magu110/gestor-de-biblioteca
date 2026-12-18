@@ -5,7 +5,7 @@
 async function cargar(refrescar = false, primera = false) {
   try {
     const d = await api('/api/juegos' + (refrescar ? '?refrescar=1' : ''));
-    Object.assign(estado, { juegos: d.juegos.filter(j => !j.oculto), ocultos: d.juegos.filter(j => j.oculto), cuentaSteam: d.cuenta_steam, disco: d.disco, discos: d.discos, sugerencias: d.sugerencias, midiendo: d.midiendo, opiniones: d.opiniones || {}, ajustes: d.ajustes || estado.ajustes });
+    Object.assign(estado, { juegos: d.juegos.filter(j => !j.oculto), ocultos: d.juegos.filter(j => j.oculto), cuentaSteam: d.cuenta_steam, disco: d.disco, discos: d.discos, sugerencias: d.sugerencias, midiendo: d.midiendo, opiniones: d.opiniones || {}, estados: d.estados || {}, ajustes: d.ajustes || estado.ajustes });
     pintar(primera);
     cargarMusica();   // tambien al Actualizar: asi aparece la musica recien bajada
     if (d.supercarpeta?.aviso) aviso(d.supercarpeta.aviso, { ms: 6000 });
@@ -21,6 +21,11 @@ const ORDENES = { ultima: (a, b) => (b.ultima_vez || 0) - (a.ultima_vez || 0), h
   peso: (a, b) => (b.bytes || b.bytes_restos || 0) - (a.bytes || a.bytes_restos || 0), nombre: (a, b) => a.nombre.localeCompare(b.nombre) };
 estado.orden = ORDENES[localStorage.ordenEstante] ? localStorage.ordenEstante : 'ultima';
 estado.filtro = 'todos';   // siempre arranca mostrando todos
+estado.tienda = '';        // tienda y estado tambien arrancan en "todas"
+estado.estadoJ = '';
+// el estado de cada juego (lo elegis en su ficha): para jugar, en curso, terminado o lo dejaste
+const ESTADOS_JUEGO = { pendiente: 'Para jugar', 'en-curso': 'En curso', terminado: 'Terminado', abandonado: 'Lo dejé' };
+const estadoDe = id => estado.estados?.[id]?.estado || '';
 function reacomodar() {   // al cambiar filtro u orden, los estantes se reacomodan con una entrada suave
   if (MENOS_MOVIMIENTO) return;
   const m = document.querySelector('main'); m.classList.remove('reacomodar'); void m.offsetWidth; m.classList.add('reacomodar');
@@ -29,6 +34,8 @@ function reacomodar() {   // al cambiar filtro u orden, los estantes se reacomod
 const ordenar = l => l.sort((a, b) => ORDENES[estado.orden](a, b) || a.nombre.localeCompare(b.nombre));
 const HACE_MUCHO = 90 * 86400;   // "sin jugar hace mucho": mas de 3 meses
 function pasaFiltro(li) {
+  if (estado.tienda && li.dataset.tienda !== estado.tienda) return false;
+  if (estado.estadoJ && (li.dataset.estado || 'sin') !== estado.estadoJ) return false;
   const f = estado.filtro;
   if (f === 'mods') return li.dataset.mods === '1';
   if (f === 'olvidados') return Date.now() / 1000 - (+li.dataset.ultima || 0) > HACE_MUCHO;
@@ -37,12 +44,19 @@ function pasaFiltro(li) {
 function pintarControlesEstante() {
   $$('[data-filtro-estante]').forEach(b => b.setAttribute('aria-pressed', b.dataset.filtroEstante === estado.filtro));
   $('#orden-estante').value = estado.orden;
+  // solo las tiendas que tienen algun juego
+  const hay = [...new Set(estado.juegos.map(j => j.tienda))].sort((a, b) => (TIENDAS[a] || a).localeCompare(TIENDAS[b] || b));
+  const sel = $('#tienda-estante');
+  sel.innerHTML = '<option value="">Todas</option>' + hay.map(t => `<option value="${esc(t)}">${esc(TIENDAS[t] || t)}</option>`).join('');
+  sel.value = hay.includes(estado.tienda) ? estado.tienda : (estado.tienda = '');
+  $('#estado-estante').value = estado.estadoJ;
 }
 
 function pintar(animar) {
   const inst = ordenar(estado.juegos.filter(j => j.instalado));
   const desi = ordenar(estado.juegos.filter(j => !j.instalado && !j.solo_steam));
   const antes = estado.juegos.filter(j => j.solo_steam).sort((a, b) => (b.minutos || 0) - (a.minutos || 0) || a.nombre.localeCompare(b.nombre));
+  const pend = ordenar(estado.juegos.filter(j => estadoDe(j.id) === 'pendiente'));
   document.body.classList.toggle('repartir', animar && !MENOS_MOVIMIENTO);
   ponerDestacados(inst);
   pintarDisco(inst);
@@ -53,6 +67,10 @@ function pintar(animar) {
   $('#d-desinstalados').textContent = `${desi.length} juegos. Sus partidas siguen guardadas: si los reinstalás, las encuentran solas.`;
 
   // solo se rehace lo que cambio: si no, mientras mide pesos se redibujaba todo cada 3,5 s y se perdian clics
+  // "Para jugar": los que marcaste en su ficha, instalados o no (tambien siguen en su estante de siempre)
+  $('#d-para-jugar').textContent = pend.length === 1 ? 'Uno que marcaste para jugar.' : `${pend.length} que marcaste para jugar.`;
+  poner($('#para-jugar'), pend.map((j, i) => tapa(j, i)).join(''));
+  $('#estante-para-jugar').dataset.vacio = pend.length ? '' : '1';
   poner($('#instalados'), inst.map((j, i) => tapa(j, i)).join(''));
   poner($('#desinstalados'), desi.map((j, i) => tapa(j, i + inst.length)).join(''));
   // "Jugaste antes": se ven los primeros 18; el resto aparece con el boton o al buscar
@@ -83,8 +101,10 @@ function tapa(j, i, extra = false) {
   else if (j.restos && j.bytes_restos > 10 * 2 ** 20) meta = `<span class="resto">Quedan restos: ${j.bytes_restos ? peso(j.bytes_restos) : '…'}</span>`;
   else if (j.solo_steam) meta = [horas(j.minutos), j.ultima_vez ? `jugado ${haceCuanto(j.ultima_vez)}` : ''].filter(Boolean).join(', ') || 'En tu biblioteca de Steam';
   else meta = j.ultima_vez ? `Jugado ${haceCuanto(j.ultima_vez)}` : 'Partidas guardadas';
+  const est = estadoDe(j.id);
+  if (est === 'terminado' || est === 'abandonado') meta = `<span class="meta-estado ${est}">${ESTADOS_JUEGO[est]}</span> · ${meta}`;
   const giro = ((i * 7) % 5) - 2;
-  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}" data-id="${j.id}"${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
+  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}" data-id="${j.id}" data-tienda="${esc(j.tienda)}"${est ? ` data-estado="${est}"` : ''}${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
     <button type="button" data-ficha="${j.id}" aria-label="${esc(j.nombre)}: ver ficha">
       ${imagenTapa(j, `data-tapa="${j.id}"`)}
       ${nMods ? `<span class="sello">${icono('caja')} Mods</span>` : ''}
@@ -355,6 +375,7 @@ function filtrar() {
   $$('.estante').forEach(s => {
     if (s.id === 'estante-ocultos') return;   // ese lo maneja su propio boton
     if (s.id === 'estante-numeros') { s.hidden = !estado.historico || !!q; return; }   // sin portadas: va con el modo historico
+    if (s.id === 'estante-para-jugar' && (s.dataset.vacio || estado.filtro === 'instalados')) { s.hidden = true; return; }
     s.hidden = q ? !$$('.tapa:not([hidden])', s).length : (estado.filtro === 'instalados' ? s.id !== 'estante-instalados' : !$$('.tapa:not([hidden])', s).length);
   });
 }

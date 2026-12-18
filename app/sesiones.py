@@ -16,6 +16,11 @@ GUARDAR_CADA = 300   # con una sesion abierta, se guarda cada 5 minutos: si Save
 _lock = threading.Lock()
 _activas = {}   # id del juego -> {'nombre', 'inicio', 'visto', 'pid'}
 _memo = {'firma': None, 'totales': {}}
+_despertador = threading.Event()   # la pagina puede pedir una mirada ya (al volver de jugar), sin esperar los 30 s
+
+
+def despertar():
+    _despertador.set()
 
 
 def _leer():
@@ -136,4 +141,5 @@ def vigilar(lista_juegos, al_empezar=None, al_terminar=None, cada_vuelta=None, l
         except Exception as e:
             if log:
                 log(f'sesiones: {e!r}')
-        time.sleep(INTERVALO)
+        _despertador.wait(INTERVALO)
+        _despertador.clear()

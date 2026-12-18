@@ -7,6 +7,7 @@
      Y (triangulo)             Jugar, con una ficha abierta
      Start / Menu              buscar
      LB / RB                   pestaña anterior / siguiente de la ficha
+     Select / View             prende o apaga el modo TV (todo mas grande, a pantalla completa)
      palanca derecha           desplazarse */
 'use strict';
 
@@ -79,6 +80,7 @@ function leerMando() {
   if (recien(1)) volver();
   if (recien(3)) $('#ficha:not([hidden]) [data-jugar]')?.click();
   if (recien(9)) { $('#buscar')?.focus(); document.body.classList.add('con-mando'); }
+  if (recien(8)) modoTV();
   if (recien(4) || recien(5)) {
     const tabs = [...document.querySelectorAll('#ficha:not([hidden]) [role="tab"]')].filter(visible);
     const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
@@ -88,7 +90,8 @@ function leerMando() {
   mando.antes = g.buttons.map(x => x.pressed);
 }
 addEventListener('gamepadconnected', ev => {
-  aviso(`Joystick conectado: ${ev.gamepad.id.replace(/\s*\(.*$/, '')}. Movete con la cruz, A elige y B vuelve.`);
+  aviso(`Joystick conectado: ${ev.gamepad.id.replace(/\s*\(.*$/, '')}. Movete con la cruz, A elige y B vuelve.`,
+    document.body.classList.contains('modo-tv') ? {} : { ms: 9000, accion: { texto: 'Modo TV', fn: () => modoTV(true) } });
   if (!mando.activo) { mando.activo = true; requestAnimationFrame(leerMando); }
 });
 addEventListener('gamepaddisconnected', () => {

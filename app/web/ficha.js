@@ -75,10 +75,12 @@ function pintarFicha(completa) {
             <span>Última vez <b>${esc(haceCuanto(j.ultima_vez))}</b></span>
             ${h ? `<span title="${{ partidas: 'Sumadas de tus partidas guardadas: la partida más avanzada de cada personaje', logs: 'Sumadas de los registros que deja Minecraft cada vez que lo abrís (los muy viejos ya se borraron: es lo mínimo)', gog: 'Las que cuenta GOG Galaxy', steam: 'Las que cuenta Steam' }[j.origen_horas] || ''}"><b>${h}</b> jugadas${{ partidas: ', según tus partidas', logs: ', según los registros', gog: ', según GOG' }[j.origen_horas] || ''}</span>` : ''}
             ${j.instalado && j.bytes ? `<span>Ocupa <b>${peso(j.bytes)}</b></span>` : ''}
+            <button type="button" class="enlace-chico" data-hltb="${j.id}" data-necesita-red="Sin conexión: HowLongToBeat necesita internet." title="Cuánto dura la historia y el 100 %, en HowLongToBeat">¿Cuánto dura?</button>
           </p>
           ${j.solo_steam ? `<p class="ficha-origen">No queda nada de este juego en la PC: las horas y la fecha salen de tu historial de Steam${estado.cuentaSteam ? ` (cuenta ${esc(estado.cuentaSteam)})` : ''}.</p>` : ''}
           <div class="opinion-cabeza" id="opinion-cabeza"></div>
           ${botonJugar(j)}
+          <div class="estado-juego" role="group" aria-label="Estado del juego" id="estado-juego">${botonesEstado(j)}</div>
           ${musicaDelJuego(j)}
         </div>
         <button class="icono-boton cerrar" data-cerrar aria-label="Cerrar ficha">${icono('cerrar')}</button>
@@ -343,6 +345,22 @@ async function instalarJuego(id, donde) {
   if (recordar) { await cargar(false); if (estado.ficha) await recargarFicha(); }
 }
 
+/* ---------- estado del juego: un toque lo marca, otro toque al mismo lo saca ---------- */
+function botonesEstado(j) {
+  const actual = estadoDe(j.id);
+  return Object.entries(ESTADOS_JUEGO).map(([k, t]) =>
+    `<button type="button" class="chip" data-estado-juego="${k}" data-id="${j.id}" aria-pressed="${actual === k}">${t}</button>`).join('');
+}
+async function marcarEstado(b) {
+  const id = b.dataset.id, nuevo = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.estadoJuego;
+  const r = await api('/api/estado-juego', { id, estado: nuevo });
+  estado.estados ||= {};
+  if (r.estado) estado.estados[id] = r.estado; else delete estado.estados[id];
+  const g = $('#estado-juego'); if (g) g.innerHTML = botonesEstado(juegoPorId(id));
+  pintar(false);
+  if (nuevo === 'pendiente') aviso('Anotado en «Para jugar».');
+}
+
 /* ---------- jugar o instalar ---------- */
 function botonJugar(j) {
   const act = j.instalado && j.actualizar ? `<button class="boton fantasma" data-steam-descargas data-necesita-red="Sin conexión: Steam actualiza cuando vuelva internet." title="${esc(TEXTO_ACTUALIZAR[j.actualizar])}">${icono('bajar')} ${j.actualizar === 'bajando' ? 'Actualizando…' : 'Actualizar en Steam'}</button>` : '';
@@ -440,7 +458,7 @@ function mostrarCaptura(i) {
   $('#visor-zoom').hidden = !!x.video;
   if (x.video) { vid.src = x.src || urlVideo(visor.id, x.n); vid.play().catch(() => {}); img.removeAttribute('src'); }
   else { img.src = x.src || urlCaptura(visor.id, x.n); vid.removeAttribute('src'); vid.load(); }
-  $('#visor-pie').innerHTML = `<span class="visor-fecha">${esc(fechaLarga(x.fecha))}</span>${n > 1 ? `<span class="visor-cuenta">${visor.i + 1} de ${n}</span>` : ''}`;
+  $('#visor-pie').innerHTML = `${x.nombre ? `<b class="visor-juego">${esc(x.nombre)}</b>` : ''}<span class="visor-fecha">${esc(fechaLarga(x.fecha))}</span>${n > 1 ? `<span class="visor-cuenta">${visor.i + 1} de ${n}</span>` : ''}`;
   despertarVisor();
   $$('.visor-paso').forEach(b => { b.hidden = n < 2; });
   zoomVisor(1);

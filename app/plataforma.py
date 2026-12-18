@@ -11,6 +11,30 @@ SIN_VENTANA = 0x08000000 if ES_WINDOWS else 0   # CREATE_NO_WINDOW: que no apare
 
 
 
+# ---------- bateria: para avisar al tocar Jugar si la notebook esta sin cargador ----------
+def bateria():
+    """{'enchufada': bool, 'porcentaje': int|None}, o None si no hay bateria (PC de escritorio) o no se sabe."""
+    if ES_WINDOWS:
+        import ctypes
+
+        class SPS(ctypes.Structure):
+            _fields_ = [('ACLineStatus', ctypes.c_ubyte), ('BatteryFlag', ctypes.c_ubyte), ('BatteryLifePercent', ctypes.c_ubyte),
+                        ('SystemStatusFlag', ctypes.c_ubyte), ('BatteryLifeTime', ctypes.c_ulong), ('BatteryFullLifeTime', ctypes.c_ulong)]
+        s = SPS()
+        if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)) or s.BatteryFlag & 128 or s.ACLineStatus == 255:
+            return None   # 128: sin bateria
+        return {'enchufada': s.ACLineStatus == 1, 'porcentaje': None if s.BatteryLifePercent == 255 else s.BatteryLifePercent}
+    base = '/sys/class/power_supply'
+    try:
+        bats = [d for d in os.listdir(base) if d.startswith('BAT')]
+        if not bats:
+            return None
+        leer = lambda d, a: open(os.path.join(base, d, a)).read().strip()
+        return {'enchufada': leer(bats[0], 'status') != 'Discharging', 'porcentaje': int(leer(bats[0], 'capacity'))}
+    except (OSError, ValueError):
+        return None
+
+
 # ---------- prioridad baja: para medir carpetas por detras sin calentar el disco ni frenar los juegos ----------
 def prioridad_baja():
     """Baja la prioridad del hilo actual. En Windows, el "modo de fondo" baja tambien la prioridad de disco

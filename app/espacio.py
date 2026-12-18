@@ -6,12 +6,16 @@ y nada se borra sin que lo pidas desde la pagina, con confirmacion.
 - Archivos temporales de descargas de Steam (steamapps\\temp), salvo los de una descarga en curso.
 - Respaldos automaticos viejos de mas (antes de jugar y al cerrar): quedan los ultimos N de cada juego.
 - Videos de capturas pesados (mas de 300 MB).
+- Aparte, como sugerencia: juegos instalados grandes que no abris hace meses. Esos no van a la Papelera: se
+  desinstalan desde su ficha, con su tienda (y antes se copian los mods).
 
 Mide por detras y sin apuro (prioridad baja de disco y pausas, como el peso de los juegos), y recuerda lo medido."""
 import os
 import detector, plataforma, steam, respaldos, personal
 
 VIDEO_PESADO = 300 * 2 ** 20
+OLVIDADO_BYTES = 5 * 2 ** 30   # sugerir desinstalar: mas de 5 GB...
+OLVIDADO_DIAS = 120            # ...y sin abrirlo hace 4 meses
 _permitidas = {}   # ruta (normcase) -> tipo: solo se libera lo que la ultima lista mostro
 
 
@@ -80,7 +84,12 @@ def listar(juegos):
     items.sort(key=lambda x: -x['bytes'])
     _permitidas.clear()
     _permitidas.update({os.path.normcase(i['ruta']): i['tipo'] for i in items})
-    return {'items': items, 'total': sum(i['bytes'] for i in items)}
+    import time
+    limite = time.time() - OLVIDADO_DIAS * 86400
+    olvidados = sorted(({'id': j['id'], 'nombre': j['nombre'], 'bytes': j['bytes'], 'ultima': j.get('ultima_vez') or 0, 'tienda': j.get('tienda')}
+                        for j in juegos if j.get('instalado') and (j.get('bytes') or 0) >= OLVIDADO_BYTES
+                        and 0 < (j.get('ultima_vez') or 0) < limite), key=lambda x: -x['bytes'])
+    return {'items': items, 'total': sum(i['bytes'] for i in items), 'olvidados': olvidados}
 
 
 def liberar(ruta):

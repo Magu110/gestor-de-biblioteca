@@ -1573,7 +1573,8 @@ body.sin-conexion [data-necesita-red] * { pointer-events: none; }
 body.sin-conexion .tapa[data-en-linea] img { filter: grayscale(1) brightness(.75); }
 body.sin-conexion .tapa[data-en-linea] .tapa-nombre, body.sin-conexion .tapa[data-en-linea] .tapa-meta { opacity: .55; }
 .sello-red { display: none; }
-body.sin-conexion .sello-red { display: inline-flex; left: auto; right: 8px; background: rgb(20 20 30 / .85); color: #ddd; }
+body.sin-conexion .sello-red { display: inline-flex; background: rgb(20 20 30 / .85); color: #ddd; }
+.sello:not(.sello-red, .sello-act, .sello-jugando) ~ .sello-red { top: 36px; }
 
 .spo-lista.cargando-lista { opacity: .6; pointer-events: none; }
 .spo-lista.cargando-lista img { animation: latido 1s ease-in-out infinite; }
@@ -1661,6 +1662,9 @@ body.sin-conexion .sello-red { display: inline-flex; left: auto; right: 8px; bac
 /* modo claro y oscuro al lado de Actualizar, con el mismo peso: dos botones redondos sin borde */
 #btn-claro { margin-left: auto; flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; }
 #btn-claro + #btn-actualizar { margin-left: 0; }
+/* la ayuda, discreta al lado del sol */
+#btn-ayuda { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; border-color: transparent; background: none; }
+#btn-ayuda svg { width: 18px; height: 18px; }
 .boton-barra:hover, .boton-barra:focus-visible { color: var(--texto); background: rgba(238, 243, 255, .07); }
 #btn-claro svg { width: 19px; height: 19px; }
 #btn-claro:hover .rayos { transform: rotate(45deg); }
@@ -1724,6 +1728,9 @@ body.sin-conexion .sello-red { display: inline-flex; left: auto; right: 8px; bac
   .barra #btn-claro, .barra #btn-actualizar { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px; }
   .barra #btn-actualizar { left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 40px); right: auto; }
   .barra #btn-claro { left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 78px); right: auto; }
+  .barra #btn-ayuda { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px;
+    left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 116px); right: auto; }
+  #btn-ayuda svg { width: 16px; height: 16px; }
   #btn-claro svg, #btn-actualizar svg { width: 17px; height: 17px; }
   /* las fichas (musica y juegos) arrancan debajo de la franja de Brave: asi sus botones no se chocan con los de Brave */
   .ficha { top: env(titlebar-area-height, 33px); }
@@ -2326,7 +2333,11 @@ html.tauri .ventana-botones #btn-claro svg { width: 15px; height: 15px; stroke: 
 html.tauri .ventana-botones #btn-claro svg .mitad { fill: currentColor; }
 html.tauri.claro .ventana-botones #btn-claro { color: #d9485f; background: color-mix(in srgb, #d9485f 12%, transparent); }
 html.tauri .ventana-sep { width: 1px; height: 16px; align-self: center; margin: 0 5px 0 4px; background: var(--linea); }
-html.tauri .barra { padding-right: calc(clamp(16px, 4vw, 48px) + 150px); }
+html.tauri .barra { padding-right: calc(clamp(16px, 4vw, 48px) + 182px); }
+html.tauri .ventana-botones #btn-ayuda { width: 28px; height: 28px; min-height: 0; margin: 0 2px 0 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  color: var(--tenue); background: none; transition: background .2s, color .2s; }
+html.tauri .ventana-botones #btn-ayuda:hover { color: var(--texto); background: rgb(238 243 255 / .08); }
+html.tauri .ventana-botones #btn-ayuda svg { width: 15px; height: 15px; }
 
 /* 17/12: modo historico, de un juego a otro: lo de adelante se desvanece desenfocandose y el fondo vuelve como un recuerdo (sepia que se va) */
 #destacado.hist > :not(.fondo):not(.rotacion) { transition: opacity .8s ease, filter .8s ease, transform .8s ease; }
@@ -2386,7 +2397,11 @@ body:has(.reproductor.con-video:not([hidden])) .avisos { bottom: 22px; }
 @container (max-width: 340px) { .reproductor.con-video #rep-volumen { display: none; } .reproductor.con-video .rep-azar { display: none; } }
 
 /* ---------- 18/12: actualizar, jugando, liberar espacio y joystick ---------- */
-.sello-act { left: auto; right: 8px; background: rgb(18 40 90 / .92); color: #9cc4ff; }
+/* a la izquierda, lejos de las estrellas; se apila debajo de Mods y de Solo en línea si están */
+.sello-act { background: rgb(18 40 90 / .92); color: #9cc4ff; }
+.sello:not(.sello-red, .sello-act, .sello-jugando) ~ .sello-act { top: 36px; }
+body.sin-conexion .sello-red ~ .sello-act { top: 36px; }
+body.sin-conexion .sello:not(.sello-red, .sello-act, .sello-jugando) ~ .sello-red ~ .sello-act { top: 64px; }
 .sello-jugando { display: none; left: auto; right: 8px; top: auto; bottom: 56px; background: #3ee6a8; color: #062a1c; }
 .tapa.jugando .sello-jugando { display: inline-flex; }
 .tapa.jugando img { box-shadow: 0 0 0 3px #3ee6a8; }
@@ -2411,3 +2426,104 @@ body.con-mando :focus { outline: 3px solid var(--acento); outline-offset: 4px; b
 body.con-mando .tapa button:focus { transform: translateY(-6px) scale(1.04); }
 @media (prefers-reduced-motion: reduce) { body.con-mando .tapa button:focus { transform: none; } }
 
+
+/* ---------- bienvenida: el primer arranque, y despues con el boton "?" ---------- */
+#bienvenida { width: min(640px, calc(100vw - 32px)); max-height: min(86dvh, 820px); padding: 0; border: 1px solid var(--linea); border-radius: 18px; background: var(--noche); color: var(--texto); overflow: auto; }
+#bienvenida[open] { animation: bv-entra .4s var(--ease) both; }
+@keyframes bv-entra { from { transform: translateY(16px) scale(.98); opacity: 0; } }
+#bienvenida::backdrop { background: rgba(5, 9, 22, .6); backdrop-filter: blur(3px); }
+#bienvenida header, #bienvenida footer { position: sticky; display: flex; align-items: center; gap: 12px; padding: 16px 24px; background: var(--noche); z-index: 1; }
+#bienvenida header { top: 0; border-bottom: 1px solid var(--linea); }
+#bienvenida footer { bottom: 0; justify-content: flex-end; border-top: 1px solid var(--linea); }
+#bienvenida h2 { margin: 0; font-size: 21px; flex: 1; }
+#bienvenida-cuerpo { padding: 4px 24px 18px; }
+#bienvenida h3 { margin: 22px 0 8px; font-size: 15px; color: var(--acento); }
+.bv-intro { margin: 16px 0 10px; line-height: 1.5; }
+#bienvenida ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bv-tiendas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.bv-tiendas li { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / .04); border: 1px solid var(--linea); }
+.bv-tiendas span, .bv-carpetas small { color: var(--tenue); font-size: 13px; }
+.bv-carpetas li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.bv-carpetas li > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bv-carpetas li > span small:first-of-type { font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.bv-solo li { position: relative; padding-left: 18px; line-height: 1.45; }
+.bv-solo li::before { content: ""; position: absolute; left: 4px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--acento); }
+.bv-atajos { display: grid; gap: 6px; margin: 0; }
+.bv-atajos div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: baseline; }
+.bv-atajos dd { margin: 0; color: var(--tenue); }
+.bv-atajos kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--linea); border-bottom-width: 2px; font: 600 12px var(--f-texto); text-align: center; }
+@media (prefers-reduced-motion: reduce) { #bienvenida[open] { animation: none; } }
+/* la primera vez: Omitir bien a la vista (y sin la X, que haria lo mismo); con "?" no hace falta */
+#bienvenida .omitir { display: none; font-size: 15px; padding: 8px 18px; border: 1px solid var(--acento); color: var(--acento); }
+#bienvenida.primera .omitir { display: inline-flex; }
+#bienvenida.primera header [data-cerrar] { display: none; }
+.bv-mas { margin-top: 16px; border-top: 1px solid var(--linea); padding-top: 10px; }
+.bv-mas summary { cursor: pointer; color: var(--acento); font-weight: 600; padding: 4px 0; }
+.bv-solo { margin-top: 14px !important; }
+.bv-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* ---------- estado de cada juego (en la ficha) y en las tapas ---------- */
+.estado-juego { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.estado-juego .chip { font-size: 13px; padding: 4px 11px; }
+.meta-estado { font-weight: 600; color: #7fe0b0; }
+.meta-estado.abandonado { color: var(--tenue); }
+
+/* ---------- buscador rapido (Ctrl + K) ---------- */
+#paleta { width: min(620px, calc(100vw - 32px)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--linea); border-radius: 16px; background: var(--noche); color: var(--texto); overflow: hidden; box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
+#paleta[open] { animation: bv-entra .22s var(--ease) both; }
+#paleta::backdrop { background: rgba(5, 9, 22, .55); backdrop-filter: blur(2px); }
+#paleta-q { width: 100%; box-sizing: border-box; padding: 18px 20px; border: 0; border-bottom: 1px solid var(--linea); background: transparent; color: inherit; font: 500 17px var(--f-texto); outline: none; }
+#paleta-lista { list-style: none; margin: 0; padding: 6px; max-height: min(52vh, 460px); overflow: auto; }
+#paleta-lista li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+#paleta-lista li[aria-selected="true"], #paleta-lista li:hover { background: rgb(255 255 255 / .07); }
+#paleta-lista li[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--acento); }
+.paleta-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#paleta-lista small { color: var(--tenue); font-size: 12px; }
+.paleta-mini { width: 26px; height: 36px; border-radius: 4px; overflow: hidden; flex: none; }
+.paleta-mini img, .paleta-mini .tapa-img { width: 100%; height: 100%; object-fit: cover; }
+.paleta-icono { width: 26px; display: grid; place-items: center; color: var(--acento); flex: none; }
+.paleta-icono svg { width: 17px; height: 17px; }
+.paleta-nada { color: var(--tenue); cursor: default !important; }
+.paleta-pie { margin: 0; padding: 8px 16px; border-top: 1px solid var(--linea); color: var(--tenue); font-size: 12px; }
+.paleta-pie kbd, #paleta kbd { padding: 0 5px; margin: 0 1px; border: 1px solid var(--linea); border-radius: 4px; font: 600 11px var(--f-texto); }
+
+/* ---------- ¿A que juego? ---------- */
+#sorteo { width: min(620px, calc(100vw - 32px)); padding: 26px; border: 1px solid var(--linea); border-radius: 18px; background: var(--noche); color: var(--texto); }
+#sorteo[open] { animation: bv-entra .35s var(--ease) both; }
+#sorteo::backdrop { background: rgba(5, 9, 22, .6); backdrop-filter: blur(3px); }
+#sorteo .cerrar { position: absolute; top: 12px; right: 12px; }
+#sorteo-cuerpo { display: flex; gap: 22px; align-items: center; }
+.sorteo-tapa { width: 150px; flex: none; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 30px rgb(0 0 0 / .45); }
+.sorteo-tapa img, .sorteo-tapa .tapa-img { width: 100%; height: 100%; object-fit: cover; }
+.sorteo-pre { margin: 0; color: var(--tenue); }
+.sorteo-texto h2 { margin: 2px 0 8px; font-size: 24px; }
+.sorteo-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.sorteo-botones .boton.grande { font-size: 15px; padding: 9px 18px; min-height: 0; }
+@media (max-width: 520px) { #sorteo-cuerpo { flex-direction: column; text-align: center; } .sorteo-botones { justify-content: center; } }
+.estante-extra { margin-left: auto; }
+
+/* ---------- galeria de capturas ---------- */
+#galeria { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(980px, 100vw); padding: 0; border: 0; border-left: 1px solid var(--linea); background: var(--noche); color: var(--texto); overflow: auto; }
+#galeria[open] { animation: pend-entra .35s var(--ease) both; }
+#galeria::backdrop { background: rgba(5, 9, 22, .55); }
+#galeria header { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: var(--noche); border-bottom: 1px solid var(--linea); z-index: 1; }
+#galeria h2 { margin: 0; font-size: 20px; flex: 1; }
+#galeria-total { color: var(--tenue); }
+#galeria-cuerpo { padding: 4px 22px 28px; }
+#galeria h3 { margin: 22px 0 10px; font-size: 15px; color: var(--acento); }
+.galeria-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.galeria-foto { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; background: rgb(255 255 255 / .04); cursor: zoom-in; }
+.galeria-foto img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s var(--ease); }
+.galeria-foto:hover img { transform: scale(1.04); }
+.galeria-foto span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font-size: 12px; text-align: left; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .75)); opacity: 0; transition: opacity .2s; }
+.galeria-foto:hover span, .galeria-foto:focus-visible span { opacity: 1; }
+.visor-juego { margin-right: 10px; }
+
+/* ---------- modo TV: todo mas grande para verlo desde el sillon ---------- */
+body.modo-tv { zoom: 1.35; }
+.salir-tv { display: none; position: fixed; right: 18px; bottom: 18px; z-index: 50; }
+body.modo-tv .salir-tv { display: inline-flex; }
+body.modo-tv.con-mando :focus-visible { outline-width: 4px; }
+
+/* ---------- ficha: ¿cuanto dura? ---------- */
+.enlace-chico { border: 0; background: none; padding: 0; color: var(--acento); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

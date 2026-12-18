@@ -149,7 +149,9 @@ document.addEventListener('click', async ev => {
     const r = await api('/api/modrinth/instalar', { proyecto: t.dataset.modrinth, tipo: mcSeccion().tipo, version: estado.mc.version });
     aviso(`Instalado: ${t.dataset.titulo} ${r.version}.`); await refrescarMods();
   });
-  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))), { ms: enLinea() ? 4500 : 9000 }); });
+  if (t.dataset.estadoJuego) return marcarEstado(t).catch(fallo);
+  if (t.dataset.hltb) return api('/api/hltb', { id: t.dataset.hltb }).catch(fallo);
+  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); const bat = textoBateria(r?.bateria); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))) + bat, { ms: enLinea() && !bat ? 4500 : 9000 }); });
   if ('cerrar' in t.dataset) return cerrarFicha();
   if (t.dataset.pestana) {
     const cambiar = () => { estado.pestana = t.dataset.pestana; pintarFicha(false); };
@@ -164,7 +166,7 @@ document.addEventListener('click', async ev => {
     const x = visor.lista[visor.i];
     if (!await confirmar('¿Usarla como fondo de pantalla?', 'Se suma a tus fondos de Wallpaper Engine y se pone ahora. Después la podés cambiar o borrar desde la ventana de fondos.', 'Usar como fondo')) return;
     aviso('Armando el fondo…', { ms: 20000 });
-    await api('/api/fondos/desde-captura', { id: estado.ficha.juego.id, n: x.n, video: !!x.video, poner: true });
+    await api('/api/fondos/desde-captura', { id: x.id || estado.ficha.juego.id, n: x.n, video: !!x.video, poner: true });
     $$('.aviso').forEach(a => a.remove()); aviso('Listo: es tu fondo de pantalla.');
     fnd.lista = null; fotoFondoPuesto();   // la ventana de fondos y el boton de arriba la muestran ya
   });
@@ -300,20 +302,37 @@ document.addEventListener('keydown', ev => {
   }
 });
 $$('[data-filtro-estante]').forEach(b => b.addEventListener('click', () => { estado.filtro = localStorage.filtroEstante = b.dataset.filtroEstante; pintarControlesEstante(); filtrar(); reacomodar(); }));
+$('#tienda-estante').addEventListener('change', ev => { estado.tienda = ev.target.value; filtrar(); reacomodar(); });
+$('#estado-estante').addEventListener('change', ev => { estado.estadoJ = ev.target.value; filtrar(); reacomodar(); });
 $('#orden-estante').addEventListener('change', ev => { estado.orden = localStorage.ordenEstante = ev.target.value; pintar(false); filtrar(); reacomodar(); });
 pintarControlesEstante();
 
 /* ---------- mantener vivo el servidor mientras la pagina esta abierta ---------- */
-// el latido tambien dice que juego esta abierto (lo ve el servidor cada 30 s): su tapa muestra "Jugando"
-const latido = () => api('/api/latido', {}).then(r => {
-  const ids = new Set((r.jugando || []).map(x => x.id));
-  $$('.tapa[data-id]').forEach(t => t.classList.toggle('jugando', ids.has(t.dataset.id)));
+// el latido tambien dice que juego esta abierto (lo ve el servidor cada 30 s): su tapa muestra "Jugando".
+// Al cerrarse un juego llega su resumen, y si Jugar habia pausado la musica, vuelve a sonar.
+let ultimaTerminada = null;
+const duracion = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h` + (min % 60 ? ` ${min % 60} min` : '');
+function resumenSesion(x) {
+  if (!x.minutos) return;
+  const texto = `Jugaste ${duracion(x.minutos)} a ${x.nombre}` + (x.respaldo ? ' · partida respaldada' : '')
+    + (x.total > x.minutos ? ` · ${horas(x.total)} en total` : '');
+  aviso(texto, { ms: 8000 });
+  avisoWindows(x.nombre, texto.replace(` a ${x.nombre}`, ''));
+}
+const latido = (mirar = false) => api('/api/latido', { desde: ultimaTerminada || 0, mirar }).then(r => {
+  const antes = estado.jugando?.length || 0;
   estado.jugando = r.jugando || [];
-}).catch(() => {});
+  const ids = new Set(estado.jugando.map(x => x.id));
+  $$('.tapa[data-id]').forEach(t => t.classList.toggle('jugando', ids.has(t.dataset.id)));
+  if (ultimaTerminada !== null) (r.terminadas || []).forEach(resumenSesion);
+  ultimaTerminada = r.ultima || 0;
+  if (antes && !estado.jugando.length) retomarMusica();
+  return estado.jugando;
+}).catch(() => null);
 latido();
-setInterval(latido, 20000);
+setInterval(() => latido(), 20000);
 addEventListener('pagehide', () => navigator.sendBeacon('/api/adios?t=' + encodeURIComponent(TOKEN)));
-addEventListener('pageshow', latido);
+addEventListener('pageshow', () => latido());
 
 document.addEventListener('submit', ev => {
   const bm = ev.target.closest('form[data-buscar-musica]');
@@ -325,6 +344,12 @@ document.addEventListener('submit', ev => {
   ocupado(f.querySelector('button:not([type=button])'), () => configurar(f.dataset.form, valor));
 });
 $('#visor').addEventListener('close', () => { const v = $('#visor-video'); v.pause(); v.removeAttribute('src'); v.load(); });
+
+// sin cargador: los juegos rinden menos y la bateria baja rapido
+function textoBateria(b) {
+  if (!b) return '';
+  return ` Estás sin cargador${b.porcentaje != null ? ` (${b.porcentaje} %)` : ''}: el juego va a rendir menos y la batería baja rápido.`;
+}
 
 /* ---------- sin conexion: cada tienda tiene su modo sin conexion; Save Room abre el juego igual y avisa que esperar ---------- */
 function ayudaSinConexion(j) {

@@ -197,9 +197,10 @@ if (window.__TAURI__) (() => {
     <button type="button" data-ventana="min" title="Minimizar" aria-label="Minimizar">${svg('<path d="M0 5.5h11"/>')}</button>
     <button type="button" data-ventana="max" title="Maximizar" aria-label="Maximizar">${svg('<rect x="1" y="1" width="9" height="9" rx="2"/>')}</button>
     <button type="button" data-ventana="cerrar" title="Cerrar (queda junto al reloj). Dos toques: salir del todo" aria-label="Cerrar">${svg('<path d="M0 0l11 11M11 0L0 11"/>')}</button></div>`);
-  // el modo claro va en la misma pastilla, primero y separado por una rayita (17/12)
-  const pastilla = document.querySelector('.ventana-botones'), claro = $('#btn-claro');
+  // la ayuda y el modo claro van en la misma pastilla, primero y separados por una rayita (17/12; la ayuda, 18/12)
+  const pastilla = document.querySelector('.ventana-botones'), claro = $('#btn-claro'), ayuda = $('#btn-ayuda');
   if (claro) { pastilla.prepend(claro, Object.assign(document.createElement('span'), { className: 'ventana-sep' })); }
+  if (ayuda) pastilla.prepend(ayuda);
   // la X: un toque esconde la ventana junto al reloj (la musica sigue); dos toques seguidos salen del todo.
   // El toque solo espera un instante por si llega el segundo.
   let toqueCerrar = null;

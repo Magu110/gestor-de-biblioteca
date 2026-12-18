@@ -93,6 +93,30 @@ def guardar_opinion(jid, texto, estrellas):
     return nueva
 
 
+# ---------- estado de cada juego: para jugar, en curso, terminado o lo dejaste ----------
+ARCH_ESTADOS = os.path.join(detector.ADMIN, 'estados.json')   # {id: {estado, fecha}}, junto a opiniones.json
+ESTADOS = ('pendiente', 'en-curso', 'terminado', 'abandonado')
+
+
+def estados():
+    e = _leer(ARCH_ESTADOS, {})
+    return e if isinstance(e, dict) else {}
+
+
+def guardar_estado(jid, estado):
+    """estado vacio lo saca. Devuelve el nuevo, o None."""
+    if estado and estado not in ESTADOS:
+        raise ValueError('Ese estado no existe.')
+    with _lock:
+        e = estados()
+        if estado:
+            e[jid] = {'estado': estado, 'fecha': int(time.time())}
+        else:
+            e.pop(jid, None)
+        _escribir(ARCH_ESTADOS, e)
+    return e.get(jid)
+
+
 # ---------- capturas ----------
 _cache_capturas = {}   # jid -> (momento, resultado): la lista se arma de nuevo como mucho cada 60 s
 

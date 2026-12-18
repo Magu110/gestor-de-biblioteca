@@ -79,6 +79,7 @@ Todo lo personal queda en la carpeta del proyecto y **no se sube al repositorio*
 | `ajustes.json` | Números que podés cambiar a mano (ver más abajo). Si no existe, se crea solo con los valores iniciales. `ajustes.ejemplo.json` muestra el formato. |
 | `catalogo.json` | Juegos agregados o corregidos a mano, carpetas de partidas, cómo se abre cada uno. |
 | `opiniones.json` | Tus opiniones y estrellas. |
+| `estados.json` | El estado de cada juego: para jugar, en curso, terminado o lo dejaste. |
 | `horas-extra.json` | Horas leídas de partidas de juegos que no pasan por Steam. |
 | `datos/sesiones.json` | Las sesiones de juego que anotó Save Room (cuándo empezó y terminó cada una). |
 | `datos/` | La sesión de Spotify, el registro del servidor (`datos/servidor.log`) y estado de la ventana. |
@@ -138,9 +139,21 @@ Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`
 - **Mientras jugás:** el fondo animado de Wallpaper Engine se pausa, así el juego tiene la placa de video para él solo, y vuelve cuando lo cerrás (si lo habías pausado vos, no se toca). Al cerrar el juego se hace un respaldo de sus partidas, y se guardan los últimos 10 respaldos automáticos de cada juego.
 - **Actualizar:** si Steam tiene una actualización pendiente o a medias de un juego, su tapa dice **Actualizar** y la ficha tiene un botón que abre las Descargas de Steam.
 - **Liberar espacio:** debajo de la barra del disco. Muestra lo que se puede mandar a la Papelera, con su peso: restos de juegos desinstalados, la caché de shaders de Steam (se vuelve a armar sola), temporales de descargas que ya terminaron, respaldos automáticos viejos y videos de más de 300 MB. Nada se borra sin preguntar.
-- **Versión nueva:** con internet, Save Room se fija en GitHub si salió una versión más nueva y avisa una vez, con un botón para ver las novedades.
+- **Versión nueva:** con internet, Save Room se fija en GitHub si salió una versión más nueva y avisa una vez. En la versión instalada, **Actualizar ahora** baja el instalador nuevo y lo abre; en la copia del código, el botón muestra las novedades.
 - **App de NVIDIA:** si está instalada, se usa la última vez que abriste cada juego según NVIDIA (también los que no son de Steam), y sus capturas y videos (`Videos\NVIDIA\<juego>`) aparecen en la pestaña *Capturas*.
-- **Con joystick:** conectá un control de Xbox, PlayStation u otro. La cruz o la palanca izquierda mueven el marco, **A** elige, **B** vuelve, **Y** juega (con una ficha abierta), **Start** busca, **LB/RB** cambian de pestaña en la ficha y la palanca derecha desplaza.
+- **Con joystick:** conectá un control de Xbox, PlayStation u otro. La cruz o la palanca izquierda mueven el marco, **A** elige, **B** vuelve, **Y** juega (con una ficha abierta), **Start** busca, **LB/RB** cambian de pestaña en la ficha, **Select** prende o apaga el modo TV y la palanca derecha desplaza.
+- **Bienvenida:** la primera vez, un panel corto con lo que encontró en tu compu y lo básico, con **Omitir** bien a la vista. El botón **?** de arriba (o la tecla `?`) lo vuelve a abrir completo: dónde guarda cada cosa, los atajos y tus datos.
+- **Al cerrar un juego:** un aviso dice cuánto jugaste, si se respaldó la partida y cuántas horas llevás. Si Jugar había pausado la música, vuelve a sonar recién cuando el juego se cierra (no al pasar a Save Room con Alt + Tab).
+- **Sin cargador:** al tocar Jugar con la notebook a batería, el aviso lo dice con el porcentaje.
+- **Buscador rápido:** **Ctrl + K** abre una lista para buscar juegos (abrir su ficha o jugar) y acciones: sortear un juego, liberar espacio, la galería, la música, el modo TV, exportar tus datos y más.
+- **¿A qué juego?:** junto a los filtros. Sortea un juego de tu biblioteca, instalado o no (los no instalados traen el botón Instalar), con más chances para los que marcaste *Para jugar* o *En curso*, los instalados y los que no tocás hace rato. Sin conexión, solo los instalados. *Otro* sortea de nuevo.
+- **Estado de cada juego:** en la ficha, debajo de Jugar: **Para jugar**, **En curso**, **Terminado** o **Lo dejé** (otro toque lo saca). Los marcados *Para jugar* tienen su estante arriba de Instalados, y si jugás uno más de 10 minutos pasa solo a *En curso*.
+- **Filtros:** además de los botones (Instalados, Todos, Con mods, Sin jugar hace mucho) y el orden, se puede elegir **Tienda** y **Estado**.
+- **Galería:** el botón **Capturas**, junto a los filtros, junta las capturas de todos tus juegos, por mes. Un toque la abre en grande.
+- **Modo TV:** desde Ctrl + K o con Select del joystick. Todo más grande y a pantalla completa, para usarlo desde el sillón.
+- **¿Cuánto dura?:** en la ficha, abre la búsqueda del juego en HowLongToBeat.
+- **Liberar espacio** también sugiere los juegos de más de 5 GB que no abrís hace más de 4 meses, con un botón para ir a desinstalarlos desde su ficha (con su tienda: las partidas se quedan).
+- **Tus datos a otra PC:** en la ayuda (**?** → Ver más) o con Ctrl + K, **Exportar mis datos** arma un .zip con tus estrellas, opiniones, estados, horas, ajustes y catálogo en la carpeta de respaldos (`Datos de Save Room`). **Importar datos** lo carga en otra PC; antes guarda un .zip con lo que había.
 - Tecla `/`: buscar un juego.
 
 ## La ficha de cada juego

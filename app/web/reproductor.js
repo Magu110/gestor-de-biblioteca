@@ -653,10 +653,11 @@ if ('mediaSession' in navigator) {
 $('#musica-fondo').addEventListener('click', () => cerrarMusica());
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && musicaAbierta() && !$('#confirmar').open) cerrarMusica(); });
 
-/* ---------- si Jugar pauso la musica, sigue sola (con fundido de entrada) al volver a esta ventana ---------- */
+/* ---------- si Jugar pauso la musica, sigue sola (con fundido de entrada) cuando el juego se cierra ----------
+   Save Room ve los juegos abiertos (latido): mientras siga abierto, volver a esta ventana (Alt+Tab) no la retoma.
+   Si el juego no se ve (uno que no esta en la biblioteca, o un launcher), se retoma al volver, como antes. */
 let pausaJuego = 0, afuera = false;
-function alVolver() {
-  if (!afuera) return; afuera = false;
+function retomarMusica() {
   if (!pausaJuego || Date.now() - pausaJuego < 15000 || !audio.paused || !rep.disco) { pausaJuego = 0; return; }
   pausaJuego = 0;
   const meta = audio.volume; audio.volume = 0;
@@ -665,6 +666,15 @@ function alVolver() {
     const paso = () => { const k = Math.min(1, (performance.now() - t0) / 900); audio.volume = meta * k; if (k < 1) setTimeout(paso, 30); };
     paso();
   }).catch(() => { audio.volume = meta; });
+}
+async function alVolver() {
+  if (!afuera) return; afuera = false;
+  if (!pausaJuego) return;
+  // que el servidor mire ya que juegos hay abiertos, y preguntarle un momento despues
+  await latido(true);
+  await new Promise(r => setTimeout(r, 1200));
+  const abiertos = await latido();
+  if (abiertos && !abiertos.length) retomarMusica();
 }
 addEventListener('blur', () => { afuera = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) afuera = true; else alVolver(); });

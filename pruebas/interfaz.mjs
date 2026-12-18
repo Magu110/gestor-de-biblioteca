@@ -232,7 +232,7 @@ async function cargarPagina(base, { menosMovimiento, intro, claro }) {
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: menosMovimiento ? 'reduce' : 'no-preference' }] });
   // el estado guardado del navegador se arma de cero en cada carga (asi no depende de lo que paso antes en la corrida)
   // los consejos de instalar la app y de la flechita salen una vez a los 2,5 s y duran 12 s: se dan por vistos (si no, caen o no en la captura segun el momento)
-  await ev(`(() => { localStorage.clear(); sessionStorage.clear(); localStorage.ofertaApp = 3; localStorage.ofertaFlecha = 2; ${claro ? "localStorage.modoClaro = '1';" : ''} ${intro ? '' : 'sessionStorage.introVista = 1;'} return true; })()`);
+  await ev(`(() => { localStorage.clear(); sessionStorage.clear(); localStorage.ofertaApp = 3; localStorage.ofertaFlecha = 2; localStorage.bienvenidaVista = '1'; ${claro ? "localStorage.modoClaro = '1';" : ''} ${intro ? '' : 'sessionStorage.introVista = 1;'} return true; })()`);
   enVuelo.clear();   // lo que quedo pendiente de la pagina anterior ya no va a terminar
   await cdp('Page.navigate', { url: base + '/' });
   await esperar(`document.readyState !== 'loading' && typeof estado === 'object'`, 20000, 'carga de la pagina');
@@ -394,6 +394,35 @@ async function recorrido(base) {
   await esperar(`document.querySelector('#pendientes').open`, 10000, 'pendientes');
   await paso('pendientes');
   await clic('#pendientes [data-cerrar]'); await dormir(300);
+
+  // lo del 18/12: bienvenida (la corta y la completa), Ctrl + K, ¿A que juego?, galeria, modo TV y los filtros nuevos.
+  // No se toca nada que escriba (estados, exportar): solo se mira.
+  await ev(`(abrirBienvenida(), true)`); await esperar(`document.querySelector('#bienvenida').open && !!document.querySelector('.bv-tiendas, #bienvenida .nota')`, 10000, 'bienvenida');
+  await paso('bienvenida');
+  await clic('#bienvenida [data-omitir]'); await dormir(300);
+  await clic('#btn-ayuda'); await esperar(`document.querySelector('#bienvenida').open && !!document.querySelector('.bv-mas[open]')`, 10000, 'ayuda');
+  await paso('ayuda');
+  await clic('#bienvenida [data-empezar]'); await dormir(300);
+  await ev(`(abrirPaleta(), true)`); await dormir(300);
+  await paso('paleta');
+  await escribir('#paleta-q', 'liberar'); await dormir(300);
+  await paso('paleta-liberar');
+  await tecla('Escape'); await dormir(200);
+  // el sorteo es al azar: con Math.random fijo sale siempre el mismo
+  await ev(`(() => { const r = Math.random; Math.random = () => 0.42; sorteo.ultimo = null; abrirSorteo(); Math.random = r; return true; })()`); await dormir(500);
+  await paso('sorteo');
+  await clic('#sorteo [data-cerrar]'); await dormir(300);
+  await clic('[data-galeria-abrir]');
+  await esperar(`!!document.querySelector('#galeria[open]') && !document.querySelector('#galeria .cargando .girar')`, 30000, 'galeria');
+  await ev(`Promise.all([...document.querySelectorAll('#galeria img')].slice(0, 24).map(i => (i.loading = 'eager', i.decode().catch(() => { })))).then(() => true)`);
+  await paso('galeria');
+  await clic('#galeria [data-cerrar]'); await dormir(300);
+  await ev(`(document.body.classList.add('modo-tv'), scrollTo(0, 0), true)`); await dormir(300);
+  await paso('modo-tv');
+  await ev(`(document.body.classList.remove('modo-tv'), true)`);
+  await ev(`(() => { const s = document.querySelector('#tienda-estante'); s.value = 'steam'; s.dispatchEvent(new Event('change', { bubbles: true })); const r = document.querySelector('.estante-controles').getBoundingClientRect(); scrollTo(0, Math.round(scrollY + r.top - 100)); return true; })()`); await dormir(400);
+  await paso('filtro-tienda-steam');
+  await ev(`(() => { const s = document.querySelector('#tienda-estante'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); scrollTo(0, 0); return true; })()`); await dormir(300);
 
   // modo claro: inicio, ficha y musica
   await clic('#btn-claro'); await dormir(800);
