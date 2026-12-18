@@ -4,6 +4,8 @@
 # 2) le suma un Python portable de python.org (el "embeddable", unos 12 MB), asi quien instala no necesita Python
 # 3) compila y arma el instalador con Tauri (NSIS, se instala para el usuario, sin pedir administrador)
 # Instalada, la app guarda sus datos en %APPDATA%\Save Room.
+# -Version 1.2.0 le pone ese numero al instalador (lo usa .github/workflows/instalador.yml); sin -Version, el de tauri.conf.json.
+param([string]$Version = '')
 $ErrorActionPreference = 'Stop'
 $aqui = $PSScriptRoot
 $tauri = Join-Path $aqui 'src-tauri'
@@ -43,7 +45,14 @@ Add-Content -LiteralPath $pth.FullName -Value '..\app'
 
 # 3) compilar y armar el instalador
 Push-Location $tauri
-try { npx --yes @tauri-apps/cli build } finally { Pop-Location }
+$extra = @()
+if ($Version) {
+    $cfg = Join-Path $descargas 'version.json'
+    [IO.File]::WriteAllText($cfg, '{"version": "' + $Version + '"}')   # sin BOM: Tauri no lee JSON con BOM
+    $extra = @('--config', $cfg)
+    "Version $Version"
+}
+try { npx --yes @tauri-apps/cli build @extra } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo.' }
 $setup = Get-ChildItem (Join-Path $tauri 'target\release\bundle\nsis') -Filter '*-setup.exe' | Sort-Object LastWriteTime | Select-Object -Last 1
 # Tauri tambien copia el paquete al lado del exe de target\release: se borra (ese exe es el de uso diario)

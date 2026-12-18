@@ -212,6 +212,18 @@ Los errores técnicos quedan en `datos\servidor.log`.
 - No borra archivos de juegos. Lo único que borra son respaldos propios, que van a la Papelera, y siempre pregunta antes.
 - Las carpetas nuevas que crea reciben su ícono con `poner-icono.ps1`.
 
+## Versiones
+
+Cada vez que se sube algo a `main`, GitHub arma el instalador solo (en sus máquinas) y publica una versión nueva en *Releases*, con sus notas. El número es **nuevas.mejoras.arreglos** y lo deciden los mensajes de los commits, en el título o en cualquier línea del cuerpo:
+
+| En el commit | Qué es | Ejemplo |
+|---|---|---|
+| `nuevo: ...` | una función nueva | 1.4.2 → **2**.0.0 |
+| `mejora: ...` | algo sumado a una función que ya existía | 1.4.2 → 1.**5**.0 |
+| `arreglo: ...` | un arreglo visual o de algo que fallaba | 1.4.2 → 1.4.**3** |
+
+Si varios commits suben juntos, sale una sola versión y manda el más grande. Los commits sin ninguna de esas palabras (documentación, pruebas) no publican nada. El instalador también se puede armar a mano con `armar-instalador.ps1`, o desde *Actions → instalador → Run workflow*.
+
 ## Licencia
 
 MIT: ver [LICENSE](LICENSE).

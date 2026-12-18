@@ -1,0 +1,83 @@
+# Arma el instalador y lo publica como una version nueva en Releases, en las maquinas de GitHub (no en tu PC).
+# Corre con cada subida a main, pero solo publica si algun commit nuevo dice nuevo:, mejora: o arreglo:
+# (ver .github/version.py). Varios commits subidos juntos salen en una sola version.
+# A mano: Actions -> instalador -> Run workflow, eligiendo el tipo.
+name: instalador
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: 'Que numero sube (vacio = segun los commits)'
+        type: choice
+        options: ['', nuevo, mejora, arreglo]
+        default: ''
+
+permissions:
+  contents: write   # para crear el tag y la version
+
+concurrency:
+  group: instalador
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publicar: ${{ steps.v.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # hace falta el historial y los tags
+      - id: v
+        run: python .github/version.py "${{ inputs.tipo }}"
+      - if: steps.v.outputs.publicar == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: notas
+          path: notas.md
+
+  armar:
+    needs: version
+    if: needs.version.outputs.publicar == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Revisar que el codigo compile
+        shell: bash
+        run: |
+          python -m py_compile app/*.py
+          for f in app/web/*.js; do node --check "$f"; done
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Armar el instalador
+        shell: pwsh
+        run: ./armar-instalador.ps1 -Version '${{ needs.version.outputs.version }}'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: notas
+
+      - name: Publicar la version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          setup=$(ls src-tauri/target/release/bundle/nsis/*_${V}_x64-setup.exe)
+          gh release create "v$V" "$setup" --target "$GITHUB_SHA" --title "Save Room $V" --notes-file notas.md --latest
