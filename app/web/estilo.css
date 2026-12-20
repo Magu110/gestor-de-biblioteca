@@ -2782,3 +2782,4 @@ html.claro .tapa-tienda[data-tienda=ea] { color: #b02a2a; }
 .orden-propio .filtro-sub > .chip svg { width: 14px; height: 14px; transition: transform .25s var(--ease); }
 .orden-propio .filtro-sub > .chip[aria-expanded=true] svg { transform: rotate(180deg); }
 .orden-menu { left: auto; right: 0; }
+.guia-nota { margin: 0; color: var(--tenue); font-size: 12.5px; }

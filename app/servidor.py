@@ -179,6 +179,30 @@ _DESCRIPCIONES = os.path.join(detector.DATOS, 'descripciones.json')
 _OPENXBL = os.path.join(detector.DATOS, 'openxbl-clave.txt')   # la clave de OpenXBL: solo en esta PC (datos/ no se sube)
 
 
+_replay = {'hay': None, 'cuando': 0}
+
+
+def replay_publico():
+    """Si tu Steam Replay de algun año ya es publico (Steam lo devuelve sin sesion). Se pregunta una vez por hora."""
+    if _replay['hay'] is not None and time.time() - _replay['cuando'] < 3600:
+        return {'hay': _replay['hay']}
+    cuenta = steam.cuenta_principal()
+    hay = False
+    if cuenta:
+        sid = str(76561197960265728 + int(cuenta))
+        for anio in range(2022, time.localtime().tm_year + 1):
+            try:
+                u = f'https://api.steampowered.com/ISaleFeatureService/GetUserYearInReview/v1/?steamid={sid}&year={anio}'
+                with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'SaveRoom/1.0'}), timeout=15) as r:
+                    if json.loads(r.read()).get('response'):
+                        hay = True
+                        break
+            except Exception:
+                return {'hay': False}   # sin internet: no se guarda, se prueba la proxima
+    _replay.update(hay=hay, cuando=time.time())
+    return {'hay': hay}
+
+
 def openxbl_clave():
     try:
         return open(_OPENXBL, encoding='utf-8').read().strip()
@@ -1058,6 +1082,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
+            if ruta == '/api/replay':   # el paso a paso de Steam Replay se va solo cuando algun año ya es publico
+                return self._enviar(200, replay_publico())
             if ruta == '/api/openxbl':   # solo si hay clave guardada (la clave nunca sale de la PC hacia la pagina)
                 return self._enviar(200, {'hay': bool(openxbl_clave())})
             if ruta == '/api/descripcion':

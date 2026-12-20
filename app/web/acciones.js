@@ -208,7 +208,6 @@ document.addEventListener('click', async ev => {
   // Minecraft: mods, shaders o paquetes de recursos (Modrinth arranca de cero para lo nuevo)
   // Tus numeros: abrir la historia, elegir el año
   if ('numAbrir' in t.dataset) { estado.numAbierto = !estado.numAbierto; pintarNumeros(true); if (estado.numAbierto) cargarAnios(); return; }
-  if (t.dataset.guiaHecha) { localStorage['guia-' + t.dataset.guiaHecha] = '1'; t.closest('.guia')?.remove(); return; }
   if ('numAnios' in t.dataset) { estado.numAnios = !estado.numAnios; return pintarNumeros(); }
   if (t.dataset.numAnio) { estado.numAnio = t.dataset.numAnio; estado.numAnios = false; return pintarNumeros(true); }
   if (t.dataset.mcSeccion) { estado.mcSeccion = t.dataset.mcSeccion; estado.mrQ = ''; estado.mrCat = ''; return pintarFicha(false); }
@@ -388,6 +387,7 @@ addEventListener('conexion', ev => {
 
 // el paso a paso de Xbox: pegar la clave de OpenXBL (se prueba y se guarda en el servidor; la guia se va sola)
 api('/api/openxbl').then(r => { estado.openxbl = r.hay; if (r.hay) pintarTiendaAntes(); }).catch(() => {});
+api('/api/replay').then(r => { estado.replay = r.hay; if (r.hay) pintarNumeros(); }).catch(() => {});
 document.addEventListener('submit', async ev => {
   const f = ev.target.closest('[data-guia-openxbl]'); if (!f) return;
   ev.preventDefault();

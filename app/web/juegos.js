@@ -142,10 +142,10 @@ const GUIAS = {
 };
 function guiaPasos(id) {
   const g = GUIAS[id];
-  if (!g || localStorage['guia-' + id] || (id === 'xbox' && estado.openxbl)) return '';
+  if (!g || (id === 'xbox' && estado.openxbl) || (id === 'replay' && estado.replay)) return '';   // se va sola cuando ya está hecho
   return `<details class="guia"><summary><b>${g.t}</b><small>Paso a paso</small></summary>
     <p>${g.d}</p><ol>${g.pasos.map(p => `<li>${p}</li>`).join('')}</ol>${g.campo || ''}
-    ${g.campo ? '' : `<button type="button" class="boton fantasma chico" data-guia-hecha="${id}">Ya lo hice</button>`}</details>`;
+    ${g.campo ? '' : '<p class="guia-nota">Cuando Steam lo muestre público, este paso a paso se va solo.</p>'}</details>`;
 }
 
 function pintarTiendaAntes() {
@@ -427,10 +427,10 @@ async function rotar(i, manual = false) {
 // fondos de pantalla: el lugar ya esta; la ventana llega con el item 11 de PENDIENTES
 new IntersectionObserver(([e]) => { rot.visible = e.isIntersecting; }).observe($('#destacado'));
 
-/* ---------- filas por estante (20/12): de base, dos filas (Para jugar y Desinstalados, una). Abajo, "Una fila más" suma de a una
-   y "Ver los N restantes" abre todo; abierto del todo, "Mostrar menos" vuelve a la base. ---------- */
+/* ---------- filas por estante (20/12): de base, dos filas (Para jugar y Desinstalados, una). Abajo, "Ver más" suma
+   una fila; después quedan "Ver menos" (vuelve a la base) y "Ver todo (N restantes)". ---------- */
 const FILAS_BASE = { desinstalados: 1, 'para-jugar': 1 };
-const filasVistas = {};   // id de la fila -> cuantas filas se ven (Infinity: todas)
+const filasVistas = {};   // id de la fila -> 'mas' (una fila mas) o 'todo'; sin valor, la base
 function limitarFilas() {
   $$('.estante-fila').forEach(fila => {
     const sec = fila.closest('.estante');
@@ -438,28 +438,26 @@ function limitarFilas() {
     let caja = sec.querySelector('.mas-filas-caja');
     if (!caja) {
       caja = document.createElement('div'); caja.className = 'mas-filas-caja';
-      caja.innerHTML = '<button type="button" class="boton fantasma mas-filas" data-filas="una"></button><button type="button" class="boton fantasma mas-filas" data-filas="todas"></button>';
+      caja.innerHTML = ['mas', 'menos', 'todo'].map(k => `<button type="button" class="boton fantasma mas-filas" data-filas="${k}"></button>`).join('');
       fila.after(caja);
       caja.addEventListener('click', ev => {
-        const b = ev.target.closest('[data-filas]'); if (!b) return;
-        const base = FILAS_BASE[fila.id] || 2, ahora = filasVistas[fila.id] || base;
-        if (b.dataset.filas === 'una') filasVistas[fila.id] = ahora + 1;
-        else if (!fila.querySelector('.tapa.sobra:not([hidden])')) { filasVistas[fila.id] = base; sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-        else filasVistas[fila.id] = Infinity;
+        const k = ev.target.closest('[data-filas]')?.dataset.filas; if (!k) return;
+        if (k === 'menos') { delete filasVistas[fila.id]; sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        else filasVistas[fila.id] = k;
         limitarFilas();
       });
     }
     const cols = getComputedStyle(fila).gridTemplateColumns.split(' ').length || 1;
-    const filas = filasVistas[fila.id] || FILAS_BASE[fila.id] || 2;
+    const base = FILAS_BASE[fila.id] || 2, modo = filasVistas[fila.id];
     const vis = $$('.tapa:not([hidden])', fila);
-    const max = filas === Infinity ? Infinity : cols * filas;
+    const max = modo === 'todo' ? Infinity : cols * (base + (modo === 'mas' ? 1 : 0));
     vis.forEach((li, k) => li.classList.toggle('sobra', k >= max));
-    const base = cols * (FILAS_BASE[fila.id] || 2), quedan = vis.length - max;
-    const [una, todas] = caja.children;
-    caja.hidden = vis.length <= base;
-    una.hidden = !(quedan > cols);   // si lo que queda entra en una fila, alcanza con "Ver los N restantes"
-    una.textContent = 'Una fila más';
-    todas.textContent = max === Infinity || quedan <= 0 ? 'Mostrar menos' : `Ver los ${quedan} restantes`;
+    const quedan = Math.max(0, vis.length - max);
+    const [mas, menos, todo] = caja.children;
+    caja.hidden = vis.length <= cols * base;
+    mas.hidden = !!modo; mas.textContent = 'Ver más';
+    menos.hidden = !modo; menos.textContent = 'Ver menos';
+    todo.hidden = !modo || !quedan; todo.textContent = `Ver todo (${quedan} ${quedan === 1 ? 'restante' : 'restantes'})`;
   });
 }
 let filasT; addEventListener('resize', () => { clearTimeout(filasT); filasT = setTimeout(limitarFilas, 150); });
