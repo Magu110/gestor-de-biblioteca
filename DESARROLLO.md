@@ -595,3 +595,10 @@ Para revisar la sintaxis sin abrir nada:
 - **"Jugaste en":** `juegosDeTienda(t)` (Steam y Epic: `solo_biblioteca`; Xbox y GOG: los de esa tienda sin instalar), `antesTienda()` (`localStorage.antesTienda`, la primera con juegos si la elegida no tiene), `pintarTiendaAntes()` y el menú `#antes-tiendas` (Escape lo cierra). Logos propios en `LOGO_TIENDA` y colores por `[data-tienda]` (`--t1`, `--t2`, `--tc`).
 - **Agregar un juego:** `.chip-mas` (`data-agregar-juego`) y la paleta abren `#agregar-juego`. `plataforma.elegir_archivo()` es la ventana de Windows (PowerShell `-STA`, `OpenFileDialog` con un formulario invisible TopMost como dueño); POST `/api/elegir-exe` (devuelve también `detector.nombre_sugerido`, que saltea carpetas como bin/Win64/x64) y `/api/elegir-imagen`. POST `/api/juego/agregar {exe, nombre, portada}` → `detector.agregar_juego`: entrada de catálogo con `instalacion` (la carpeta del .exe), `exe`, `abrirDirecto: {INST}/<exe>` y `agregadoAMano`; nombre repetido o archivo inexistente dan error. El título de Jugar "sin pasar por Steam" ahora sale solo en juegos de Steam.
 
+### 20/12: el botón de actualizar, los hover y los años en fila
+
+- `#btn-versiones` abre el panel y además llama a `actualizarLista()` (espacio.js, `actualizarDesdeBoton`), con el botón girando mientras busca.
+- estilo.css, al final: todos los `.chip`, `.boton` y `.boton.fantasma` reaccionan al pasar el mouse (fondo, borde de acento y un `translateY(-1px)`, sin movimiento con reduced motion). Los `select` de la barra, la bienvenida y Modrinth usan `appearance: none` con su propia flechita y `padding-right: 36px`, para que no choque con el borde.
+- Tus números: el desplegable de años pasó a ser una fila de pestañas (`.num-anios`, siempre visible, con scroll horizontal si no entra). `estado.numAnios` queda sin uso.
+- `personal.horas_por_mes()` compara cada foto diaria con la anterior: un juego que aparece por primera vez (por ejemplo, la biblioteca de Epic recién leída) arranca en 0, y un salto de más de 16 horas por día no cuenta. Antes, todas las horas previas de Epic caían en diciembre.
+

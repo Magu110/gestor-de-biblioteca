@@ -206,19 +206,27 @@ def anotar_horas(lista):
 
 
 def horas_por_mes():
-    """[{'mes': 'AAAA-MM', 'minutos': n, 'juegos': {id: n}}], solo los meses con una foto anterior para comparar."""
+    """[{'mes': 'AAAA-MM', 'minutos': n, 'juegos': {id: n}}], solo los meses con una foto anterior para comparar.
+    Se compara foto con foto (dia a dia): un juego que aparece por primera vez arranca en cero (sus horas de antes no
+    son de este mes, 20/12: al sumar la biblioteca de Epic entraban de golpe), y un salto imposible (mas de 16 horas
+    por dia entre dos fotos) es un cambio de fuente de las horas, no horas jugadas."""
     h = _leer(ARCH_HORAS, {})
     if not isinstance(h, dict) or len(h) < 2:
         return []
     dias = sorted(h)
-    ultimo_de = {}
-    for d in dias:
-        ultimo_de[d[:7]] = d
-    res, antes = [], h[dias[0]]
-    for mes in sorted(ultimo_de):
-        fin = h[ultimo_de[mes]]
-        jug = {k: v - antes.get(k, 0) for k, v in fin.items() if v - antes.get(k, 0) > 0}
-        if mes != dias[0][:7] or ultimo_de[mes] != dias[0]:
-            res.append({'mes': mes, 'minutos': sum(jug.values()), 'juegos': jug})
-        antes = fin
-    return res
+    por_mes, previo, dia_previo = {}, dict(h[dias[0]]), dias[0]
+    for d in dias[1:]:
+        foto = h[d]
+        try:
+            entre = max(1, (time.mktime(time.strptime(d, '%Y-%m-%d')) - time.mktime(time.strptime(dia_previo, '%Y-%m-%d'))) / 86400)
+        except ValueError:
+            entre = 1
+        mes = por_mes.setdefault(d[:7], {})
+        for k, v in foto.items():
+            if k in previo:
+                delta = v - previo[k]
+                if 0 < delta <= entre * 16 * 60:
+                    mes[k] = mes.get(k, 0) + delta
+            previo[k] = v
+        dia_previo = d
+    return [{'mes': m, 'minutos': sum(j.values()), 'juegos': j} for m, j in sorted(por_mes.items())]

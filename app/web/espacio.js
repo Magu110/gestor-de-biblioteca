@@ -98,7 +98,7 @@ function pintarVersiones() {
   const v = vers.v, punto = $('#btn-versiones .punto-version');
   if (punto) punto.hidden = !v?.hay;
   $('#btn-versiones')?.classList.toggle('hay-version', !!v?.hay && !vers.bajando);   // brilla en celeste, lento, hasta actualizar
-  $('#btn-versiones')?.classList.toggle('buscando', vers.buscando);
+  $('#btn-versiones')?.classList.toggle('buscando', vers.buscando || !!vers.listaBuscando);
   const dlg = $('#versiones');
   if (!dlg) return;
   $('#versiones-actual').textContent = v?.actual ? 'Tenés la ' + v.actual + (v.simulada ? ' (simulación)' : '') : '';
@@ -156,6 +156,14 @@ async function actualizarSaveRoom() {
   paso();
 }
 
+// 20/12: el boton tambien vuelve a buscar juegos, partidas, mods y capturas (como el tiron corto desde arriba)
+async function actualizarDesdeBoton() {
+  if (vers.listaBuscando) return;
+  vers.listaBuscando = true; pintarVersiones();
+  try { await actualizarLista(); } catch (e) { fallo(e); }
+  vers.listaBuscando = false; pintarVersiones();
+}
+
 // la simulacion (datos/simular-version.txt en la copia del codigo): el mismo recorrido, sin bajar ni instalar nada
 async function simularActualizacion(v) {
   const total = v.bytes || 12e6;
@@ -172,7 +180,7 @@ async function simularActualizacion(v) {
 
 document.addEventListener('click', ev => {
   const t = ev.target;
-  if (t.closest('#btn-versiones')) return abrirVersiones();
+  if (t.closest('#btn-versiones')) { abrirVersiones(); return actualizarDesdeBoton(); }
   if (t.closest('#versiones [data-cerrar]')) return $('#versiones').close();
   if (t.closest('[data-vers-buscar]')) return revisarVersion(true);
   if (t.closest('[data-vers-instalar]')) return actualizarSaveRoom();

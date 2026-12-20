@@ -552,8 +552,7 @@ function pintarNumeros(animar = false) {
       <span class="num-abrir-f">${icono('flecha')}</span></button>
     <div class="num-cuerpo${abierto ? ' abierto' : ''}"><div class="num-dentro">
       <div class="num-filtro">
-        <button type="button" class="num-anio-sel" data-num-anios aria-expanded="${!!estado.numAnios}">${sel === 'total' ? 'Total' : sel}<span>${icono('flecha')}</span></button>
-        <ol class="num-anios"${estado.numAnios ? '' : ' hidden'}>${['total', ...anios].map(a => `<li><button type="button" data-num-anio="${a}" aria-pressed="${a === sel}">${a === 'total' ? 'Total' : a}<small>${a === 'total' ? `${js.length} juegos` : `${Object.keys(numerosAnios[a].juegos).length} juegos`}</small></button></li>`).join('')}
+        <ol class="num-anios" aria-label="Elegir el año">${['total', ...anios].map(a => `<li><button type="button" data-num-anio="${a}" aria-pressed="${a === sel}">${a === 'total' ? 'Total' : a}<small>${a === 'total' ? `${js.length} juegos` : `${Object.keys(numerosAnios[a].juegos).length} juegos`}</small></button></li>`).join('')}
           ${numerosAnios ? '' : `<li class="num-cargando">${icono('recargar').replace('<svg', '<svg class="girar"')} Buscando tus años…</li>`}</ol>
       </div>
       <div class="num-vista${animar ? '' : ' entra'}" id="num-vista">${sel === 'total' || !numerosAnios?.[sel] ? vistaTotal(js, total) : vistaAnio(sel)}</div>

@@ -2649,3 +2649,36 @@ html.claro .tienda-opcion:hover small { color: rgb(255 255 255 / .8); }
 .campo-agregar input:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
 #agregar-juego .confirmar-botones { margin-top: 18px; }
 
+/* 20/12: todo lo que se toca reacciona al pasar el mouse (antes solo el "+"): los chips se aclaran y toman el borde
+   del acento, los botones brillan un poco y los desplegables llevan su propia flechita, con aire antes del borde */
+.chip { transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease), transform .15s var(--ease); }
+.chip:not([aria-pressed="true"]):not(:disabled):hover { background: var(--noche-3); color: var(--texto);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acento) 55%, var(--linea)); transform: translateY(-1px); }
+.chip[aria-pressed="true"]:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 30%, transparent); }
+.chip:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.boton { transition: background .15s, box-shadow .2s var(--ease), transform .15s var(--ease); }
+.boton:not(.fantasma):not(.peligro):not(:disabled):hover { box-shadow: 0 4px 16px color-mix(in srgb, var(--acento) 35%, transparent); }
+.boton.fantasma:not(:disabled):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acento) 60%, var(--linea)); }
+.orden-estante select, .bv-cuenta select, .modrinth-barra select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%239fb1d8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease), background-color .2s var(--ease); }
+.orden-estante select:hover, .bv-cuenta select:hover, .modrinth-barra select:hover, .mc-version select:hover {
+  background-color: var(--noche-3); border-color: color-mix(in srgb, var(--acento) 55%, var(--linea)); }
+.orden-estante select:focus-visible, .bv-cuenta select:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+html.claro .orden-estante select, html.claro .bv-cuenta select, html.claro .modrinth-barra select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%23a05a48' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.orden-estante select option, .bv-cuenta select option { background: var(--noche-2); color: var(--texto); }
+@media (prefers-reduced-motion: reduce) { .chip:not([aria-pressed="true"]):hover { transform: none; } }
+/* 20/12: el selector de año de "Tus numeros", en fila: Total y cada año como pestañas, siempre a la vista */
+.num-filtro { flex-direction: row; }
+.num-anios { flex-direction: row; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 2px 6px; background: none; box-shadow: none; overflow-x: auto; scrollbar-width: thin; animation: none; }
+.num-anios li { flex: none; }
+.num-anios button { flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 76px; padding: 7px 14px; border-radius: 12px;
+  background: var(--noche-2); box-shadow: inset 0 0 0 1px var(--linea); text-align: center; transition: background .2s var(--ease), box-shadow .2s var(--ease), transform .15s var(--ease); }
+.num-anios button:hover { background: var(--noche-3); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acento) 55%, var(--linea)); transform: translateY(-1px); }
+.num-anios button[aria-pressed=true] { background: color-mix(in srgb, var(--acento) 18%, var(--noche-2)); box-shadow: inset 0 0 0 1px var(--acento); color: var(--acento); }
+.num-anios small { font-size: 11.5px; }
+.num-anios .num-cargando { padding: 8px 4px; }
+
