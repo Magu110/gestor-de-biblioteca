@@ -1019,6 +1019,9 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, ytmusica.lista(q.get('id', '')))
             if ruta == '/api/ytmusic/album':
                 return self._enviar(200, ytmusica.album(q.get('id', '')))
+            if ruta == '/api/ytmusic/alternativa':   # otra version del mismo tema, si esa no se deja ver fuera de YouTube
+                return self._enviar(200, {'vids': ytmusica.alternativas(q.get('titulo', ''), q.get('artista', ''),
+                                                                       [v for v in q.get('evitar', '').split(',') if v])})
             if ruta == '/api/ytmusic/buscar':
                 return self._enviar(200, ytmusica.buscar(q.get('q', '')))
             if ruta == '/api/youtube/capitulos':

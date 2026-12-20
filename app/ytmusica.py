@@ -189,3 +189,49 @@ def buscar(q):
     albumes = [_album_corto(a) for a in r if a.get('resultType') == 'album' and a.get('browseId')][:8]
     listas = [_lista_corta(p) for p in r if p.get('resultType') == 'playlist'][:8]
     return {'temas': temas, 'albumes': albumes, 'listas': [l for l in listas if l['id']]}
+
+
+# ---------- otra version del mismo tema (19/12) ----------
+# Muchas canciones de discograficas no se dejan ver fuera de YouTube (error 101/150 del reproductor). YouTube Music
+# casi siempre tiene dos versiones de cada tema: la "cancion" (audio oficial) y el video; si una esta bloqueada,
+# la otra suele andar. Se busca por titulo y artista y solo se aceptan las que se llaman parecido.
+def _limpio(t):
+    import re, unicodedata
+    t = unicodedata.normalize('NFKD', str(t or '').lower())
+    t = ''.join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r'[\(\[].*?[\)\]]', ' ', t)   # (Official Video), [Remastered]...
+    t = re.sub(r'\b(official|oficial|video|audio|lyrics?|letra|hd|4k|remaster(ed)?|visualizer)\b', ' ', t)
+    return ' '.join(re.sub(r'[^a-z0-9]+', ' ', t).split())
+
+
+def alternativas(titulo, artista='', evitar=()):
+    """Hasta 3 videoId del mismo tema que no esten en evitar: primero los que se llaman igual, de cancion y de video."""
+    if not disponible() or not str(titulo or '').strip():
+        return []
+    base, art = _limpio(titulo), _limpio(artista.split(',')[0] if artista else '')
+    if not base:
+        return []
+    yt = _cliente(os.path.isfile(ARCH))
+    evitar = set(evitar)
+    try:   # sin filtro: con filter='songs' y sin cuenta, YouTube Music a veces no devuelve nada
+        r = yt.search(f'{titulo} {artista}'.strip(), limit=20) or []
+    except Exception:
+        return []
+    mejores = {}   # tipo -> (puntaje, orden, vid)
+    for i, t in enumerate(r):
+        tipo, vid = t.get('resultType'), t.get('videoId')
+        if tipo not in ('song', 'video') or not vid or vid in evitar:
+            continue
+        nom, quien = _limpio(t.get('title')), _limpio(_artistas(t))
+        if not (nom == base or (len(base) >= 4 and (base in nom or nom in base))):
+            continue
+        if art and (art in quien or quien and quien in art):
+            puntos = 3 if nom == base else 2   # del artista de verdad
+        elif not art or art in nom:
+            puntos = 1   # subido por otro (letra, karaoke...): solo si no hay nada mejor
+        else:
+            continue
+        if puntos > mejores.get(tipo, (0,))[0]:
+            mejores[tipo] = (puntos, i, vid)
+    orden = sorted(mejores.values(), key=lambda x: (-x[0], x[1]))
+    return [v for _, _, v in orden][:3]

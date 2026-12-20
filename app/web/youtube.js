@@ -180,10 +180,24 @@ function ytEstado(e) {
   }
   if (rep.yt && e === 1 && !yp.arranco) { yp.arranco = true; refrescarAhora(); }
 }
-function ytError(codigo) {
+async function ytError(codigo) {
   const no = codigo === 101 || codigo === 150 || codigo === 100;
+  const x = discoPorId(rep.disco), i = rep.i, t = x?.formatos?.YT?.[i];
+  // 19/12: un tema con titulo y artista (los de YouTube Music) que no se deja ver fuera de YouTube: antes de saltearlo,
+  // se prueba otra version del mismo tema (la cancion oficial o el video), hasta 2 por tema
+  if (no && t?.titulo && t.artista && t.desde == null && (t.probados?.length || 0) < 3) {
+    t.probados = [...new Set([...(t.probados || []), t.original || t.vid, t.vid])];
+    t.original ||= t.vid;
+    const r = await api(`/api/ytmusic/alternativa?titulo=${encodeURIComponent(t.titulo)}&artista=${encodeURIComponent(t.artista)}&evitar=${t.probados.join(',')}`).catch(() => null);
+    const otro = r?.vids?.[0];
+    if (otro && rep.disco === x.id && rep.i === i) {   // sigue en el mismo tema: probar la otra version sin cortar la lista
+      t.vid = otro;
+      aviso('Esa versión no se puede ver fuera de YouTube: pruebo otra del mismo tema.', { ms: 3500 });
+      return ytTocar(t);
+    }
+    if (rep.disco !== x.id || rep.i !== i) return;   // ya paso a otra cosa mientras buscaba
+  }
   aviso(no ? 'Ese video no se puede ver fuera de YouTube: paso al siguiente.' : 'YouTube no pudo reproducir ese video.', { error: true });
-  const x = discoPorId(rep.disco);
   if (x && rep.i + 1 < x.formatos.YT.length) controlReproductor('sig'); else { yp.emitido = 'pause'; emitir('pause'); }
 }
 // el <audio> le pasa al video lo que le piden mientras suena YouTube
