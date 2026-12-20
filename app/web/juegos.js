@@ -346,7 +346,7 @@ new IntersectionObserver(([e]) => { rot.visible = e.isIntersecting; }).observe($
 /* ---------- dos filas por estante; el resto, detras de "Mostrar los N restantes" ---------- */
 const abiertos = new Set();
 function limitarFilas() {
-  const buscando = !!estado.busqueda.trim();
+  const buscando = false;   // la busqueda ya no toca los estantes (ver filtrar)
   $$('.estante-fila').forEach(fila => {
     const sec = fila.closest('.estante');
     if (!sec || sec.id === 'estante-ocultos') return;
@@ -365,7 +365,9 @@ function limitarFilas() {
 let filasT; addEventListener('resize', () => { clearTimeout(filasT); filasT = setTimeout(limitarFilas, 150); });
 
 function filtrar() {
-  const q = sinAcentos(estado.busqueda.trim());
+  // la busqueda no filtra los estantes (18/12): sus resultados van solo en la lista de abajo del buscador, asi un texto
+  // olvidado en el buscador no deja juegos escondidos. Los estantes solo responden a los filtros y al orden.
+  const q = '';
   document.body.classList.toggle('buscando', !!q);
   let visibles = 0;
   $$('.estante .tapa').forEach(li => { const ok = q ? coincide(li.dataset.nombre, q) : pasaFiltro(li); li.hidden = !ok; visibles += ok; });
