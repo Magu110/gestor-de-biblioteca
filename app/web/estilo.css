@@ -2600,3 +2600,14 @@ html.tauri .ventana-botones .punto-version { top: 2px; right: 2px; width: 7px; h
 .bv-cuenta small { color: var(--tenue); font-size: 12.5px; font-weight: 400; }
 .bv-cuenta select { max-width: 46%; background: var(--noche-2); color: var(--texto); border: 1px solid var(--linea); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
 .vers-estado .vers-codigo { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--linea); font-size: 13px; }
+/* 20/12: con una version nueva, el boton de Actualizaciones brilla en celeste y titila lento */
+#btn-versiones.hay-version { color: #7fdcff; animation: vers-brilla 2.6s ease-in-out infinite; }
+#btn-versiones.hay-version svg { filter: drop-shadow(0 0 4px rgb(90 205 255 / .9)); }
+#btn-versiones.hay-version .punto-version { background: #5ccdff; }
+@keyframes vers-brilla {
+  0%, 100% { color: #7fdcff; background: rgb(90 205 255 / .06); box-shadow: 0 0 0 1px rgb(90 205 255 / .25), 0 0 6px 0 rgb(90 205 255 / .25); }
+  50% { color: #e6f8ff; background: rgb(90 205 255 / .22); box-shadow: 0 0 0 1px rgb(120 215 255 / .8), 0 0 18px 4px rgb(90 205 255 / .65); }
+}
+html.claro #btn-versiones.hay-version { color: #0a8fd1; }
+@media (prefers-reduced-motion: reduce) { #btn-versiones.hay-version { animation: none; box-shadow: 0 0 0 1px rgb(90 205 255 / .6), 0 0 12px 2px rgb(90 205 255 / .45); } }
+

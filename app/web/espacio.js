@@ -62,8 +62,8 @@ async function revisarVersion(forzar = false) {
   vers.buscando = false;
   pintarVersiones();
   const v = vers.v;
-  if (!v?.hay || forzar || localStorage.versionAvisada === v.ultima || $('#versiones').open) return;
-  localStorage.versionAvisada = v.ultima;   // el cartel, una vez por version; el puntito queda hasta actualizar
+  if (!v?.hay || $('#versiones').open || (localStorage.versionAvisada === v.ultima && !v.simulada) || (forzar && vers.avisado)) return;
+  localStorage.versionAvisada = v.ultima; vers.avisado = true;   // en la simulacion, el cartel sale cada vez que se abre Save Room   // el cartel, una vez por version; el puntito queda hasta actualizar
   aviso(`Hay una versión nueva de Save Room: la ${v.ultima}.`, { ms: 15000, accion: { texto: 'Ver qué trae', fn: abrirVersiones } });
 }
 
@@ -97,10 +97,11 @@ const fechaVersion = f => f ? new Date(f + 'T12:00:00').toLocaleDateString('es-A
 function pintarVersiones() {
   const v = vers.v, punto = $('#btn-versiones .punto-version');
   if (punto) punto.hidden = !v?.hay;
+  $('#btn-versiones')?.classList.toggle('hay-version', !!v?.hay && !vers.bajando);   // brilla en celeste, lento, hasta actualizar
   $('#btn-versiones')?.classList.toggle('buscando', vers.buscando);
   const dlg = $('#versiones');
   if (!dlg) return;
-  $('#versiones-actual').textContent = v?.actual ? 'Tenés la ' + v.actual : '';
+  $('#versiones-actual').textContent = v?.actual ? 'Tenés la ' + v.actual + (v.simulada ? ' (simulación)' : '') : '';
   const cuerpo = $('#versiones-cuerpo');
   let arriba;
   if (vers.bajando) {
@@ -133,6 +134,7 @@ function pintarVersiones() {
 async function actualizarSaveRoom() {
   const v = vers.v;
   if (!v?.puede_instalar || vers.bajando) return;
+  if (v.simulada) return simularActualizacion(v);
   try { await api('/api/version/instalar', {}); } catch (e) { return fallo(e); }
   vers.bajando = { estado: 'bajando', hecho: 0, total: v.bytes || 0 };
   pintarVersiones();
@@ -154,6 +156,20 @@ async function actualizarSaveRoom() {
   paso();
 }
 
+// la simulacion (datos/simular-version.txt en la copia del codigo): el mismo recorrido, sin bajar ni instalar nada
+async function simularActualizacion(v) {
+  const total = v.bytes || 12e6;
+  for (let pc = 0; pc <= 100; pc += 4) {
+    vers.bajando = { estado: 'bajando', hecho: total * pc / 100, total };
+    pintarVersiones();
+    await new Promise(r => setTimeout(r, 160));
+  }
+  vers.bajando = { estado: 'instalando' }; pintarVersiones();
+  await new Promise(r => setTimeout(r, 4000));
+  vers.bajando = null; pintarVersiones();
+  aviso('Simulación: en la versión instalada, acá Save Room se cierra, se instala la nueva y se vuelve a abrir solo.', { ms: 9000 });
+}
+
 document.addEventListener('click', ev => {
   const t = ev.target;
   if (t.closest('#btn-versiones')) return abrirVersiones();
@@ -162,7 +178,5 @@ document.addEventListener('click', ev => {
   if (t.closest('[data-vers-instalar]')) return actualizarSaveRoom();
   if (t.closest('[data-vers-github]')) return api('/api/version/abrir', {}).catch(fallo);
 });
-setTimeout(revisarVersion, 12000);   // despues de la intro y de cargar todo
-setInterval(revisarVersion, 60 * 60000);   // con Save Room abierto todo el dia (junto al reloj), una vez por hora
-document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarVersion(); });   // al volver a la ventana (el servidor la recuerda una hora)
+setTimeout(() => revisarVersion(true), 12000);   // al abrir Save Room, despues de la intro: busca en el momento
 addEventListener('conexion', ev => { if (ev.detail.en) revisarVersion(); else pintarVersiones(); });

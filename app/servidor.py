@@ -388,12 +388,29 @@ def version_nueva(forzar=False):
         except Exception as e:
             log(f'version nueva: {e}')
     actual, u = version_actual(), _version['ultima']
+    simulada = simular_version()
+    if simulada:   # la copia del codigo se hace pasar por una version instalada vieja (ver simular_version)
+        actual = simulada
     hay = bool(actual and u and u['version'] and _num_version(u['version']) > _num_version(actual))
     novedades = [{k: x[k] for k in ('version', 'fecha', 'notas', 'url')} for x in _version.get('versiones') or []
                  if actual and _num_version(x['version']) >= _num_version(actual)][:10]
     return {'actual': actual, 'ultima': u and u['version'], 'url': u and u['url'], 'notas': u and u['notas'], 'hay': hay,
-            'puede_instalar': bool(hay and instalada() and u.get('instalador')), 'bytes': u and u.get('bytes'),
-            'instalada': instalada(), 'novedades': novedades, 'buscada': _version.get('buscada'), 'en_linea': en_linea()}
+            'puede_instalar': bool(hay and (instalada() or simulada) and u.get('instalador')), 'bytes': u and u.get('bytes'),
+            'instalada': instalada() or bool(simulada), 'simulada': bool(simulada), 'novedades': novedades, 'buscada': _version.get('buscada'), 'en_linea': en_linea()}
+
+
+def simular_version():
+    """Para probar Actualizaciones en la copia del codigo (20/12): si existe datos/simular-version.txt con un numero
+    (por ejemplo 3.0.0), esta copia dice tener esa version y la pagina hace todo el recorrido (brillo, aviso, panel,
+    bajar e instalar) de mentira, sin bajar ni instalar nada. En la instalada no hace nada. Borrar el archivo lo apaga."""
+    if instalada():
+        return None
+    try:
+        with open(os.path.join(detector.ADMIN, 'datos', 'simular-version.txt'), encoding='utf-8') as f:
+            v = f.read().strip().lstrip('v')
+        return v if re.fullmatch(r'\d+\.\d+\.\d+', v) else None
+    except OSError:
+        return None
 
 
 def instalada():
@@ -1131,6 +1148,8 @@ class Manejador(BaseHTTPRequestHandler):
                 b = plataforma.bateria()
                 return self._enviar(200, {'ok': True, 'respaldo': hizo, 'bateria': b if b and not b['enchufada'] else None})
             if ruta == '/api/version/instalar':   # baja el instalador nuevo y lo abre
+                if simular_version():
+                    raise ValueError('Es una simulación: no se baja nada.')
                 bajar_e_instalar()
                 return self._enviar(200, {'ok': True})
             if ruta == '/api/steam/cuenta':   # de que cuenta de Steam salen las horas y los juegos sin instalar (0 = sola)
