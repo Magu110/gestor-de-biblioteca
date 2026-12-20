@@ -428,6 +428,17 @@ async function recorrido(base) {
   await paso('versiones');
   await clic('#versiones [data-cerrar]'); await dormir(300);
   await ev(`(vers.v = null, pintarVersiones(), true)`);
+  // "Jugaste en <tienda>": el menu de tiendas y Epic elegida (despues vuelve a la que estaba)
+  await ev(`(window._tiendaAntes = localStorage.antesTienda, document.querySelector('#estante-antes').scrollIntoView({ block: 'start' }), true)`); await dormir(300);
+  await clic('#antes-tienda'); await dormir(400);
+  await paso('jugaste-en-menu');
+  await ev(`(document.querySelector('[data-antes-elegir="epic"]') || document.querySelector('[data-antes-elegir]')).click(), true`); await dormir(600);
+  await paso('jugaste-en-epic');
+  await ev(`(window._tiendaAntes ? localStorage.antesTienda = window._tiendaAntes : localStorage.removeItem('antesTienda'), pintar(false), scrollTo(0, 0), true)`); await dormir(300);
+  // Agregar un juego: la ventanita (sin agregar nada)
+  await ev(`(abrirAgregarJuego(), true)`); await dormir(400);
+  await paso('agregar-juego');
+  await clic('[data-agregar-cancelar]'); await dormir(300);
   await clic('[data-galeria-abrir]');
   await esperar(`!!document.querySelector('#galeria[open]') && !document.querySelector('#galeria .cargando .girar')`, 30000, 'galeria');
   await ev(`Promise.all([...document.querySelectorAll('#galeria img')].slice(0, 24).map(i => (i.loading = 'eager', i.decode().catch(() => { })))).then(() => true)`);

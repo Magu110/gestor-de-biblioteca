@@ -70,12 +70,19 @@ def completar(juegos):
             por_nombre.setdefault(_clave(v['nombre']), k)
     ganaron = 0
     for j in faltan:
-        appid = str(j.get('steam') or '') or por_nombre.get(_clave(j['nombre']))
         intentos[j['id']] = ahora
+        destino = os.path.join(CARPETA, normalizar(j['nombre']))
+        # los de Epic (20/12): sus propias imagenes, achicadas por su servidor; lo que falte se busca en Steam
+        bajo_epic = False
+        for parte, archivo in (('portada', 'library_600x900.jpg'), ('fondo', 'library_hero.jpg'), ('logo', 'logo.png')):
+            url = (j.get('arte_epic') or {}).get(parte)
+            if url and parte not in j['arte'] and not os.path.isfile(os.path.join(destino, archivo)) and _bajar(url, os.path.join(destino, archivo)):
+                bajo_epic = True
+        ganaron += bajo_epic
+        appid = str(j.get('steam') or '') or por_nombre.get(_clave(j['nombre']))
         if not appid or appid not in info:
             continue
         comun = info[appid].get('comun') or {}
-        destino = os.path.join(CARPETA, normalizar(j['nombre']))
         candidatos = [appid] + ([str(comun['parent'])] if comun.get('parent') else [])   # p. ej. el multijugador de un Call of Duty usa el arte del juego
         bajo = False
         quiere = {'library_600x900.jpg': 'portada', 'library_hero.jpg': 'fondo', 'logo.png': 'logo'}

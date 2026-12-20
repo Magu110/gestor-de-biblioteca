@@ -78,6 +78,7 @@ function pintarFicha(completa) {
             <button type="button" class="enlace-chico" data-hltb="${j.id}" data-necesita-red="Sin conexión: HowLongToBeat necesita internet." title="Cuánto dura la historia y el 100 %, en HowLongToBeat">¿Cuánto dura?</button>
           </p>
           ${j.solo_steam ? `<p class="ficha-origen">No queda nada de este juego en la PC: las horas y la fecha salen de tu historial de Steam${estado.cuentaSteam ? ` (cuenta ${esc(estado.cuentaSteam)})` : ''}.</p>` : ''}
+          ${j.solo_biblioteca === 'epic' ? `<p class="ficha-origen">Está en tu biblioteca de Epic Games${j.minutos ? ': las horas y la fecha salen del launcher de Epic' : ', sin jugar todavía'}.</p>` : ''}
           <div class="opinion-cabeza" id="opinion-cabeza"></div>
           ${botonJugar(j)}
           <div class="estado-juego" role="group" aria-label="Estado del juego" id="estado-juego">${botonesEstado(j)}</div>
@@ -123,7 +124,7 @@ function panelCarpetas() {
   let restos = '';
   if (j.restos && j.bytes_restos > 10 * 2 ** 20) restos = `<div class="alerta">${icono('aviso')}<span>Quedaron ${j.bytes_restos ? peso(j.bytes_restos) : 'archivos'} de una instalación anterior en la carpeta de abajo. El juego no está instalado: si no tenés mods ni archivos tuyos ahí, se puede borrar a mano para liberar espacio.</span></div>` + filaRuta('Restos de instalación', j.restos, j.bytes_restos ? peso(j.bytes_restos) : '');
   return `<p class="ayuda">Todas las carpetas de ${esc(j.nombre)}. Copiá la ruta o abrila en el Explorador. Nada se mueve de lugar: el juego y su launcher las siguen encontrando donde están.</p>
-    <div class="rutas">${filas.join('') || `<p class="nota">${j.solo_steam ? 'Este juego no dejó carpetas en la PC. Si lo instalás, aparecen solas.' : 'No hay carpetas anotadas para este juego.'}</p>`}</div>${restos}`;
+    <div class="rutas">${filas.join('') || `<p class="nota">${j.solo_biblioteca ? 'Este juego no dejó carpetas en la PC. Si lo instalás, aparecen solas.' : 'No hay carpetas anotadas para este juego.'}</p>`}</div>${restos}`;
 }
 
 function panelPartidas() {
@@ -248,7 +249,7 @@ function panelConfig() {
         ${j.abrir_directo ? `<button type="button" class="boton fantasma" data-config="abrirDirecto" data-valor="">Volver a abrir con ${esc(lanzador)}</button>` : ''}
       </form>
     </section>`);
-  } else if (!j.solo_steam) {
+  } else if (!j.solo_biblioteca) {
     const actual = a.tienda || 'otra';
     bloques.push(`<section class="bloque">
       <div class="bloque-cabeza"><h3>De qué tienda es</h3></div>
@@ -272,7 +273,7 @@ function panelConfig() {
       ${todas.length > recientes.length ? `<p class="nota">Las ${recientes.length} más nuevas de ${todas.length}.</p>` : ''}` : ''}
     </section>`);
   }
-  if (!j.solo_steam) {
+  if (!j.solo_biblioteca) {
     const propias = new Set((j.partidas_catalogo || []).map(x => x.toLowerCase()));
     bloques.push(`<section class="bloque">
       <div class="bloque-cabeza"><h3>Carpetas de partidas</h3></div>
@@ -364,10 +365,10 @@ async function marcarEstado(b) {
 /* ---------- jugar o instalar ---------- */
 function botonJugar(j) {
   const act = j.instalado && j.actualizar ? `<button class="boton fantasma" data-steam-descargas data-necesita-red="Sin conexión: Steam actualiza cuando vuelva internet." title="${esc(TEXTO_ACTUALIZAR[j.actualizar])}">${icono('bajar')} ${j.actualizar === 'bajando' ? 'Actualizando…' : 'Actualizar en Steam'}</button>` : '';
-  if (j.instalado) return act + `<button class="boton grande" data-jugar="${j.id}"${j.solo_en_linea ? ` data-necesita-red="Sin conexión: ${esc(j.nombre)} solo se juega en línea."` : ''}${j.abrir_directo
+  if (j.instalado) return act + `<button class="boton grande" data-jugar="${j.id}"${j.solo_en_linea ? ` data-necesita-red="Sin conexión: ${esc(j.nombre)} solo se juega en línea."` : ''}${j.abrir_directo && j.tienda === 'steam'
     ? ' title="Se abre directo, sin pasar por Steam, para que no lo actualice y no se rompan los mods. Las horas se leen de tus partidas."' : ''}>${icono('jugar')} Jugar</button>`;
   const t = j.solo_steam || (j.steam && j.tienda === 'steam') ? 'steam' : (j.tienda !== 'otra' ? j.tienda : '');
-  const ayuda = t === 'steam' ? 'Abre la ventana de instalar de Steam' : t ? `Abre ${{ xbox: 'Microsoft Store', epic: 'la tienda de Epic', gog: 'la tienda de GOG' }[t]} para instalarlo` : 'Te pregunta desde qué tienda instalarlo';
+  const ayuda = t === 'steam' ? 'Abre la ventana de instalar de Steam' : t === 'epic' && j.epic ? 'Abre la ventana de instalar del launcher de Epic' : t ? `Abre ${{ xbox: 'Microsoft Store', epic: 'la tienda de Epic', gog: 'la tienda de GOG' }[t]} para instalarlo` : 'Te pregunta desde qué tienda instalarlo';
   return `<button class="boton grande azul" data-instalar="${j.id}"${t ? ` data-donde="${t}"` : ''} data-necesita-red="Sin conexión: para instalar hace falta internet." title="${ayuda}">${icono('bajar')} Instalar</button>`;
 }
 

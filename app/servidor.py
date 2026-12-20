@@ -557,12 +557,15 @@ def instalar(j, donde, recordar=False):
         # la tienda abre con el tamaño que tenia: se maximiza cuando aparece
         threading.Thread(target=plataforma.maximizar_ventana, args=('Microsoft Store',), daemon=True).start()
     elif donde == 'epic':
-        webbrowser.open(f'https://store.epicgames.com/es-ES/browse?q={nombre}')
+        if j.get('epic') and re.fullmatch(r'[\w-]+', str(j['epic'])):   # en tu biblioteca: el launcher con la ventana de instalar
+            plataforma.abrir(f'com.epicgames.launcher://apps/{j["epic"]}?action=install&silent=false')
+        else:
+            webbrowser.open(f'https://store.epicgames.com/es-ES/browse?q={nombre}')
     elif donde == 'gog':
         webbrowser.open(f'https://www.gog.com/es/games?query={nombre}')
     else:
         raise ValueError('Esa tienda no la conozco.')
-    if recordar and not j['instalado'] and j['tienda'] != donde and not j.get('solo_steam'):
+    if recordar and not j['instalado'] and j['tienda'] != donde and not j.get('solo_biblioteca'):
         detector.configurar(j, 'tienda', donde)
         juegos(refrescar=True)
     return donde
@@ -1152,6 +1155,23 @@ class Manejador(BaseHTTPRequestHandler):
                     raise ValueError('Es una simulación: no se baja nada.')
                 bajar_e_instalar()
                 return self._enviar(200, {'ok': True})
+            if ruta == '/api/elegir-exe':   # la ventana de Windows para elegir el .exe de un juego (Agregar un juego)
+                p = plataforma.elegir_archivo('Elegí el archivo que abre el juego', 'Juegos (*.exe;*.lnk;*.bat)|*.exe;*.lnk;*.bat')
+                return self._enviar(200, {'ruta': p, 'nombre': detector.nombre_sugerido(p) if p else ''})
+            if ruta == '/api/elegir-imagen':   # para la portada de un juego
+                p = plataforma.elegir_archivo('Elegí una imagen', 'Imágenes (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp',
+                                              os.path.join(os.path.expanduser('~'), 'Pictures'))
+                return self._enviar(200, {'ruta': p})
+            if ruta == '/api/juego/agregar':
+                jid = detector.agregar_juego(d.get('exe'), d.get('nombre'))
+                if d.get('portada'):
+                    try:
+                        juegos(refrescar=True)
+                        detector.configurar(buscar(jid), 'portada', d['portada'])
+                    except Exception as e:
+                        log(f'portada del juego agregado: {e}')
+                juegos(refrescar=True)
+                return self._enviar(200, {'id': jid})
             if ruta == '/api/steam/cuenta':   # de que cuenta de Steam salen las horas y los juegos sin instalar (0 = sola)
                 c = int(d.get('id') or 0)
                 if c and str(c) not in steam.cuentas():

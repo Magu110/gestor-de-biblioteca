@@ -312,6 +312,23 @@ def powershell(*args, timeout=30, **kw):
     return subprocess.run(['powershell', '-NoProfile', *args], capture_output=True, timeout=timeout, creationflags=SIN_VENTANA, **kw)
 
 
+def elegir_archivo(titulo, filtro, carpeta=''):
+    """La ventana de Windows para elegir un archivo (por encima de todo). Devuelve la ruta, o '' si se cancela.
+    filtro: el de .NET, por ejemplo 'Juegos (*.exe;*.lnk)|*.exe;*.lnk'. Espera a que la persona elija."""
+    if not ES_WINDOWS:
+        raise OSError('Elegir un archivo así solo anda en Windows: escribí la ruta.')
+    lit = lambda s: "'" + str(s).replace("'", "''") + "'"
+    guion = ('Add-Type -AssemblyName System.Windows.Forms; '
+             '$f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false; Opacity = 0}; $f.Show(); $f.Activate(); '
+             '$d = New-Object System.Windows.Forms.OpenFileDialog; '
+             f'$d.Title = {lit(titulo)}; $d.Filter = {lit(filtro)}; $d.DereferenceLinks = $false; '
+             + (f'$d.InitialDirectory = {lit(carpeta)}; ' if carpeta and os.path.isdir(carpeta) else '')
+             + '[Console]::OutputEncoding = [Text.Encoding]::UTF8; '
+             'if ($d.ShowDialog($f) -eq "OK") { $d.FileName }; $f.Close()')
+    r = powershell('-STA', '-Command', guion, timeout=900)
+    return (r.stdout or b'').decode('utf-8', 'replace').strip()
+
+
 def powershell_suelto(*args):
     """Lanza powershell sin ventana y sin esperar."""
     if not ES_WINDOWS:

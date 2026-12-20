@@ -112,6 +112,7 @@ function accionesPaleta() {
     { t: '¿A qué juego? Sortear uno', k: 'sortear azar random que jugar sugerir', f: abrirSorteo, i: 'mezclar' },
     { t: 'Liberar espacio', k: 'disco lugar papelera borrar', f: abrirEspacio, i: 'papelera' },
     { t: 'Galería de capturas', k: 'fotos capturas screenshots imagenes', f: abrirGaleria, i: 'fondos' },
+    { t: 'Agregar un juego (port, emulador o suelto)', k: 'agregar sumar nuevo juego port emulador exe suelto', f: abrirAgregarJuego, i: 'mas' },
     { t: 'Música', k: 'musica canciones spotify youtube', f: () => abrirMusicaArriba(), i: 'nota' },
     typeof abrirFondos === 'function' && { t: 'Fondos de pantalla', k: 'wallpaper fondos', f: abrirFondos, i: 'fondos' },
     { t: document.body.classList.contains('modo-tv') ? 'Salir del modo TV' : 'Modo TV (pantalla grande)', k: 'tv sillon joystick grande pantalla completa', f: () => modoTV(), i: 'flotante' },
@@ -202,3 +203,46 @@ document.addEventListener('click', ev => {
   const ex = t.closest('[data-datos-exportar]'); if (ex) return exportarDatos(ex);
   if (t.closest('[data-datos-importar]')) return importarDatos();
 });
+
+/* ---------- Agregar un juego (20/12): un port, un emulador o uno suelto, que ninguna tienda conoce ----------
+   Se elige el .exe (la ventana de Windows o pegando la ruta), se propone el nombre de su carpeta y, si se quiere, una
+   portada. Lo demas (partidas, fondo) se completa despues en su ficha. */
+function abrirAgregarJuego() {
+  const dlg = $('#agregar-juego'), f = $('#agregar-form');
+  f.reset(); f.dataset.nombreTocado = '';
+  dlg.showModal();
+  f.exe.focus();
+}
+async function elegirParaAgregar(cual) {
+  const f = $('#agregar-form'), b = f.querySelector(`[data-agregar-elegir="${cual}"]`);
+  b.disabled = true;
+  try {
+    const r = await api(cual === 'exe' ? '/api/elegir-exe' : '/api/elegir-imagen', {});
+    if (r.ruta) {
+      f[cual].value = r.ruta;
+      if (cual === 'exe' && r.nombre && !f.dataset.nombreTocado) f.nombre.value = r.nombre;
+    }
+  } catch (e) { fallo(e); }
+  b.disabled = false;
+}
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.closest('[data-agregar-juego]')) return abrirAgregarJuego();
+  const el = t.closest('[data-agregar-elegir]');
+  if (el) return elegirParaAgregar(el.dataset.agregarElegir);
+  if (t.closest('[data-agregar-cancelar]') || t.id === 'agregar-juego') return $('#agregar-juego').close();
+});
+$('#agregar-form').addEventListener('input', ev => { if (ev.target.name === 'nombre') ev.currentTarget.dataset.nombreTocado = '1'; });
+$('#agregar-form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = ev.currentTarget, boton = f.querySelector('[value="agregar"]');
+  boton.disabled = true;
+  try {
+    const r = await api('/api/juego/agregar', { exe: f.exe.value, nombre: f.nombre.value, portada: f.portada.value || null });
+    $('#agregar-juego').close();
+    await cargar(true);
+    aviso(`Listo: ${f.nombre.value} está en tu biblioteca.`, { accion: { texto: 'Ver ficha', fn: () => abrirFicha(r.id) } });
+  } catch (e) { fallo(e); }
+  boton.disabled = false;
+});
+

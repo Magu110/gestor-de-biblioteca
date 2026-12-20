@@ -123,7 +123,8 @@ Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`
 - **La barra del disco:** cuánto ocupa cada juego y cuánto espacio queda libre. Si tenés juegos en más de un disco (Steam, Xbox, Epic o GOG en D:, por ejemplo), sale una barra por disco. Las unidades de la nube, como Google Drive, no se leen.
 - **Instalados:** las portadas ordenadas por la última vez que jugaste. Las que dicen **Mods** tienen mods puestos.
 - **Desinstalados, con partidas en la PC:** juegos que ya no están pero dejaron partidas guardadas. Si los volvés a instalar, las encuentran solas. Algunos dicen *Quedan restos*: son archivos que quedaron de la instalación y se pueden borrar a mano.
-- **Jugaste antes:** los juegos que jugaste en Steam y no dejaron nada en esta PC, ordenados por horas. Se ven los primeros 18; el botón de abajo muestra el resto, y la búsqueda los encuentra todos.
+- **Jugaste en:** lo que tenés en cada tienda sin instalar, ordenado por horas. La pastilla con el logo cambia de tienda: **Steam** (lo que jugaste), **Epic Games** (toda tu biblioteca, con las horas del launcher de Epic), **Xbox** y **GOG**. Se acuerda de la última que elegiste. Instalar un juego de Epic abre la ventana de instalar del launcher.
+- **Agregar un juego:** el **+** chico al lado de *Capturas* (o Ctrl+K, "agregar"). Para un port, un emulador o un juego que no es de ninguna tienda: elegís el `.exe`, le ponés nombre y, si querés, una portada. Aparece como instalado, **Jugar** abre ese `.exe` y se le cuentan las horas. No mueve ni copia nada.
 - **Tirar desde arriba de todo:** estando arriba de todo, seguí subiendo con la ruedita o con dos dedos en el touchpad. Un tirón corto **actualiza la lista** (busca juegos, partidas, mods y capturas nuevas, y pone al día los accesos de `MaguFiles\Juegos`); un tirón largo prende o apaga el **modo histórico**.
 - **Modo histórico:** también se prende tocando el título **Save Room**. Arriba van pasando, mezclados y con un fundido lento, los juegos que mejor valoraste y tus 25 con más horas, con un contador para moverte entre ellos. Mientras está activo, debajo del título dice *Histórico* y los colores corren por las letras.
 - **Tus números:** aparece con el modo histórico. **Ver historia** despliega tus horas en total, lo que más jugaste y lo que hace mucho no tocás; con el selector de arriba se ve cada año que se puede reconstruir, a partir de los logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego.
@@ -210,7 +211,7 @@ Guardá el archivo y recargá la página con F5. Si el archivo se rompe, borralo
 
 ## Sumar o corregir un juego
 
-Los juegos instalados de Steam, Xbox, GOG y Epic aparecen solos. Si un juego no muestra sus partidas o sus mods, se agregan en `catalogo.json`, en esta carpeta. Las abreviaturas están explicadas al principio del archivo.
+Los juegos instalados de Steam, Xbox, GOG y Epic aparecen solos, y también tu biblioteca de Epic (con el launcher nuevo). Los que no son de ninguna tienda se suman con **Agregar un juego**. Si un juego no muestra sus partidas o sus mods, se agregan en `catalogo.json`, en esta carpeta. Las abreviaturas están explicadas al principio del archivo.
 
 **Juegos con mods que Steam podría romper** (como GTA San Andreas): en su entrada del catálogo, `"abrirDirecto": "{INST}/gta-sa.exe"` hace que **Jugar** abra ese `.exe` directo, igual que un acceso directo, sin pasar por Steam. Así Steam no lo actualiza y no pisa los mods. Steam no cuenta esas horas, pero el administrador las lee de tus partidas (en GTA SA y en los de Bethesda).
 

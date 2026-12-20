@@ -99,6 +99,7 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     <div class="chips estante-extra">
       <button type="button" class="chip" data-sorteo title="Sortea un juego de tu biblioteca">¿A qué juego?</button>
       <button type="button" class="chip" data-galeria-abrir title="Las capturas de todos tus juegos">Capturas</button>
+      <button type="button" class="chip chip-mas" data-agregar-juego aria-label="Agregar un juego" title="Agregar un juego que no es de ninguna tienda: un port, un emulador o uno suelto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </div>
     <label class="orden-estante">Ordenar por
       <select id="orden-estante">
@@ -150,8 +151,11 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
 
   <section class="estante apagado" id="estante-antes" aria-labelledby="t-antes">
     <div class="estante-cabeza">
-      <h2 id="t-antes">Jugaste antes</h2>
-      <p class="estante-dato" id="d-antes"></p>
+      <h2 id="t-antes">Jugaste en</h2>
+      <div class="tienda-elegir">
+        <button type="button" class="tienda-pastilla" id="antes-tienda" aria-haspopup="menu" aria-expanded="false" aria-label="Elegir la tienda"></button>
+        <div class="tienda-menu" id="antes-tiendas" role="menu" hidden></div>
+      </div>
     </div>
     <ol class="estante-fila chica" id="antes"></ol>
     <button type="button" class="boton fantasma mas-antes" id="btn-mas-antes" hidden></button>
@@ -296,6 +300,22 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
 </button>
 <div class="esferas" id="esferas" hidden></div>
 <audio id="audio" preload="none"></audio>
+
+<dialog class="confirmar" id="agregar-juego" aria-labelledby="agregar-titulo">
+  <form method="dialog" id="agregar-form">
+    <h3 id="agregar-titulo">Agregar un juego</h3>
+    <p>Para un port, un emulador o un juego que no es de ninguna tienda. Save Room no mueve ni copia nada: anota dónde está, lo abre con <b>Jugar</b> y le cuenta las horas.</p>
+    <label class="campo-agregar"><span>El archivo que abre el juego</span>
+      <span class="fila"><input name="exe" type="text" placeholder="Por ejemplo D:\Juegos\Lantern Engine\Lantern.exe" spellcheck="false" autocomplete="off" required>
+        <button type="button" class="boton fantasma" data-agregar-elegir="exe">Elegir…</button></span></label>
+    <label class="campo-agregar"><span>Nombre</span>
+      <input name="nombre" type="text" placeholder="Como querés verlo en tu biblioteca" autocomplete="off" required></label>
+    <label class="campo-agregar"><span>Portada <small>(opcional; después la podés cambiar en su ficha)</small></span>
+      <span class="fila"><input name="portada" type="text" placeholder="Una imagen .jpg o .png" spellcheck="false" autocomplete="off">
+        <button type="button" class="boton fantasma" data-agregar-elegir="portada">Elegir…</button></span></label>
+    <div class="confirmar-botones"><button type="button" class="boton fantasma" data-agregar-cancelar>Cancelar</button><button class="boton" value="agregar">Agregar</button></div>
+  </form>
+</dialog>
 
 <dialog class="confirmar tiendas" id="tiendas" aria-labelledby="tiendas-titulo">
   <form method="dialog">

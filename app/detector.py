@@ -5,7 +5,7 @@ Uso por consola (lo usa armar-juegos.ps1):  python detector.py --json
 """
 import struct
 import os, re, json, glob, time, threading, unicodedata, zlib
-import steam, plataforma, nvidia, sesiones
+import steam, plataforma, nvidia, sesiones, epic
 
 U = os.path.expanduser('~')
 # los datos van en la carpeta del proyecto; la app instalada pasa otra (SAVE_ROOM_DATOS = %APPDATA%\Save Room)
@@ -435,8 +435,29 @@ def detectar(medir_ahora=False):
         if not k or d.get('tipo') != 'game' or k in juegos or k in ignorar:
             continue
         j = _armar(nombre, por_steam.get(appid) or {'steam': appid}, None, hist)
-        j.update(solo_steam=True, en_catalogo=False)
+        j.update(solo_steam=True, solo_biblioteca='steam', en_catalogo=False)
         juegos[k] = j
+
+    # 4) la biblioteca de Epic (launcher nuevo): los juegos de tu cuenta, jugados o no, con sus horas (20/12).
+    #    Si ya esta (instalado o en el catalogo), solo se le suman las horas y la fecha de Epic.
+    for e in epic.biblioteca():
+        k = clave(e['nombre'])
+        if not k or k in ignorar:
+            continue
+        j = juegos.get(k)
+        if not j:
+            c = por_nombre.get(k) or {}
+            j = _armar(e['nombre'], {**c, 'tienda': 'epic'}, None, hist)
+            j.update(solo_biblioteca='epic', en_catalogo=bool(c), epic=e['appname'])
+            juegos[k] = j
+        if j['tienda'] == 'otra':   # anotado sin tienda: es de Epic
+            j['tienda'] = 'epic'
+        j['epic'] = j.get('epic') or e['appname']
+        if e['minutos'] > (j['minutos'] or 0):
+            j['minutos'], j['origen_horas'] = e['minutos'], 'epic'
+        if e['ultima_vez'] > (j['ultima_vez'] or 0):
+            j['ultima_vez'], j['origen_fecha'] = e['ultima_vez'], 'epic'
+        j['arte_epic'] = {p: u for p, u in e['arte'].items() if u}   # arte.py las baja si faltan
 
     # juegos que solo se juegan en linea: sin internet quedan en gris
     sin_marca = {j['steam'] for j in juegos.values() if j['solo_en_linea'] is None and j.get('steam')}
@@ -906,6 +927,39 @@ def configurar(j, campo, valor):
     guardar_catalogo(cat)
 
 
+def nombre_sugerido(exe):
+    """El nombre que se propone al agregar un juego: el de su carpeta (sin "Win64", "bin" y parecidos), o el del .exe."""
+    carpeta = os.path.dirname(os.path.normpath(exe))
+    for _ in range(3):
+        base = os.path.basename(carpeta)
+        if not re.fullmatch(r'(?i)(bin(aries)?|win(64|32|dows)?|x64|x86|game|release|shipping|launcher)', base or ''):
+            break
+        carpeta = os.path.dirname(carpeta)
+    base = os.path.basename(carpeta) or os.path.splitext(os.path.basename(exe))[0]
+    return ' '.join(re.sub(r'[_.]+', ' ', base).split())
+
+
+def agregar_juego(exe, nombre):
+    """Agrega un juego que no es de ninguna tienda (un port, un emulador, uno suelto) al catalogo (20/12): su carpeta
+    queda como instalacion y Jugar abre ese .exe. Asi se le cuentan las horas y se le pueden poner partidas y portada.
+    Solo anota: no mueve ni copia nada."""
+    exe, nombre = os.path.normpath(str(exe or '').strip().strip('"')), ' '.join(str(nombre or '').split())
+    if not exe.lower().endswith(('.exe', '.lnk', '.bat')) or not os.path.isfile(exe):
+        raise ValueError('No encuentro ese archivo. Tiene que ser el .exe (o un acceso directo .lnk) que abre el juego.')
+    if not nombre or not normalizar(nombre):
+        raise ValueError('Ponele un nombre al juego.')
+    cat = leer_catalogo()
+    if any(normalizar(c['nombre']) == normalizar(nombre) for c in cat['juegos']):
+        raise ValueError(f'Ya hay un juego que se llama "{nombre}". Elegí otro nombre o buscalo en tu biblioteca.')
+    carpeta = os.path.dirname(exe)
+    cat['juegos'].append({'nombre': nombre, 'tienda': 'otra', 'instalacion': [abreviar(carpeta)],
+                          'exe': os.path.basename(exe), 'abrirDirecto': '{INST}/' + os.path.basename(exe), 'agregadoAMano': True})
+    cat['juegos'].sort(key=lambda j: j['nombre'].lower())
+    cat['ignorar'] = [n for n in cat.get('ignorar', []) if normalizar(n) != normalizar(nombre)]
+    guardar_catalogo(cat)
+    return normalizar(nombre) or re.sub(r'\W', '', nombre)
+
+
 def agregar_partida(nombre_juego, ruta):
     """Anota una carpeta de partidas en el catalogo (usa abreviaturas para que sea legible)."""
     cat = leer_catalogo()
@@ -933,7 +987,7 @@ def datos_supercarpeta(lista):
     """Lo que necesita armar-juegos.ps1 de cada juego: las carpetas a las que se les hace un acceso directo."""
     datos = []
     for j in lista:
-        if j.get('solo_steam'):   # no dejaron carpetas en la PC: no llevan accesos directos
+        if j.get('solo_biblioteca'):   # no dejaron carpetas en la PC: no llevan accesos directos
             continue
         inst = os.path.normcase(j['instalacion'] or '')
         rutas = [m['ruta'] for m in j['mods'] if m['existe'] and m.get('id') != 'workshop']

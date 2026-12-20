@@ -54,8 +54,8 @@ function pintarControlesEstante() {
 
 function pintar(animar) {
   const inst = ordenar(estado.juegos.filter(j => j.instalado));
-  const desi = ordenar(estado.juegos.filter(j => !j.instalado && !j.solo_steam));
-  const antes = estado.juegos.filter(j => j.solo_steam).sort((a, b) => (b.minutos || 0) - (a.minutos || 0) || a.nombre.localeCompare(b.nombre));
+  const desi = ordenar(estado.juegos.filter(j => !j.instalado && !j.solo_biblioteca));
+  const antes = juegosDeTienda(antesTienda()).sort((a, b) => (b.minutos || 0) - (a.minutos || 0) || (b.ultima_vez || 0) - (a.ultima_vez || 0) || a.nombre.localeCompare(b.nombre));
   const pend = ordenar(estado.juegos.filter(j => estadoDe(j.id) === 'pendiente'));
   document.body.classList.toggle('repartir', animar && !MENOS_MOVIMIENTO);
   ponerDestacados(inst);
@@ -76,7 +76,7 @@ function pintar(animar) {
   // "Jugaste antes": se ven los primeros 18; el resto aparece con el boton o al buscar
   const ANTES_VISIBLES = Infinity;   // reemplazado por limitarFilas (dos filas por estante)
   poner($('#antes'), antes.map((j, i) => tapa(j, i + inst.length + desi.length, i >= ANTES_VISIBLES)).join(''));
-  $('#d-antes').textContent = `${antes.length} juegos que jugaste en Steam y no dejaron nada en esta PC.`;
+  pintarTiendaAntes();
   $('#estante-antes').classList.toggle('abierto', estado.verAntes);
   const mas = $('#btn-mas-antes');
   mas.hidden = antes.length <= ANTES_VISIBLES;
@@ -93,13 +93,59 @@ function pintar(animar) {
   if (animar) setTimeout(() => document.body.classList.remove('repartir'), 2500);
 }
 
+/* "Jugaste en <tienda>" (20/12): el estante de lo que tenes en cada tienda sin instalar. Steam y Epic: tu biblioteca
+   (Steam, lo que jugaste; Epic, todo lo de tu cuenta); Xbox y GOG: lo que Save Room conoce de esa tienda sin instalar.
+   La pastilla muestra el logo de la tienda; al tocarla se elige otra. Se recuerda la ultima. */
+const TIENDAS_ANTES = ['steam', 'epic', 'xbox', 'gog'];
+const LOGO_TIENDA = {
+  steam: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".18"/><circle cx="15.6" cy="8.6" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="15.6" cy="8.6" r="1.2" fill="currentColor"/><circle cx="8.4" cy="15.4" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.6 13.2 7 15l6.2-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  epic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h14v15.2L12 21.5 5 17.7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.3 7h5.2M9.3 10.6h4.4M9.3 14.2h5.2M9.3 7v7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  xbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.2 5.6c3 1.6 5 4.2 5.8 6.4.8-2.2 2.8-4.8 5.8-6.4M5.4 18c1.4-3.2 4-5.6 6.6-6 2.6.4 5.2 2.8 6.6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  gog: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><text x="12" y="15.2" text-anchor="middle" font-size="7.4" font-weight="800" font-family="system-ui, sans-serif" fill="currentColor">GOG</text></svg>',
+};
+const NOMBRE_TIENDA = { steam: 'Steam', epic: 'Epic Games', xbox: 'Xbox', gog: 'GOG' };
+function juegosDeTienda(t) {
+  return estado.juegos.filter(j => !j.instalado && (j.solo_biblioteca ? j.solo_biblioteca === t : (t === 'xbox' || t === 'gog') && j.tienda === t));
+}
+function antesTienda() {
+  const hay = TIENDAS_ANTES.filter(t => juegosDeTienda(t).length);
+  const elegida = localStorage.antesTienda || 'steam';
+  return hay.includes(elegida) ? elegida : (hay[0] || 'steam');
+}
+function pintarTiendaAntes() {
+  const t = antesTienda(), n = juegosDeTienda(t).length;
+  const b = $('#antes-tienda');
+  b.dataset.tienda = t;
+  b.innerHTML = `${LOGO_TIENDA[t]}<span>${NOMBRE_TIENDA[t]}</span><small>${n}</small><svg class="flechita" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  b.title = `${n} ${n === 1 ? 'juego' : 'juegos'} de ${NOMBRE_TIENDA[t]} sin instalar. Tocá para ver otra tienda.`;
+  const hay = TIENDAS_ANTES.filter(x => juegosDeTienda(x).length);
+  b.disabled = hay.length < 2;
+  $('#antes-tiendas').innerHTML = hay.map(x => `<button type="button" role="menuitemradio" aria-checked="${x === t}" class="tienda-opcion" data-tienda="${x}" data-antes-elegir="${x}">${LOGO_TIENDA[x]}<span>${NOMBRE_TIENDA[x]}</span><small>${juegosDeTienda(x).length}</small></button>`).join('');
+}
+function menuTiendaAntes(abrir) {
+  const m = $('#antes-tiendas'), b = $('#antes-tienda');
+  abrir ??= m.hidden;
+  m.hidden = !abrir; b.setAttribute('aria-expanded', abrir);
+  if (abrir) m.querySelector('[aria-checked="true"]')?.focus();
+}
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.closest('#antes-tienda')) return menuTiendaAntes();
+  const op = t.closest('[data-antes-elegir]');
+  if (op) { localStorage.antesTienda = op.dataset.antesElegir; menuTiendaAntes(false); pintar(false); return $('#antes-tienda').focus(); }
+  if (!t.closest('#antes-tiendas') && !$('#antes-tiendas').hidden) menuTiendaAntes(false);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && !$('#antes-tiendas').hidden) { ev.stopPropagation(); menuTiendaAntes(false); $('#antes-tienda').focus(); }
+}, true);
+
 const TEXTO_ACTUALIZAR = { pendiente: 'Steam tiene una actualización para bajar', pausada: 'La actualización quedó a medias, en pausa', bajando: 'Steam lo está actualizando' };
 function tapa(j, i, extra = false) {
   const nMods = j.mods.filter(m => m.id !== 'workshop' && m.existe && !m.soloVer).length;
   let meta;
   if (j.instalado) meta = `${j.bytes ? peso(j.bytes) : '…'}, ${haceCuanto(j.ultima_vez)}`;
   else if (j.restos && j.bytes_restos > 10 * 2 ** 20) meta = `<span class="resto">Quedan restos: ${j.bytes_restos ? peso(j.bytes_restos) : '…'}</span>`;
-  else if (j.solo_steam) meta = [horas(j.minutos), j.ultima_vez ? `jugado ${haceCuanto(j.ultima_vez)}` : ''].filter(Boolean).join(', ') || 'En tu biblioteca de Steam';
+  else if (j.solo_biblioteca) meta = [horas(j.minutos), j.ultima_vez ? `jugado ${haceCuanto(j.ultima_vez)}` : ''].filter(Boolean).join(', ') || `En tu biblioteca de ${NOMBRE_TIENDA[j.solo_biblioteca] || 'la tienda'}`;
   else meta = j.ultima_vez ? `Jugado ${haceCuanto(j.ultima_vez)}` : 'Partidas guardadas';
   const est = estadoDe(j.id);
   if (est === 'terminado' || est === 'abandonado') meta = `<span class="meta-estado ${est}">${ESTADOS_JUEGO[est]}</span> · ${meta}`;
@@ -207,7 +253,7 @@ function pintarDestacado() {
   const datos = `
       <div class="dato" style="--k:0"><b>${esc(haceCuanto(j.ultima_vez))}</b><span>última vez, ${FUENTE_FECHA[j.origen_fecha] || ''}</span></div>
       ${h ? `<div class="dato" style="--k:1"><b>${h}</b><span>${{ partidas: 'jugadas, según tus partidas', logs: 'jugadas, según los registros del juego', gog: 'jugadas, según GOG Galaxy' }[j.origen_horas] || 'jugadas en total'}</span></div>` : ''}
-      ${j.instalado ? `<div class="dato" style="--k:2"><b>${j.bytes ? peso(j.bytes) : '…'}</b><span>ocupa en el disco</span></div>` : `<div class="dato" style="--k:2"><b>Sin instalar</b><span>${j.solo_steam ? 'está en tu biblioteca de Steam' : 'quedan sus partidas'}</span></div>`}`;
+      ${j.instalado ? `<div class="dato" style="--k:2"><b>${j.bytes ? peso(j.bytes) : '…'}</b><span>ocupa en el disco</span></div>` : `<div class="dato" style="--k:2"><b>Sin instalar</b><span>${j.solo_biblioteca ? `está en tu biblioteca de ${NOMBRE_TIENDA[j.solo_biblioteca]}` : 'quedan sus partidas'}</span></div>`}`;
   // con muchos juegos (modo historico) los puntitos no entran: va un contador con flechas
   const puntos = rot.ids.length > 15 ? `<button class="punto-flecha" data-rotar="${rot.i - 1}" aria-label="Anterior">‹</button><span class="punto-cuenta">${rot.i + 1} / ${rot.ids.length}</span><button class="punto-flecha" data-rotar="${rot.i + 1}" aria-label="Siguiente">›</button>`
     : rot.ids.length > 1 ? rot.ids.map((id, k) => {
