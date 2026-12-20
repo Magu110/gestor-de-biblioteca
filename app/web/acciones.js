@@ -307,7 +307,7 @@ $('#tienda-estante').addEventListener('change', ev => { estado.tienda = ev.targe
 $('#estado-estante').addEventListener('change', ev => { estado.estadoJ = ev.target.value; filtrar(); reacomodar(); });
 // la barra de Filtros: Todos abre la fila; Tienda y Estado abren su lista; tocar afuera cierra todo
 function cerrarFiltros(todo = true) {
-  $$('.filtro-menu').forEach(m => { m.hidden = true; }); $$('[data-filtro-sub]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  $$('#filtros .filtro-menu').forEach(m => { m.hidden = true; }); $$('[data-filtro-sub]').forEach(b => b.setAttribute('aria-expanded', 'false'));
   if (todo) { $('#filtros-lista').hidden = true; $('#filtros-abrir').setAttribute('aria-expanded', 'false'); }
 }
 $('#filtros-abrir').addEventListener('click', () => { const abrir = $('#filtros-lista').hidden; cerrarFiltros(); $('#filtros-lista').hidden = !abrir; $('#filtros-abrir').setAttribute('aria-expanded', abrir); });
@@ -385,3 +385,26 @@ addEventListener('conexion', ev => {
   if (estado.ficha) recargarFicha().catch(() => {});
   if (spo.estado?.reproducir && !window.Spotify) { sp.falla = null; $('#sp-sdk')?.remove(); spCargarSdk(); }   // si no pudo cargar sin internet, otra vez
 });
+
+// el paso a paso de Xbox: pegar la clave de OpenXBL (se prueba y se guarda en el servidor; la guia se va sola)
+api('/api/openxbl').then(r => { estado.openxbl = r.hay; if (r.hay) pintarTiendaAntes(); }).catch(() => {});
+document.addEventListener('submit', async ev => {
+  const f = ev.target.closest('[data-guia-openxbl]'); if (!f) return;
+  ev.preventDefault();
+  const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Probando…';
+  try {
+    const r = await api('/api/openxbl/clave', { clave: f.clave.value });
+    estado.openxbl = true; pintarTiendaAntes();
+    aviso(r.gamertag ? `Listo, ${r.gamertag}: Save Room ya puede hablar con tu Xbox.` : 'Listo: la clave anda y quedó guardada.');
+  } catch (e) { fallo(e); b.disabled = false; b.textContent = 'Guardar'; }
+});
+
+// "Ordenar por": abre su lista; elegir cambia el select escondido (que hace el resto); tocar afuera la cierra
+$('#orden-abrir').addEventListener('click', () => { const m = $('#orden-menu'), abrir = m.hidden; m.hidden = !abrir; $('#orden-abrir').setAttribute('aria-expanded', abrir); });
+$('#orden-menu').addEventListener('click', ev => {
+  const o = ev.target.closest('[data-orden]'); if (!o) return;
+  const sel = $('#orden-estante'); sel.value = o.dataset.orden; sel.dispatchEvent(new Event('change'));
+  $('#orden-menu').hidden = true; $('#orden-abrir').setAttribute('aria-expanded', 'false'); pintarControlesEstante();
+});
+document.addEventListener('click', ev => { if (!ev.target.closest('.orden-propio')) { $('#orden-menu').hidden = true; $('#orden-abrir').setAttribute('aria-expanded', 'false'); } });
+

@@ -176,6 +176,38 @@ def revisar_supercarpeta(lista):
 
 
 _DESCRIPCIONES = os.path.join(detector.DATOS, 'descripciones.json')
+_OPENXBL = os.path.join(detector.DATOS, 'openxbl-clave.txt')   # la clave de OpenXBL: solo en esta PC (datos/ no se sube)
+
+
+def openxbl_clave():
+    try:
+        return open(_OPENXBL, encoding='utf-8').read().strip()
+    except OSError:
+        return ''
+
+
+def openxbl_guardar(clave):
+    """Prueba la clave con OpenXBL (tu cuenta de Xbox) y, si anda, la guarda. Devuelve tu gamertag."""
+    clave = (clave or '').strip()
+    if not re.fullmatch(r'[\w-]{16,128}', clave):
+        raise ValueError('Eso no parece una clave de OpenXBL: copiala entera desde xbl.io → API Keys.')
+    try:
+        req = urllib.request.Request('https://xbl.io/api/v2/account', headers={'X-Authorization': clave, 'Accept': 'application/json', 'User-Agent': 'SaveRoom/1.0'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise ValueError('OpenXBL no aceptó esa clave. Fijate de copiarla entera, sin espacios.' if e.code in (401, 403) else f'OpenXBL respondió con un error ({e.code}). Probá en un rato.')
+    except OSError:
+        raise ValueError('No se pudo hablar con OpenXBL: hace falta internet.')
+    gamertag = ''
+    try:
+        ajustes = d['profileUsers'][0]['settings']
+        gamertag = next((x['value'] for x in ajustes if x.get('id') == 'Gamertag'), '')
+    except (KeyError, IndexError, TypeError):
+        pass
+    with open(_OPENXBL, 'w', encoding='utf-8') as f:
+        f.write(clave)
+    return {'ok': True, 'gamertag': gamertag}
 
 
 def descripcion(jid):
@@ -1026,6 +1058,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
+            if ruta == '/api/openxbl':   # solo si hay clave guardada (la clave nunca sale de la PC hacia la pagina)
+                return self._enviar(200, {'hay': bool(openxbl_clave())})
             if ruta == '/api/descripcion':
                 return self._enviar(200, descripcion(q.get('id', '')))
             if ruta == '/api/version':
@@ -1204,6 +1238,8 @@ class Manejador(BaseHTTPRequestHandler):
                         log(f'portada del juego agregado: {e}')
                 juegos(refrescar=True)
                 return self._enviar(200, {'id': jid})
+            if ruta == '/api/openxbl/clave':   # pegar la clave de OpenXBL: se prueba y se guarda en datos/
+                return self._enviar(200, openxbl_guardar(d.get('clave')))
             if ruta == '/api/steam/cuenta':   # de que cuenta de Steam salen las horas y los juegos sin instalar (0 = sola)
                 c = int(d.get('id') or 0)
                 if c and str(c) not in steam.cuentas():

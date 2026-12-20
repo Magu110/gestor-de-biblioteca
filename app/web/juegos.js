@@ -44,6 +44,10 @@ function pasaFiltro(li) {
 function pintarControlesEstante() {
   $$('[data-filtro-estante]').forEach(b => b.setAttribute('aria-pressed', b.dataset.filtroEstante === estado.filtro));
   $('#orden-estante').value = estado.orden;
+  // "Ordenar por" con su lista propia (la del select de Windows quedaba blanca y fea)
+  const ord = $('#orden-estante');
+  $('#orden-texto').textContent = ord.selectedOptions[0]?.textContent || '';
+  $('#orden-menu').innerHTML = [...ord.options].map(o => `<button type="button" class="filtro-opcion" role="menuitemradio" data-orden="${o.value}" aria-pressed="${o.value === ord.value}" aria-checked="${o.value === ord.value}">${esc(o.textContent)}</button>`).join('');
   // solo las tiendas que tienen algun juego
   const hay = [...new Set(estado.juegos.map(j => j.tienda))].sort((a, b) => (TIENDAS[a] || a).localeCompare(TIENDAS[b] || b));
   const sel = $('#tienda-estante');
@@ -129,7 +133,8 @@ const GUIAS = {
   xbox: { t: 'Ver toda tu biblioteca de Xbox y Microsoft Store', d: 'Windows no guarda la lista de lo que tenés en la Store: hay que pedírsela a Xbox con una clave tuya.',
     pasos: ['Entrá en <a href="https://xbl.io" target="_blank" rel="noopener">xbl.io</a> y tocá <b>Login</b> con tu cuenta de Microsoft (la de tu Xbox).',
       'En tu perfil de xbl.io, copiá tu <b>API Key</b>.',
-      'Pegala en Save Room cuando esté el lugar para hacerlo (próxima versión). Queda guardada solo en tu PC.'] },
+      'Pegala acá abajo y tocá <b>Guardar</b>. Save Room la prueba con Xbox y la guarda solo en tu PC (no se sube a ningún lado).'],
+    campo: '<form class="guia-campo" data-guia-openxbl><input type="password" name="clave" placeholder="Tu API Key de xbl.io" autocomplete="off" required aria-label="Tu API Key de OpenXBL"><button type="submit" class="boton chico">Guardar</button></form>' },
   replay: { t: 'Tus horas de cada año, con Steam Replay', d: 'Steam arma un resumen de cada año desde 2022, pero solo lo comparte si lo hacés público.',
     pasos: ['Abrí <a href="https://store.steampowered.com/replay" target="_blank" rel="noopener">Steam Replay</a> con tu cuenta.',
       'Elegí el año y, abajo de todo, ponelo <b>visible para todos</b>. Repetilo con cada año.',
@@ -137,10 +142,10 @@ const GUIAS = {
 };
 function guiaPasos(id) {
   const g = GUIAS[id];
-  if (!g || localStorage['guia-' + id]) return '';
+  if (!g || localStorage['guia-' + id] || (id === 'xbox' && estado.openxbl)) return '';
   return `<details class="guia"><summary><b>${g.t}</b><small>Paso a paso</small></summary>
-    <p>${g.d}</p><ol>${g.pasos.map(p => `<li>${p}</li>`).join('')}</ol>
-    <button type="button" class="boton fantasma chico" data-guia-hecha="${id}">Ya lo hice</button></details>`;
+    <p>${g.d}</p><ol>${g.pasos.map(p => `<li>${p}</li>`).join('')}</ol>${g.campo || ''}
+    ${g.campo ? '' : `<button type="button" class="boton fantasma chico" data-guia-hecha="${id}">Ya lo hice</button>`}</details>`;
 }
 
 function pintarTiendaAntes() {

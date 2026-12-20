@@ -104,14 +104,15 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     <div class="chips estante-extra">
       <button type="button" class="chip" data-sorteo title="Sortea un juego de tu biblioteca">¿A qué juego?</button>
     </div>
-    <label class="orden-estante">Ordenar por
-      <select id="orden-estante">
+    <div class="orden-estante orden-propio"><span>Ordenar por</span>
+      <div class="filtro-sub"><button type="button" class="chip" id="orden-abrir" aria-expanded="false" aria-haspopup="menu"><span id="orden-texto">Última vez jugado</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="filtro-menu orden-menu" id="orden-menu" role="menu" hidden></div></div>
+      <select id="orden-estante" hidden>
         <option value="ultima">Última vez jugado</option>
         <option value="horas">Horas</option>
         <option value="peso">Peso</option>
         <option value="nombre">Nombre</option>
       </select>
-    </label>
+    </div>
     <select id="tienda-estante" hidden><option value="">Todas</option></select>
     <select id="estado-estante" hidden>
       <option value="">Todos</option>

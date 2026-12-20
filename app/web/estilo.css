@@ -2774,3 +2774,11 @@ html.claro .tapa-tienda[data-tienda=ea] { color: #b02a2a; }
 .guia ol { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 6px; font-size: 14px; }
 .guia a { color: #8fd8ff; }
 .num-vista > .guia { margin-top: 4px; }
+.guia-campo { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 2px; }
+.guia-campo input { flex: 1; min-width: 220px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--linea); background: var(--noche); color: var(--texto); font: 14px var(--f-texto); }
+.guia-campo input:focus { outline: 2px solid #8fd8ff; outline-offset: 1px; }
+/* 20/12: "Ordenar por" con lista propia, como Tienda y Estado */
+.orden-propio .filtro-sub > .chip { display: inline-flex; align-items: center; gap: 8px; color: var(--texto); }
+.orden-propio .filtro-sub > .chip svg { width: 14px; height: 14px; transition: transform .25s var(--ease); }
+.orden-propio .filtro-sub > .chip[aria-expanded=true] svg { transform: rotate(180deg); }
+.orden-menu { left: auto; right: 0; }
