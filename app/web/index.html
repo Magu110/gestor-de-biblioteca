@@ -61,7 +61,7 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     <ul id="resultados" class="resultados" role="listbox" hidden></ul>
   </label>
   <div class="barra-acciones">
-    <button type="button" class="icono-boton redondo" id="btn-fondos" aria-label="Fondos de pantalla" title="Fondos de pantalla"><svg viewBox="0 0 24 24" aria-hidden="true" class="fondos-ico"><defs><clipPath id="fondos-recorte"><rect x="4.4" y="5.9" width="15.2" height="12.2" rx="1.6"/></clipPath></defs><g clip-path="url(#fondos-recorte)"><circle class="f-sol" cx="15.5" cy="9.5" r="1.6" fill="currentColor"/><path class="f-lejos" d="M1 18l5.5-5.5 3.5 3.5 3-3 6 6z" fill="currentColor" opacity=".45"/><path class="f-cerca" d="M4 19l5-5 4 4 2.5-2.5L22 19z" fill="currentColor"/></g><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <button type="button" class="icono-boton redondo" id="btn-fondos" aria-label="Imágenes: fondos y capturas" title="Imágenes: fondos y capturas"><svg viewBox="0 0 24 24" aria-hidden="true" class="fondos-ico"><defs><clipPath id="fondos-recorte"><rect x="4.4" y="5.9" width="15.2" height="12.2" rx="1.6"/></clipPath></defs><g clip-path="url(#fondos-recorte)"><circle class="f-sol" cx="15.5" cy="9.5" r="1.6" fill="currentColor"/><path class="f-lejos" d="M1 18l5.5-5.5 3.5 3.5 3-3 6 6z" fill="currentColor" opacity=".45"/><path class="f-cerca" d="M4 19l5-5 4 4 2.5-2.5L22 19z" fill="currentColor"/></g><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
     <button type="button" class="disquito" id="btn-disquito" hidden aria-label="Música de tus juegos" title="Música de tus juegos">
       <span class="disquito-vinilo" aria-hidden="true"><span class="disquito-tapa"></span></span>
       <span class="mini-gesto" aria-hidden="true"></span>
@@ -103,7 +103,6 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     </div>
     <div class="chips estante-extra">
       <button type="button" class="chip" data-sorteo title="Sortea un juego de tu biblioteca">¿A qué juego?</button>
-      <button type="button" class="chip" data-galeria-abrir title="Las capturas de todos tus juegos">Capturas</button>
     </div>
     <label class="orden-estante">Ordenar por
       <select id="orden-estante">
@@ -205,10 +204,14 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
   <div id="sorteo-cuerpo"></div>
 </dialog>
 
-<dialog id="galeria" aria-label="Galería de capturas">
-  <header><h2>Tus capturas</h2><span id="galeria-total"></span>
+<dialog id="galeria" aria-label="Imágenes: capturas">
+  <header><h2 class="musica-h fuente-titulo" data-fuente="fondos" style="--c:#ffa45c"><span class="ft-ico" aria-hidden="true"><i></i><i></i></span><span class="ft-texto">Imágenes</span></h2><span id="galeria-total"></span>
     <button type="button" class="icono-boton" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
   </header>
+  <nav class="imagenes-tabs" role="tablist" aria-label="Imágenes">
+      <button type="button" role="tab" data-imagenes="fondos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 18l5-5 4 4 2.5-2.5L20 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Fondos<small>para el escritorio</small></button>
+      <button type="button" role="tab" data-imagenes="capturas" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Capturas<small>de tus juegos</small></button>
+    </nav>
   <div id="galeria-cuerpo"></div>
 </dialog>
 
@@ -228,13 +231,17 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
   <div id="espacio-lista"></div>
 </dialog>
 
-<dialog id="fondos" aria-label="Fondos de pantalla">
+<dialog id="fondos" aria-label="Imágenes: fondos">
   <header class="fondos-cabeza">
     <div class="fondos-fila">
-      <h2 class="musica-h fuente-titulo" data-fuente="fondos" style="--c:#ffa45c"><span class="ft-ico" aria-hidden="true"><i></i><i></i></span><span class="ft-texto">Fondos</span></h2>
+      <h2 class="musica-h fuente-titulo" data-fuente="fondos" style="--c:#ffa45c"><span class="ft-ico" aria-hidden="true"><i></i><i></i></span><span class="ft-texto">Imágenes</span></h2>
       <button type="button" class="boton fantasma chico" data-fondo-sacar title="Saca el fondo animado y deja el de Windows">Sacar el fondo</button>
       <button type="button" class="icono-boton redondo" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
     </div>
+    <nav class="imagenes-tabs" role="tablist" aria-label="Imágenes">
+      <button type="button" role="tab" data-imagenes="fondos" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 18l5-5 4 4 2.5-2.5L20 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Fondos<small>para el escritorio</small></button>
+      <button type="button" role="tab" data-imagenes="capturas" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Capturas<small>de tus juegos</small></button>
+    </nav>
     <div class="fondos-pestanas" role="tablist" aria-label="De dónde">
       <button type="button" role="tab" class="fondos-pestana" data-fondo-origen="workshop" aria-selected="true"><b>Wallpaper Engine</b><small>lo que tenés suscripto</small></button>
       <button type="button" role="tab" class="fondos-pestana" data-fondo-origen="propio" aria-selected="false"><b>Tuyos</b><small>tus fotos y videos</small></button>

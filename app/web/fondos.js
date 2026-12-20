@@ -215,3 +215,12 @@ $('#fondos').addEventListener('click', ev => {
     fnd.pausado = !!r.pausado; pintarFondos();
   });
 });
+
+/* Imágenes (20/12): Fondos y Capturas son dos pestañas del mismo lugar; cambiar de una a otra cambia de panel sin cerrar */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-imagenes]'); if (!b || b.getAttribute('aria-selected') === 'true') return;
+  const de = b.closest('dialog'), a = b.dataset.imagenes;
+  de?.close();
+  if (a === 'fondos') abrirFondos(); else abrirGaleria();
+});
+
