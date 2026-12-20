@@ -9,7 +9,7 @@ function transicion(fn, origen) {
 }
 
 // guardada: la ficha que ya se tenia (al volver desde Musica). Se muestra al instante y se refresca por detras.
-async function abrirFicha(id, pestana = 'resumen', guardada) {
+async function abrirFicha(id, pestana = 'opinion', guardada) {
   try {
     const d = guardada?.juego.id === id ? guardada : await api('/api/juego?id=' + encodeURIComponent(id));
     const origen = $(`.estante [data-tapa="${CSS.escape(id)}"]`);
@@ -52,15 +52,15 @@ function pintarFicha(completa) {
   const tieneMods = j.instalado && mods.length;
   const nMods = mods.reduce((s, u) => s + (u.soloVer ? 0 : u.items.filter(i => i.activo).length), 0);
   const pestanas = [
+    ['opinion', 'Descripción'],
     ['resumen', 'Carpetas'],
     ['partidas', 'Partidas', respaldos.length || null],
     ...(tieneMods ? [['mods', 'Mods', nMods || null]] : []),
     ...(estado.ficha.capturas?.total || estado.ficha.capturas?.videos ? [['capturas', 'Capturas', estado.ficha.capturas.total + estado.ficha.capturas.videos]] : []),
-    ['opinion', 'Opinión'],
     ['historial', 'Logs'],
     ['config', 'Configuración'],
   ];
-  if (!pestanas.some(p => p[0] === estado.pestana)) estado.pestana = 'resumen';
+  if (!pestanas.some(p => p[0] === estado.pestana)) estado.pestana = 'opinion';
   const ficha = $('#ficha');
   if (completa || !$('.ficha-cabeza', ficha)) {
     const fondo = j.arte.fondo ? `<div class="fondo" style="background-image:url('${urlArte(j, 'fondo')}')"></div>` : '';
@@ -71,18 +71,17 @@ function pintarFicha(completa) {
         <div>
           <h2 class="titulo-juego" id="ficha-titulo">${esc(j.nombre)}</h2>
           <p class="ficha-sub">
-            <span>${j.instalado ? `Instalado en <b>${TIENDAS[j.tienda] || j.tienda}</b>` : 'No está instalado'}</span>
             <span>Última vez <b>${esc(haceCuanto(j.ultima_vez))}</b></span>
             ${h ? `<span title="${{ partidas: 'Sumadas de tus partidas guardadas: la partida más avanzada de cada personaje', logs: 'Sumadas de los registros que deja Minecraft cada vez que lo abrís (los muy viejos ya se borraron: es lo mínimo)', gog: 'Las que cuenta GOG Galaxy', steam: 'Las que cuenta Steam' }[j.origen_horas] || ''}"><b>${h}</b> jugadas${{ partidas: ', según tus partidas', logs: ', según los registros', gog: ', según GOG' }[j.origen_horas] || ''}</span>` : ''}
             ${j.instalado && j.bytes ? `<span>Ocupa <b>${peso(j.bytes)}</b></span>` : ''}
-            <button type="button" class="enlace-chico" data-hltb="${j.id}" data-necesita-red="Sin conexión: HowLongToBeat necesita internet." title="Cuánto dura la historia y el 100 %, en HowLongToBeat">¿Cuánto dura?</button>
           </p>
           ${j.solo_steam ? `<p class="ficha-origen">No queda nada de este juego en la PC: las horas y la fecha salen de tu historial de Steam${estado.cuentaSteam ? ` (cuenta ${esc(estado.cuentaSteam)})` : ''}.</p>` : ''}
           ${j.solo_biblioteca === 'epic' ? `<p class="ficha-origen">Está en tu biblioteca de Epic Games${j.minutos ? ': las horas y la fecha salen del launcher de Epic' : ', sin jugar todavía'}.</p>` : ''}
           <div class="opinion-cabeza" id="opinion-cabeza"></div>
+          <div id="estado-elegido">${estadoElegido(j)}</div>
           ${botonJugar(j)}
-          <div class="estado-juego" role="group" aria-label="Estado del juego" id="estado-juego">${botonesEstado(j)}</div>
           ${musicaDelJuego(j)}
+          ${origenTienda(j)}
         </div>
         <button class="icono-boton cerrar" data-cerrar aria-label="Cerrar ficha">${icono('cerrar')}</button>
       </header>
@@ -96,8 +95,9 @@ function pintarFicha(completa) {
   ficha.classList.toggle('viendo-opinion', estado.pestana === 'opinion');
   pintarOpinionCabeza();
   const panel = $('.panel', ficha);
-  panel.innerHTML = { resumen: panelCarpetas, partidas: panelPartidas, mods: panelMods, capturas: panelCapturas, opinion: panelOpinion, historial: panelHistorial, config: panelConfig }[estado.pestana]();
+  panel.innerHTML = { resumen: panelCarpetas, partidas: panelPartidas, mods: panelMods, capturas: panelCapturas, opinion: panelDescripcion, historial: panelHistorial, config: panelConfig }[estado.pestana]();
   if (estado.pestana === 'opinion' && estado.editando) prepararEditor();
+  if (estado.pestana === 'opinion') cargarDescripcion(j);
   if (estado.pestana === 'mods' && j.id === 'minecraft') cargarMinecraft();
 }
 
@@ -347,6 +347,37 @@ async function instalarJuego(id, donde) {
 }
 
 /* ---------- estado del juego: un toque lo marca, otro toque al mismo lo saca ---------- */
+// arriba, encima de Jugar: solo si elegiste uno (se elige en la pestaña Descripción)
+function estadoElegido(j) {
+  const e = estadoDe(j.id);
+  return e ? `<span class="estado-pildora" data-estado="${e}">${ESTADOS_JUEGO[e]}</span>` : '';
+}
+// debajo de la musica: de que tienda es y si esta instalado. Solo si se sabe la tienda.
+function origenTienda(j) {
+  if (!j.tienda || j.tienda === 'otra' || !TIENDAS[j.tienda] || j.agregado_a_mano) return '';
+  return `<p class="ficha-tienda">${LOGO_TIENDA[j.tienda] ? `<span class="tapa-tienda solo-logo" data-tienda="${esc(j.tienda)}">${LOGO_TIENDA[j.tienda]}</span>` : ''}
+    Obtenido en ${esc(NOMBRE_TIENDA[j.tienda] || TIENDAS[j.tienda])} · <b>${j.instalado ? 'Instalado' : 'Desinstalado'}</b></p>`;
+}
+// la pestaña Descripcion: lo que dice la tienda, cuanto dura, tu opinion y el estado
+function panelDescripcion() {
+  const j = estado.ficha.juego, d = descripciones[j.id];
+  return `<div class="descripcion">
+      <p class="desc-texto" id="desc-texto">${d === undefined ? '' : d.texto ? `${esc(d.texto)} <small>Según ${esc(d.fuente)}</small>` : ''}</p>
+      <button type="button" class="boton fantasma desc-dura" data-hltb="${j.id}" data-necesita-red="Sin conexión: HowLongToBeat necesita internet." title="Cuánto dura la historia y el 100 %, en HowLongToBeat">¿Cuánto dura?</button>
+    </div>
+    <h3 class="desc-titulo">Tu opinión</h3>
+    ${panelOpinion()}
+    <h3 class="desc-titulo">Estado</h3>
+    <div class="estado-juego" role="group" aria-label="Estado del juego" id="estado-juego">${botonesEstado(j)}</div>`;
+}
+const descripciones = {};
+async function cargarDescripcion(j) {
+  if (descripciones[j.id] !== undefined) return;
+  try { descripciones[j.id] = await api('/api/descripcion?id=' + encodeURIComponent(j.id)); } catch { return; }
+  const el = $('#desc-texto');
+  if (el && estado.ficha?.juego.id === j.id && descripciones[j.id].texto) el.innerHTML = `${esc(descripciones[j.id].texto)} <small>Según ${esc(descripciones[j.id].fuente)}</small>`;
+}
+
 function botonesEstado(j) {
   const actual = estadoDe(j.id);
   return Object.entries(ESTADOS_JUEGO).map(([k, t]) =>
@@ -358,6 +389,7 @@ async function marcarEstado(b) {
   estado.estados ||= {};
   if (r.estado) estado.estados[id] = r.estado; else delete estado.estados[id];
   const g = $('#estado-juego'); if (g) g.innerHTML = botonesEstado(juegoPorId(id));
+  const e = $('#estado-elegido'); if (e) e.innerHTML = estadoElegido(juegoPorId(id));
   pintar(false);
   if (nuevo === 'pendiente') aviso('Anotado en «Para jugar».');
 }

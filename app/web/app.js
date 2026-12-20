@@ -5,7 +5,7 @@
 $('#destacado').innerHTML = `<div class="cargando">Buscando tus juegos…</div>`;
 cargar(false, true).then(() => {
   const [id, pestana] = decodeURIComponent(location.hash.slice(1)).split('/');   // ej. #minecraft/mods
-  if (id) abrirFicha(id, pestana || 'resumen');
+  if (id) abrirFicha(id, pestana || 'opinion');
   else if (!localStorage.bienvenidaVista) setTimeout(abrirBienvenida, MENOS_MOVIMIENTO ? 300 : 3400);   // despues de la apertura
 });
 

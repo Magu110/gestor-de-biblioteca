@@ -3,7 +3,7 @@ las acciones (abrir juegos y carpetas, respaldar, activar/desactivar mods).
 
 Se abre con "Abrir administrador de juegos" (pythonw, sin ventana negra). Se apaga solo unos
 minutos despues de cerrar la pagina."""
-import os, re, sys, json, time, gzip, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, webbrowser, zlib, email.utils
+import os, re, sys, json, time, gzip, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, urllib.request, html, webbrowser, zlib, email.utils
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -173,6 +173,36 @@ def revisar_supercarpeta(lista):
         finally:
             _super['trabajando'] = False
     threading.Thread(target=tarea, daemon=True).start()
+
+
+_DESCRIPCIONES = os.path.join(detector.DATOS, 'descripciones.json')
+
+
+def descripcion(jid):
+    """La descripcion corta del juego, de la tienda de Steam (en castellano), por su numero de Steam o el de su arte.
+    Se guarda en datos/descripciones.json: se pide a internet una sola vez por juego."""
+    j = buscar(jid)
+    appid = next((str(x) for x in (j.get('steam'), j.get('arte_id')) if x and str(x).isdigit()), None)
+    if not appid:
+        return {'texto': '', 'fuente': ''}
+    try:
+        guardadas = json.load(open(_DESCRIPCIONES, encoding='utf-8'))
+    except (OSError, ValueError):
+        guardadas = {}
+    if appid not in guardadas:
+        try:
+            u = f'https://store.steampowered.com/api/appdetails?appids={appid}&l=spanish&filters=basic'
+            with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'SaveRoom/1.0'}), timeout=15) as r:
+                d = (json.loads(r.read()).get(appid) or {}).get('data') or {}
+        except Exception:
+            return {'texto': '', 'fuente': ''}   # sin internet: no se guarda, se prueba la proxima
+        guardadas[appid] = html.unescape(re.sub(r'<[^>]+>', '', d.get('short_description') or '')).strip()
+        try:
+            with open(_DESCRIPCIONES, 'w', encoding='utf-8') as f:
+                json.dump(guardadas, f, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
+    return {'texto': guardadas[appid], 'fuente': 'Steam' if guardadas[appid] else ''}
 
 
 def buscar(jid):
@@ -996,6 +1026,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
+            if ruta == '/api/descripcion':
+                return self._enviar(200, descripcion(q.get('id', '')))
             if ruta == '/api/version':
                 return self._enviar(200, version_nueva(q.get('forzar') == '1'))
             if ruta == '/api/espacio':

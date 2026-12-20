@@ -57,7 +57,7 @@ document.addEventListener('click', async ev => {
   if (!t) { if (ev.target.id === 'ficha-fondo') cerrarFicha(); return; }
   const j = estado.ficha?.juego;
   if (t.dataset.ficha && musicaAbierta()) cerrarMusica();
-  if (t.dataset.ficha) return abrirFicha(t.dataset.ficha, t.dataset.fichaPestana || 'resumen');
+  if (t.dataset.ficha) return abrirFicha(t.dataset.ficha, t.dataset.fichaPestana || 'opinion');
   if (t.dataset.disco) return musicaAbierta() ? irMusica('disco', t.dataset.disco, t.classList.contains('otro-disco')) : abrirDisco(t.dataset.disco);
   if (t.dataset.musicaIr) return irMusica(t.dataset.musicaIr);
   if ('musicaVolver' in t.dataset) return volverMusica();

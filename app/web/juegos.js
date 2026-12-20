@@ -24,7 +24,7 @@ estado.filtro = 'todos';   // siempre arranca mostrando todos
 estado.tienda = '';        // tienda y estado tambien arrancan en "todas"
 estado.estadoJ = '';
 // el estado de cada juego (lo elegis en su ficha): para jugar, en curso, terminado o lo dejaste
-const ESTADOS_JUEGO = { pendiente: 'Para jugar', 'en-curso': 'En curso', terminado: 'Terminado', abandonado: 'Lo dejé' };
+const ESTADOS_JUEGO = { pendiente: 'Para jugar', 'en-curso': 'En curso', terminado: 'Terminado', abandonado: 'Abandonado' };
 const estadoDe = id => estado.estados?.[id]?.estado || '';
 function reacomodar() {   // al cambiar filtro u orden, los estantes se reacomodan con una entrada suave
   if (MENOS_MOVIMIENTO) return;
