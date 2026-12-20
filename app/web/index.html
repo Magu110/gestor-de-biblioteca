@@ -90,16 +90,20 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
   <section class="sugerencias" id="sugerencias" hidden></section>
 
   <div class="estante-controles">
-    <div class="chips" role="group" aria-label="Qué juegos mostrar">
-      <button type="button" class="chip" data-filtro-estante="instalados">Instalados</button>
-      <button type="button" class="chip" data-filtro-estante="todos">Todos</button>
-      <button type="button" class="chip" data-filtro-estante="mods">Con mods</button>
-      <button type="button" class="chip" data-filtro-estante="olvidados" title="Más de 3 meses sin abrirlos">Sin jugar hace mucho</button>
+    <div class="filtros" id="filtros">
+      <span class="filtros-t">Filtros</span>
+      <button type="button" class="chip filtros-abrir" id="filtros-abrir" aria-expanded="false" aria-controls="filtros-lista"><span id="filtros-resumen">Todos</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="filtros-lista" id="filtros-lista" role="group" aria-label="Qué juegos mostrar" hidden>
+        <button type="button" class="chip" data-filtro-estante="todos">Todos</button>
+        <button type="button" class="chip" data-filtro-estante="instalados">Instalados</button>
+        <button type="button" class="chip" data-filtro-estante="mods">Con mods</button>
+        <div class="filtro-sub"><button type="button" class="chip" data-filtro-sub="tienda" aria-expanded="false">Tienda<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="filtro-menu" id="menu-tienda" hidden></div></div>
+        <div class="filtro-sub"><button type="button" class="chip" data-filtro-sub="estado" aria-expanded="false">Estado<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="filtro-menu" id="menu-estado" hidden></div></div>
+      </div>
     </div>
     <div class="chips estante-extra">
       <button type="button" class="chip" data-sorteo title="Sortea un juego de tu biblioteca">¿A qué juego?</button>
       <button type="button" class="chip" data-galeria-abrir title="Las capturas de todos tus juegos">Capturas</button>
-      <button type="button" class="chip chip-mas" data-agregar-juego aria-label="Agregar un juego" title="Agregar un juego que no es de ninguna tienda: un port, un emulador o uno suelto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </div>
     <label class="orden-estante">Ordenar por
       <select id="orden-estante">
@@ -109,25 +113,22 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
         <option value="nombre">Nombre</option>
       </select>
     </label>
-    <label class="orden-estante">Tienda
-      <select id="tienda-estante"><option value="">Todas</option></select>
-    </label>
-    <label class="orden-estante">Estado
-      <select id="estado-estante">
-        <option value="">Todos</option>
-        <option value="pendiente">Para jugar</option>
-        <option value="en-curso">En curso</option>
-        <option value="terminado">Terminados</option>
-        <option value="abandonado">Los que dejé</option>
-        <option value="sin">Sin estado</option>
-      </select>
-    </label>
+    <select id="tienda-estante" hidden><option value="">Todas</option></select>
+    <select id="estado-estante" hidden>
+      <option value="">Todos</option>
+      <option value="pendiente">Para jugar</option>
+      <option value="en-curso">En curso</option>
+      <option value="terminado">Terminados</option>
+      <option value="abandonado">Abandonados</option>
+      <option value="sin">Sin estado</option>
+    </select>
   </div>
   <p class="vacio" id="sin-filtro" hidden>Ningún juego entra en este filtro.</p>
 
   <section class="estante" id="estante-instalados" aria-labelledby="t-instalados">
     <div class="estante-cabeza">
       <h2 id="t-instalados">Instalados</h2>
+      <button type="button" class="chip chip-mas mas-instalados" data-agregar-juego aria-label="Agregar un juego" title="Agregar un juego que no es de ninguna tienda: un port, un emulador o uno suelto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <p class="estante-dato" id="d-instalados"></p>
     </div>
     <ol class="estante-fila" id="instalados"></ol>

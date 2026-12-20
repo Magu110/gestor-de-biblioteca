@@ -21,6 +21,7 @@ const ORDENES = { ultima: (a, b) => (b.ultima_vez || 0) - (a.ultima_vez || 0), h
   peso: (a, b) => (b.bytes || b.bytes_restos || 0) - (a.bytes || a.bytes_restos || 0), nombre: (a, b) => a.nombre.localeCompare(b.nombre) };
 estado.orden = ORDENES[localStorage.ordenEstante] ? localStorage.ordenEstante : 'ultima';
 estado.filtro = 'todos';   // siempre arranca mostrando todos
+if (localStorage.filtroEstante === 'olvidados') localStorage.filtroEstante = 'todos';   // ese filtro ya no esta (20/12)
 estado.tienda = '';        // tienda y estado tambien arrancan en "todas"
 estado.estadoJ = '';
 // el estado de cada juego (lo elegis en su ficha): para jugar, en curso, terminado o lo dejaste
@@ -38,7 +39,6 @@ function pasaFiltro(li) {
   if (estado.estadoJ && (li.dataset.estado || 'sin') !== estado.estadoJ) return false;
   const f = estado.filtro;
   if (f === 'mods') return li.dataset.mods === '1';
-  if (f === 'olvidados') return Date.now() / 1000 - (+li.dataset.ultima || 0) > HACE_MUCHO;
   return true;
 }
 function pintarControlesEstante() {
@@ -50,6 +50,16 @@ function pintarControlesEstante() {
   sel.innerHTML = '<option value="">Todas</option>' + hay.map(t => `<option value="${esc(t)}">${esc(TIENDAS[t] || t)}</option>`).join('');
   sel.value = hay.includes(estado.tienda) ? estado.tienda : (estado.tienda = '');
   $('#estado-estante').value = estado.estadoJ;
+  // la barra de Filtros (20/12): el boton dice lo elegido; Tienda y Estado son listas que bajan
+  const op = s => [...$(s).options].map(o => [o.value, o.textContent]);
+  const menu = (id, sel, actual) => { $(id).innerHTML = op(sel).map(([v, t]) => `<button type="button" class="filtro-opcion" data-filtro-opcion="${sel}" value="${esc(v)}" aria-pressed="${v === actual}">${esc(t)}</button>`).join(''); };
+  menu('#menu-tienda', '#tienda-estante', estado.tienda);
+  menu('#menu-estado', '#estado-estante', estado.estadoJ);
+  const partes = [{ todos: 'Todos', instalados: 'Instalados', mods: 'Con mods' }[estado.filtro] || 'Todos'];
+  if (estado.tienda) partes.push(TIENDAS[estado.tienda] || estado.tienda);
+  if (estado.estadoJ) partes.push($('#estado-estante').selectedOptions[0]?.textContent || '');
+  $('#filtros-resumen').textContent = partes.join(' · ');
+  $$('[data-filtro-sub]').forEach(b => b.classList.toggle('con-valor', !!(b.dataset.filtroSub === 'tienda' ? estado.tienda : estado.estadoJ)));
 }
 
 function pintar(animar) {
@@ -57,6 +67,7 @@ function pintar(animar) {
   const desi = ordenar(estado.juegos.filter(j => !j.instalado && !j.solo_biblioteca));
   const antes = juegosDeTienda(antesTienda()).sort((a, b) => (b.minutos || 0) - (a.minutos || 0) || (b.ultima_vez || 0) - (a.ultima_vez || 0) || a.nombre.localeCompare(b.nombre));
   const pend = ordenar(estado.juegos.filter(j => estadoDe(j.id) === 'pendiente'));
+  pintarControlesEstante();   // las tiendas de la lista de Filtros salen de los juegos: se rehace con cada carga
   document.body.classList.toggle('repartir', animar && !MENOS_MOVIMIENTO);
   ponerDestacados(inst);
   pintarDisco(inst);

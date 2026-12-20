@@ -301,9 +301,24 @@ document.addEventListener('keydown', ev => {
     if (ult) { ev.preventDefault(); abrirFicha(ult.id); }
   }
 });
-$$('[data-filtro-estante]').forEach(b => b.addEventListener('click', () => { estado.filtro = localStorage.filtroEstante = b.dataset.filtroEstante; pintarControlesEstante(); filtrar(); reacomodar(); }));
+$$('[data-filtro-estante]').forEach(b => b.addEventListener('click', () => { estado.filtro = localStorage.filtroEstante = b.dataset.filtroEstante; cerrarFiltros(false); pintarControlesEstante(); filtrar(); reacomodar(); }));
 $('#tienda-estante').addEventListener('change', ev => { estado.tienda = ev.target.value; filtrar(); reacomodar(); });
 $('#estado-estante').addEventListener('change', ev => { estado.estadoJ = ev.target.value; filtrar(); reacomodar(); });
+// la barra de Filtros: Todos abre la fila; Tienda y Estado abren su lista; tocar afuera cierra todo
+function cerrarFiltros(todo = true) {
+  $$('.filtro-menu').forEach(m => { m.hidden = true; }); $$('[data-filtro-sub]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  if (todo) { $('#filtros-lista').hidden = true; $('#filtros-abrir').setAttribute('aria-expanded', 'false'); }
+}
+$('#filtros-abrir').addEventListener('click', () => { const abrir = $('#filtros-lista').hidden; cerrarFiltros(); $('#filtros-lista').hidden = !abrir; $('#filtros-abrir').setAttribute('aria-expanded', abrir); });
+$$('[data-filtro-sub]').forEach(b => b.addEventListener('click', () => {
+  const m = b.nextElementSibling, abrir = m.hidden; cerrarFiltros(false); m.hidden = !abrir; b.setAttribute('aria-expanded', abrir);
+}));
+$('#filtros').addEventListener('click', ev => {
+  const o = ev.target.closest('[data-filtro-opcion]'); if (!o) return;
+  const sel = $(o.dataset.filtroOpcion); sel.value = o.value; sel.dispatchEvent(new Event('change'));
+  cerrarFiltros(false); pintarControlesEstante();
+});
+document.addEventListener('click', ev => { if (!ev.target.closest('#filtros')) cerrarFiltros(); });
 $('#orden-estante').addEventListener('change', ev => { estado.orden = localStorage.ordenEstante = ev.target.value; pintar(false); filtrar(); reacomodar(); });
 pintarControlesEstante();
 
