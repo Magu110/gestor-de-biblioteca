@@ -201,6 +201,8 @@ if (window.__TAURI__) (() => {
   const pastilla = document.querySelector('.ventana-botones'), claro = $('#btn-claro'), ayuda = $('#btn-ayuda');
   if (claro) { pastilla.prepend(claro, Object.assign(document.createElement('span'), { className: 'ventana-sep' })); }
   if (ayuda) pastilla.prepend(ayuda);
+  const versiones = $('#btn-versiones');   // Actualizaciones (19/12), antes de la ayuda
+  if (versiones) pastilla.prepend(versiones);
   // la X: un toque esconde la ventana junto al reloj (la musica sigue); dos toques seguidos salen del todo.
   // El toque solo espera un instante por si llega el segundo.
   let toqueCerrar = null;

@@ -348,25 +348,42 @@ def version_actual():
         return None
 
 
-def version_nueva():
-    """{actual, ultima, url, notas, hay}. Pregunta a GitHub como mucho cada 6 horas, y solo con internet."""
+def _num_version(v):
+    return tuple(int(x) for x in re.findall(r'\d+', v or '')[:3])
+
+
+def version_nueva(forzar=False):
+    """{actual, ultima, url, notas, hay, puede_instalar, novedades, buscada, en_linea}. Pregunta a GitHub como mucho cada
+    6 horas (con forzar, el boton "Buscar ahora": como mucho cada 30 s), y solo con internet.
+    novedades: las versiones publicadas mas nuevas que esta copia (y la de esta copia), con sus notas, de la mas nueva a la vieja."""
     import urllib.request
-    if time.time() - _version['t'] > 6 * 3600 and en_linea():
+    espera = 30 if forzar else 6 * 3600
+    if time.time() - _version['t'] > espera and en_linea(forzar):
         _version['t'] = time.time()
         try:
-            req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases/latest', headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'save-room'})
-            with urllib.request.urlopen(req, timeout=6) as r:
-                d = json.load(r)
-            exe = next((a for a in d.get('assets') or [] if str(a.get('name', '')).lower().endswith('-setup.exe')), None)
-            _version['ultima'] = {'version': (d.get('tag_name') or '').lstrip('v'), 'url': d.get('html_url'), 'notas': (d.get('body') or '')[:4000],
-                                  'instalador': exe and exe.get('browser_download_url'), 'bytes': exe and exe.get('size')}
+            req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases?per_page=15',
+                                         headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'save-room'})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                lista = [d for d in json.load(r) if not d.get('draft') and not d.get('prerelease')]
+            versiones = []
+            for d in lista:
+                exe = next((a for a in d.get('assets') or [] if str(a.get('name', '')).lower().endswith('-setup.exe')), None)
+                versiones.append({'version': (d.get('tag_name') or '').lstrip('v'), 'url': d.get('html_url'),
+                                  'fecha': (d.get('published_at') or '')[:10], 'notas': (d.get('body') or '')[:4000],
+                                  'instalador': exe and exe.get('browser_download_url'), 'bytes': exe and exe.get('size')})
+            versiones.sort(key=lambda x: _num_version(x['version']), reverse=True)
+            _version['versiones'] = versiones
+            _version['ultima'] = next((x for x in versiones if x['instalador']), versiones[0] if versiones else None)
+            _version['buscada'] = time.strftime('%Y-%m-%dT%H:%M:%S')
         except Exception as e:
             log(f'version nueva: {e}')
     actual, u = version_actual(), _version['ultima']
-    num = lambda v: tuple(int(x) for x in re.findall(r'\d+', v or '')[:3])
-    hay = bool(actual and u and u['version'] and num(u['version']) > num(actual))
+    hay = bool(actual and u and u['version'] and _num_version(u['version']) > _num_version(actual))
+    novedades = [{k: x[k] for k in ('version', 'fecha', 'notas', 'url')} for x in _version.get('versiones') or []
+                 if actual and _num_version(x['version']) >= _num_version(actual)][:10]
     return {'actual': actual, 'ultima': u and u['version'], 'url': u and u['url'], 'notas': u and u['notas'], 'hay': hay,
-            'puede_instalar': bool(hay and instalada() and u.get('instalador'))}
+            'puede_instalar': bool(hay and instalada() and u.get('instalador')), 'bytes': u and u.get('bytes'),
+            'instalada': instalada(), 'novedades': novedades, 'buscada': _version.get('buscada'), 'en_linea': en_linea()}
 
 
 def instalada():
@@ -404,8 +421,17 @@ def bajar_e_instalar():
                 raise IOError('La descarga quedó incompleta.')
             os.replace(destino + '.part', destino)
             log(f'version nueva bajada: {destino}')
-            _bajando['estado'] = 'listo'
-            plataforma.abrir(destino)
+            if plataforma.ES_WINDOWS and instalada():
+                # un clic: el instalador en modo pasivo (/P: sin preguntas, solo la barrita; cierra Save Room solo)
+                # y /R: al terminar vuelve a abrir Save Room. Arranca a los 3 s, cuando este servidor ya se apago:
+                # asi su pythonw.exe no queda trabado y el instalador lo puede reemplazar.
+                subprocess.Popen(f'cmd /c ping -n 4 127.0.0.1 >nul & start "" "{destino}" /P /R',
+                                 creationflags=plataforma.SIN_VENTANA | 0x00000200, close_fds=True)   # + CREATE_NEW_PROCESS_GROUP
+                _bajando['estado'] = 'instalando'
+                threading.Timer(1.0, lambda: os._exit(0)).start()
+            else:
+                _bajando['estado'] = 'listo'
+                plataforma.abrir(destino)
         except Exception as e:
             log(f'bajar version nueva: {e!r}')
             _bajando.update(estado='error', error=str(e))
@@ -941,7 +967,7 @@ class Manejador(BaseHTTPRequestHandler):
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
             if ruta == '/api/version':
-                return self._enviar(200, version_nueva())
+                return self._enviar(200, version_nueva(q.get('forzar') == '1'))
             if ruta == '/api/espacio':
                 return self._enviar(200, espacio.listar(juegos()))
             if ruta == '/api/bienvenida':   # el primer arranque: donde guarda cada cosa y que encontro

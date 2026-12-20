@@ -139,7 +139,7 @@ Doble clic en el acceso directo **Save Room**. Si compilaste la app (`src-tauri`
 - **Mientras jugás:** el fondo animado de Wallpaper Engine se pausa, así el juego tiene la placa de video para él solo, y vuelve cuando lo cerrás (si lo habías pausado vos, no se toca). Al cerrar el juego se hace un respaldo de sus partidas, y se guardan los últimos 10 respaldos automáticos de cada juego.
 - **Actualizar:** si Steam tiene una actualización pendiente o a medias de un juego, su tapa dice **Actualizar** y la ficha tiene un botón que abre las Descargas de Steam.
 - **Liberar espacio:** debajo de la barra del disco. Muestra lo que se puede mandar a la Papelera, con su peso: restos de juegos desinstalados, la caché de shaders de Steam (se vuelve a armar sola), temporales de descargas que ya terminaron, respaldos automáticos viejos y videos de más de 300 MB. Nada se borra sin preguntar.
-- **Versión nueva:** con internet, Save Room se fija en GitHub si salió una versión más nueva y avisa una vez. En la versión instalada, **Actualizar ahora** baja el instalador nuevo y lo abre; en la copia del código, el botón muestra las novedades.
+- **Actualizaciones:** el botón de las flechitas en redondo, arriba a la derecha. Con internet, Save Room se fija en GitHub cada tanto (o con **Buscar ahora**) si salió una versión más nueva: el botón lleva un puntito, avisa una vez y el panel muestra lo que trae cada versión. En la versión instalada, **Actualizar ahora** la baja, la instala sola y vuelve a abrir Save Room; en la copia del código, se pone al día con git.
 - **App de NVIDIA:** si está instalada, se usa la última vez que abriste cada juego según NVIDIA (también los que no son de Steam), y sus capturas y videos (`Videos\NVIDIA\<juego>`) aparecen en la pestaña *Capturas*.
 - **Con joystick:** conectá un control de Xbox, PlayStation u otro. La cruz o la palanca izquierda mueven el marco, **A** elige, **B** vuelve, **Y** juega (con una ficha abierta), **Start** busca, **LB/RB** cambian de pestaña en la ficha, **Select** prende o apaga el modo TV y la palanca derecha desplaza.
 - **Bienvenida:** la primera vez, un panel corto con lo que encontró en tu compu y lo básico, con **Omitir** bien a la vista. El botón **?** de arriba (o la tecla `?`) lo vuelve a abrir completo: dónde guarda cada cosa, los atajos y tus datos.
@@ -239,15 +239,25 @@ Los errores técnicos quedan en `datos\servidor.log`.
 
 ## Versiones
 
-Cada vez que se sube algo a `main`, GitHub arma el instalador solo (en sus máquinas) y publica una versión nueva en *Releases*, con sus notas. El número es **nuevas.mejoras.arreglos** y lo deciden los mensajes de los commits, en el título o en cualquier línea del cuerpo:
+Cada vez que se sube algo a `main`, GitHub arma el instalador solo (en sus máquinas) y publica una versión nueva en *Releases*, con sus notas. El número es **A.B.C**. Cada commit anota lo que trae, en el título o en cualquier línea del cuerpo:
 
-| En el commit | Qué es | Ejemplo |
+| En el commit | Qué es |
+|---|---|
+| `nuevo: ...` | una función nueva |
+| `mejora: ...` | algo sumado a una función que ya existía |
+| `arreglo: ...` | un arreglo, o un retoque de diseño |
+
+Con todo lo que se junta desde la versión anterior se decide qué número sube:
+
+| Sube | Cuándo | Ejemplo |
 |---|---|---|
-| `nuevo: ...` | una función nueva | 1.4.2 → **2**.0.0 |
-| `mejora: ...` | algo sumado a una función que ya existía | 1.4.2 → 1.**5**.0 |
-| `arreglo: ...` | un arreglo visual o de algo que fallaba | 1.4.2 → 1.4.**3** |
+| **A** | muchas funciones nuevas juntas (3 o más líneas `nuevo:`) | 1.4.2 → **2**.0.0 |
+| **B** | alguna función nueva, o algo sumado a lo que ya había | 1.4.2 → 1.**5**.0 |
+| **C** | solo arreglos o retoques de diseño | 1.4.2 → 1.4.**3** |
 
-Si varios commits suben juntos, sale una sola versión y manda el más grande. Los commits sin ninguna de esas palabras (documentación, pruebas) no publican nada. El instalador también se puede armar a mano con `armar-instalador.ps1`, o desde *Actions → instalador → Run workflow*.
+Los commits sin ninguna de esas palabras (documentación, pruebas) no publican nada. El instalador también se puede armar a mano con `armar-instalador.ps1`, o desde *Actions → instalador → Run workflow*, eligiendo A, B o C.
+
+**Actualizar:** desde la 3.0.0, el botón de las flechitas en redondo, arriba a la derecha, abre **Actualizaciones**. Muestra qué versión tenés y lo que trae cada versión nueva, y tiene **Buscar ahora**. Si hay una versión nueva, el botón lleva un puntito y **Actualizar ahora** la baja, la instala sola (sin preguntas) y vuelve a abrir Save Room. Tus datos, juegos y partidas no se tocan. Si tenés una versión anterior a la 3.0.0, bajá el instalador nuevo una vez a mano: se instala encima.
 
 ## Licencia
 

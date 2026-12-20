@@ -1,16 +1,21 @@
 """Decide la proxima version de Save Room y escribe sus notas, a partir de los commits desde el ultimo tag vX.Y.Z.
 
-La version es NUEVAS.MEJORAS.ARREGLOS. Cada commit (en su titulo o en cualquier linea del cuerpo) se anota con:
-  nuevo: <una funcion nueva>              -> sube el primero  (1.4.2 -> 2.0.0)
-  mejora: <algo sumado a lo que ya habia> -> sube el segundo  (1.4.2 -> 1.5.0)
-  arreglo: <un arreglo visual o de algo que fallaba> -> sube el tercero (1.4.2 -> 1.4.3)
-Manda el mas grande de los que haya. Sin ninguno (documentacion, pruebas...), no se publica nada.
+La version es A.B.C. Cada commit (en su titulo o en cualquier linea del cuerpo) se anota con:
+  nuevo: <una funcion nueva>
+  mejora: <algo sumado a lo que ya habia>
+  arreglo: <un arreglo, o un retoque de diseño>
+y con todo lo juntado desde la ultima version:
+  A (1.4.2 -> 2.0.0): muchas funciones nuevas, MUCHAS_NUEVAS o mas lineas nuevo:
+  B (1.4.2 -> 1.5.0): alguna funcion nueva (menos de MUCHAS_NUEVAS) o alguna mejora
+  C (1.4.2 -> 1.4.3): solo arreglos o retoques de diseño
+Sin ninguna linea (documentacion, pruebas...), no se publica nada.
 
-Uso: python .github/version.py [nuevo|mejora|arreglo]   (el argumento fuerza el tipo, para correrlo a mano)
+Uso: python .github/version.py [A|B|C]   (el argumento fuerza el salto, para correrlo a mano)
 Escribe version=X.Y.Z y publicar=true|false en $GITHUB_OUTPUT (o en pantalla) y las notas en notas.md."""
 import os, re, subprocess, sys
 
 TIPOS = ('nuevo', 'mejora', 'arreglo')
+MUCHAS_NUEVAS = 3   # desde cuantas funciones nuevas juntas se sube la A
 TITULOS = {'nuevo': 'Funciones nuevas', 'mejora': 'Mejoras', 'arreglo': 'Arreglos'}
 PATRON = re.compile(r'^\s*[-*]?\s*(nuevo|nueva|mejora|arreglo)\s*:\s*(.+)$', re.I)
 
@@ -21,6 +26,7 @@ def git(*a):
 
 def main():
     forzado = (sys.argv[1] if len(sys.argv) > 1 else '').strip().lower()
+    forzado = {'nuevo': 'a', 'mejora': 'b', 'arreglo': 'c'}.get(forzado, forzado)
     ultimo = git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*')
     actual = tuple(int(x) for x in re.findall(r'\d+', ultimo)[:3]) if ultimo else (0, 0, 0)
     rango = f'{ultimo}..HEAD' if ultimo else 'HEAD'
@@ -35,13 +41,22 @@ def main():
                 if texto and texto not in items[tipo]:
                     items[tipo].append(texto)
 
-    tipo = forzado if forzado in TIPOS else next((t for t in TIPOS if items[t]), None)
-    if not tipo:
+    if forzado in ('a', 'b', 'c'):
+        salto = forzado
+    elif len(items['nuevo']) >= MUCHAS_NUEVAS:
+        salto = 'a'
+    elif items['nuevo'] or items['mejora']:
+        salto = 'b'
+    elif items['arreglo']:
+        salto = 'c'
+    else:
+        salto = None
+    if not salto:
         salida(version='.'.join(map(str, actual)), publicar='false')
         print(f'Nada para publicar desde {ultimo or "el principio"}: ningun commit dice nuevo:, mejora: ni arreglo:.')
         return
     x, y, z = actual
-    nueva = {'nuevo': (x + 1, 0, 0), 'mejora': (x, y + 1, 0), 'arreglo': (x, y, z + 1)}[tipo]
+    nueva = {'a': (x + 1, 0, 0), 'b': (x, y + 1, 0), 'c': (x, y, z + 1)}[salto]
     version = '.'.join(map(str, nueva))
 
     partes = []
@@ -55,7 +70,7 @@ def main():
     with open('notas.md', 'w', encoding='utf-8') as f:
         f.write('\n\n'.join(partes) + '\n')
     salida(version=version, publicar='true')
-    print(f'{ultimo or "(sin tags)"} -> v{version} ({tipo})')
+    print(f'{ultimo or "(sin tags)"} -> v{version} (salto {salto.upper()}: {len(items["nuevo"])} nuevas, {len(items["mejora"])} mejoras, {len(items["arreglo"])} arreglos)')
     print(open('notas.md', encoding='utf-8').read())
 
 

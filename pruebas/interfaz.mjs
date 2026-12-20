@@ -417,6 +417,17 @@ async function recorrido(base) {
   await ev(`(() => { const r = Math.random; Math.random = () => 0.42; sorteo.ultimo = null; abrirSorteo(); Math.random = r; return true; })()`); await dormir(500);
   await paso('sorteo');
   await clic('#sorteo [data-cerrar]'); await dormir(300);
+  // Actualizaciones: con una version nueva inventada (sin preguntarle a GitHub), el puntito y el panel con sus notas
+  await ev(`(() => { vers.v = { actual: '3.0.0', ultima: '3.1.0', hay: true, puede_instalar: true, instalada: true, bytes: 92274688, en_linea: true,
+    buscada: new Date().toISOString(), url: '', notas: '',
+    novedades: [{ version: '3.1.0', fecha: '2026-12-20', notas: '## Funciones nuevas\\n\\n- Botón para repetir el tema.\\n\\n## Arreglos\\n\\n- La ventana del video ya no tapa el buscador.\\n\\n## Instalar\\n\\nBajá el instalador.' },
+                 { version: '3.0.0', fecha: '2026-12-19', notas: '## Funciones nuevas\\n\\n- Actualizaciones desde la app.' }] };
+    pintarVersiones(); return true; })()`);
+  await clic('#btn-versiones'); await esperar(`!!document.querySelector('#versiones[open] [data-vers-instalar]')`, 10000, 'versiones');
+  await dormir(400);
+  await paso('versiones');
+  await clic('#versiones [data-cerrar]'); await dormir(300);
+  await ev(`(vers.v = null, pintarVersiones(), true)`);
   await clic('[data-galeria-abrir]');
   await esperar(`!!document.querySelector('#galeria[open]') && !document.querySelector('#galeria .cargando .girar')`, 30000, 'galeria');
   await ev(`Promise.all([...document.querySelectorAll('#galeria img')].slice(0, 24).map(i => (i.loading = 'eager', i.decode().catch(() => { })))).then(() => true)`);

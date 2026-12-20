@@ -50,36 +50,115 @@ document.addEventListener('click', async ev => {
   });
 });
 
-/* ---------- version nueva: una vez por version, si hay internet ---------- */
-async function revisarVersion() {
-  if (!enLinea()) return;
-  try {
-    const v = await api('/api/version');
-    if (!v.hay || localStorage.versionAvisada === v.ultima) return;
-    localStorage.versionAvisada = v.ultima;
-    aviso(`Hay una versión nueva de Save Room: la ${v.ultima} (tenés la ${v.actual}).`, { ms: 20000,
-      accion: v.puede_instalar ? { texto: 'Actualizar ahora', fn: () => actualizarSaveRoom(v) } : { texto: 'Ver novedades', fn: () => api('/api/version/abrir', {}).catch(fallo) } });
-  } catch { /* sin respuesta de GitHub: la proxima vez */ }
+/* ---------- Actualizaciones (19/12): el rulito del encabezado abre el apartado; con version nueva lleva un puntito ----------
+   Busca en GitHub (como mucho cada 6 horas, o con "Buscar ahora"), muestra lo que trae cada version que te falta
+   y "Actualizar ahora" la baja e instala sola: sin preguntas, cierra Save Room y lo vuelve a abrir (tus datos no se tocan). */
+const vers = { v: null, buscando: false, bajando: null };
+
+async function revisarVersion(forzar = false) {
+  if (!enLinea() && !forzar) return pintarVersiones();
+  vers.buscando = true; pintarVersiones();
+  try { vers.v = await api('/api/version' + (forzar ? '?forzar=1' : '')); } catch { /* sin respuesta: queda lo de antes */ }
+  vers.buscando = false;
+  pintarVersiones();
+  const v = vers.v;
+  if (!v?.hay || forzar || localStorage.versionAvisada === v.ultima || $('#versiones').open) return;
+  localStorage.versionAvisada = v.ultima;   // el cartel, una vez por version; el puntito queda hasta actualizar
+  aviso(`Hay una versión nueva de Save Room: la ${v.ultima}.`, { ms: 15000, accion: { texto: 'Ver qué trae', fn: abrirVersiones } });
 }
-// baja el instalador de GitHub y lo abre: el instalador pregunta y cierra Save Room para reemplazarlo
-async function actualizarSaveRoom(v) {
-  if (!await confirmar(`¿Actualizar a la ${v.ultima}?`, 'Bajo el instalador nuevo y lo abro. Te pide cerrar Save Room y en un minuto queda actualizado. Tus datos no se tocan.', 'Actualizar')) return;
+
+function abrirVersiones() {
+  const dlg = $('#versiones');
+  pintarVersiones();
+  if (!dlg.open) dlg.showModal();
+  // al abrirlo, si hace rato que no se busco, busca (sin esperar 6 horas)
+  if (!vers.buscando && !vers.bajando && enLinea() && (!vers.v?.buscada || Date.now() - new Date(vers.v.buscada) > 10 * 60000)) revisarVersion(true);
+}
+
+// las notas de cada version (las escribe .github/version.py): "## Titulo" y "- item"
+function notasHtml(t) {
+  const lineas = String(t || '').split(/\r?\n/), out = [];
+  let lista = false;
+  for (const l of lineas) {
+    if (/^##\s*Instalar/i.test(l)) break;   // como instalar ya lo hace el boton
+    const h = l.match(/^#{1,3}\s+(.+)/), it = l.match(/^\s*[-*]\s+(.+)/);
+    if (!it && lista) { out.push('</ul>'); lista = false; }
+    if (h) out.push(`<h4>${esc(h[1])}</h4>`);
+    else if (it) { if (!lista) { out.push('<ul>'); lista = true; } out.push(`<li>${esc(it[1])}</li>`); }
+    else if (l.trim()) out.push(`<p>${esc(l.trim())}</p>`);
+  }
+  if (lista) out.push('</ul>');
+  return out.join('') || '<p class="nota">Sin notas.</p>';
+}
+
+const fechaVersion = f => f ? new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+function pintarVersiones() {
+  const v = vers.v, punto = $('#btn-versiones .punto-version');
+  if (punto) punto.hidden = !v?.hay;
+  $('#btn-versiones')?.classList.toggle('buscando', vers.buscando);
+  const dlg = $('#versiones');
+  if (!dlg) return;
+  $('#versiones-actual').textContent = v?.actual ? 'Tenés la ' + v.actual : '';
+  const cuerpo = $('#versiones-cuerpo');
+  let arriba;
+  if (vers.bajando) {
+    const a = vers.bajando, pc = a.total ? Math.round(a.hecho / a.total * 100) : 0;
+    arriba = a.estado === 'instalando'
+      ? `<div class="vers-estado listo"><b>Instalando la ${esc(v?.ultima || '')}…</b><span>Save Room se cierra y en un ratito se vuelve a abrir solo, ya actualizado.</span></div>`
+      : `<div class="vers-estado"><b>Bajando la ${esc(v?.ultima || '')}… ${a.total ? pc + ' %' : peso(a.hecho)}</b>
+           <div class="vers-barra"><i style="width:${pc}%"></i></div><span>Cuando termine se instala sola. Podés seguir usando Save Room.</span></div>`;
+  } else if (v?.hay) {
+    arriba = `<div class="vers-estado nueva"><b>Hay una versión nueva: la ${esc(v.ultima)}</b>
+      <span>${v.puede_instalar ? `Se baja${v.bytes ? ' (' + peso(v.bytes) + ')' : ''}, se instala sola y Save Room se vuelve a abrir. Tus datos, juegos y partidas no se tocan.`
+        : v.instalada ? 'No encontré el instalador de esta versión: bajalo desde GitHub.'
+        : 'Esta copia es la del código (no la instalada): se pone al día con git.'}</span>
+      <div class="vers-botones">${v.puede_instalar ? '<button type="button" class="boton primario" data-vers-instalar>Actualizar ahora</button>' : ''}
+        <button type="button" class="boton fantasma" data-vers-github>Ver en GitHub</button></div></div>`;
+  } else {
+    const cuando = v?.buscada ? new Date(v.buscada).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
+    arriba = `<div class="vers-estado"><b>${vers.buscando ? 'Buscando…' : !enLinea() ? 'Sin internet' : v?.actual ? 'Estás al día' : 'Todavía no busqué'}</b>
+      <span>${!enLinea() ? 'Busco versiones nuevas cuando vuelva la conexión.' : cuando ? 'Busqué a las ' + cuando + '.' : 'Busco solo cada tanto, con internet.'}</span></div>`;
+  }
+  const buscar = `<button type="button" class="boton fantasma vers-buscar${vers.buscando ? ' girando' : ''}" data-vers-buscar ${vers.buscando || vers.bajando || !enLinea() ? 'disabled' : ''}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 0-14.3-4.9"/><path d="M5.2 3.6v3.3h3.3"/><path d="M4 12.5a8 8 0 0 0 14.3 4.9"/><path d="M18.8 20.4v-3.3h-3.3"/></svg>Buscar ahora</button>`;
+  const lista = (v?.novedades || []).map(n => `<section class="vers-item${n.version === v.actual ? ' tuya' : ''}">
+      <h3>${esc(n.version)} <small>${n.version === v.actual ? 'la que tenés' : ''}${n.fecha ? (n.version === v.actual ? ' · ' : '') + fechaVersion(n.fecha) : ''}</small></h3>
+      ${notasHtml(n.notas)}</section>`).join('');
+  cuerpo.innerHTML = arriba + buscar + (lista ? `<h3 class="vers-sub">${v.hay ? 'Lo que trae' : 'Lo último'}</h3>${lista}` : '');
+}
+
+async function actualizarSaveRoom() {
+  const v = vers.v;
+  if (!v?.puede_instalar || vers.bajando) return;
   try { await api('/api/version/instalar', {}); } catch (e) { return fallo(e); }
+  vers.bajando = { estado: 'bajando', hecho: 0, total: v.bytes || 0 };
+  pintarVersiones();
   const paso = async () => {
     const a = await api('/api/version/avance', {}).catch(() => null);
-    const viejo = $('.aviso.bajando-version');
-    if (a?.estado === 'bajando' && viejo) {   // el mismo cartel, con el numero al dia (sin parpadear)
-      viejo.querySelector('span').textContent = `Bajando la versión nueva… ${a.total ? Math.round(a.hecho / a.total * 100) + ' %' : peso(a.hecho)}`;
-      return setTimeout(paso, 1000);
+    if (!a && vers.bajando?.estado === 'instalando') return;   // el servidor ya se apago para dejar instalar: es lo esperado
+    if (!a || a.estado === 'error') {
+      vers.bajando = null; pintarVersiones();
+      return aviso('No se pudo bajar: ' + (a?.error || 'sin respuesta') + '. Probá de nuevo o bajala desde GitHub.', { error: true });
     }
-    viejo?.remove();
-    if (!a || a.estado === 'error') return aviso('No se pudo bajar: ' + (a?.error || 'sin respuesta') + '. Probá desde GitHub.', { error: true, accion: { texto: 'Ver novedades', fn: () => api('/api/version/abrir', {}) } });
-    if (a.estado === 'listo') return aviso('Listo: se abrió el instalador. Seguí sus pasos.', { ms: 9000 });
-    aviso('Bajando la versión nueva…', { ms: 10 * 60000 });
-    $$('.aviso').at(-1)?.classList.add('bajando-version');
-    setTimeout(paso, 1000);
+    vers.bajando = a; pintarVersiones();
+    if (a.estado === 'listo') {   // sin instalacion sola (la copia del codigo, o Linux): se abrio el instalador
+      vers.bajando = null; pintarVersiones();
+      return aviso('Listo: se abrió el instalador. Seguí sus pasos.', { ms: 9000 });
+    }
+    if (a.estado === 'instalando' && !$('#versiones').open) $('#versiones').showModal();
+    setTimeout(paso, a.estado === 'instalando' ? 1500 : 700);
   };
   paso();
 }
+
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.closest('#btn-versiones')) return abrirVersiones();
+  if (t.closest('#versiones [data-cerrar]')) return $('#versiones').close();
+  if (t.closest('[data-vers-buscar]')) return revisarVersion(true);
+  if (t.closest('[data-vers-instalar]')) return actualizarSaveRoom();
+  if (t.closest('[data-vers-github]')) return api('/api/version/abrir', {}).catch(fallo);
+});
 setTimeout(revisarVersion, 12000);   // despues de la intro y de cargar todo
-addEventListener('conexion', ev => { if (ev.detail.en) revisarVersion(); });
+addEventListener('conexion', ev => { if (ev.detail.en) revisarVersion(); else pintarVersiones(); });

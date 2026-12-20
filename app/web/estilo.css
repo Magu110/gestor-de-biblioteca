@@ -1663,8 +1663,8 @@ body.sin-conexion .sello-red { display: inline-flex; background: rgb(20 20 30 / 
 #btn-claro { margin-left: auto; flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; }
 #btn-claro + #btn-actualizar { margin-left: 0; }
 /* la ayuda, discreta al lado del sol */
-#btn-ayuda { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; border-color: transparent; background: none; }
-#btn-ayuda svg { width: 18px; height: 18px; }
+#btn-ayuda, #btn-versiones { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; border-color: transparent; background: none; }
+#btn-ayuda svg, #btn-versiones svg { width: 18px; height: 18px; }
 .boton-barra:hover, .boton-barra:focus-visible { color: var(--texto); background: rgba(238, 243, 255, .07); }
 #btn-claro svg { width: 19px; height: 19px; }
 #btn-claro:hover .rayos { transform: rotate(45deg); }
@@ -1730,7 +1730,9 @@ body.sin-conexion .sello-red { display: inline-flex; background: rgb(20 20 30 / 
   .barra #btn-claro { left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 78px); right: auto; }
   .barra #btn-ayuda { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px;
     left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 116px); right: auto; }
-  #btn-ayuda svg { width: 16px; height: 16px; }
+  .barra #btn-versiones { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px;
+    left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 154px); right: auto; }
+  #btn-ayuda svg, #btn-versiones svg { width: 16px; height: 16px; }
   #btn-claro svg, #btn-actualizar svg { width: 17px; height: 17px; }
   /* las fichas (musica y juegos) arrancan debajo de la franja de Brave: asi sus botones no se chocan con los de Brave */
   .ficha { top: env(titlebar-area-height, 33px); }
@@ -2333,11 +2335,11 @@ html.tauri .ventana-botones #btn-claro svg { width: 15px; height: 15px; stroke: 
 html.tauri .ventana-botones #btn-claro svg .mitad { fill: currentColor; }
 html.tauri.claro .ventana-botones #btn-claro { color: #d9485f; background: color-mix(in srgb, #d9485f 12%, transparent); }
 html.tauri .ventana-sep { width: 1px; height: 16px; align-self: center; margin: 0 5px 0 4px; background: var(--linea); }
-html.tauri .barra { padding-right: calc(clamp(16px, 4vw, 48px) + 182px); }
-html.tauri .ventana-botones #btn-ayuda { width: 28px; height: 28px; min-height: 0; margin: 0 2px 0 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+html.tauri .barra { padding-right: calc(clamp(16px, 4vw, 48px) + 212px); }
+html.tauri .ventana-botones :is(#btn-ayuda, #btn-versiones) { width: 28px; height: 28px; min-height: 0; margin: 0 2px 0 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
   color: var(--tenue); background: none; transition: background .2s, color .2s; }
-html.tauri .ventana-botones #btn-ayuda:hover { color: var(--texto); background: rgb(238 243 255 / .08); }
-html.tauri .ventana-botones #btn-ayuda svg { width: 15px; height: 15px; }
+html.tauri .ventana-botones :is(#btn-ayuda, #btn-versiones):hover { color: var(--texto); background: rgb(238 243 255 / .08); }
+html.tauri .ventana-botones :is(#btn-ayuda, #btn-versiones) svg { width: 15px; height: 15px; }
 
 /* 17/12: modo historico, de un juego a otro: lo de adelante se desvanece desenfocandose y el fondo vuelve como un recuerdo (sepia que se va) */
 #destacado.hist > :not(.fondo):not(.rotacion) { transition: opacity .8s ease, filter .8s ease, transform .8s ease; }
@@ -2555,3 +2557,38 @@ body.modo-tv.con-mando :focus-visible { outline-width: 4px; }
 .ytm-cmd { padding: 10px 12px; border-radius: 8px; background: rgb(255 255 255 / .05); font-size: 12px; overflow-x: auto; }
 .spo-pasos kbd { padding: 0 5px; border: 1px solid var(--linea); border-radius: 4px; font: 600 12px var(--f-texto); }
 @media (prefers-reduced-motion: reduce) { .stream-switch i { transition: none; } }
+
+/* 19/12: Actualizaciones: el rulito del encabezado (gira mientras busca; puntito si hay version nueva) y su panel al costado */
+#btn-versiones { position: relative; }
+#btn-versiones.buscando svg, .vers-buscar.girando svg { animation: vers-gira 1s linear infinite; }
+@keyframes vers-gira { to { transform: rotate(360deg); } }
+.punto-version { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 2px var(--noche); }
+html.tauri .ventana-botones .punto-version { top: 2px; right: 2px; width: 7px; height: 7px; }
+#versiones { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(520px, 100vw); padding: 0; border: 0; border-left: 1px solid var(--linea); background: var(--noche); color: var(--texto); overflow: auto; }
+#versiones[open] { animation: pend-entra .35s var(--ease) both; }
+#versiones::backdrop { background: rgba(5, 9, 22, .55); }
+#versiones header { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding: 18px 22px; background: var(--noche); border-bottom: 1px solid var(--linea); z-index: 1; }
+#versiones h2 { margin: 0; font-size: 20px; flex: 1; }
+#versiones-actual { color: var(--tenue); font-size: 14px; }
+#versiones-cuerpo { padding: 18px 22px 32px; }
+.vers-estado { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--linea); border-radius: 14px; }
+.vers-estado b { font-size: 17px; }
+.vers-estado span { color: var(--tenue); font-size: 14px; line-height: 1.45; }
+.vers-estado.nueva { border-color: color-mix(in srgb, var(--acento) 55%, transparent); background: color-mix(in srgb, var(--acento) 8%, transparent); }
+.vers-estado.listo { border-color: color-mix(in srgb, var(--acento) 55%, transparent); }
+.vers-botones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.vers-barra { height: 8px; border-radius: 99px; background: rgb(238 243 255 / .08); overflow: hidden; }
+.vers-barra i { display: block; height: 100%; border-radius: inherit; background: var(--acento); transition: width .6s var(--ease); }
+.vers-buscar { margin-top: 12px; gap: 8px; }
+.vers-buscar svg { width: 16px; height: 16px; }
+.vers-sub { margin: 26px 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.vers-item { padding: 14px 0; border-bottom: 1px solid var(--linea); }
+.vers-item:last-child { border-bottom: 0; }
+.vers-item h3 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: baseline; gap: 10px; }
+.vers-item h3 small { color: var(--tenue); font-size: 13px; font-weight: 500; }
+.vers-item.tuya h3 { color: var(--tenue); }
+.vers-item h4 { margin: 12px 0 4px; font-size: 14px; color: var(--acento); }
+.vers-item ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.vers-item li, .vers-item p { font-size: 14px; line-height: 1.45; color: var(--texto); }
+.vers-item p { margin: 6px 0; }
+@media (prefers-reduced-motion: reduce) { #btn-versiones.buscando svg, .vers-buscar.girando svg { animation: none; } }

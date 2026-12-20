@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tipo:
-        description: 'Que numero sube (vacio = segun los commits)'
+        description: 'Que numero sube: A, B o C (vacio = segun los commits)'
         type: choice
-        options: ['', nuevo, mejora, arreglo]
+        options: ['', A, B, C]
         default: ''
 
 permissions:
