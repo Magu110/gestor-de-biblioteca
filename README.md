@@ -264,3 +264,11 @@ Los commits sin ninguna de esas palabras (documentación, pruebas) no publican n
 ## Licencia
 
 MIT: ver [LICENSE](LICENSE).
+
+### Novedades del 20/12
+
+- **Ficha:** la primera pestaña es **Descripción**: lo que dice Steam del juego, **¿Cuánto dura?**, tu opinión y el estado (Para jugar, En curso, Terminado, Abandonado). Arriba de Jugar se ve el estado solo si elegiste uno, y debajo de la música, de qué tienda es y si está instalado.
+- **Filtros:** "Filtros: Todos" se abre en fila con Instalados, Con mods, Tienda y Estado. El **+** para agregar un juego está al lado de Instalados.
+- **Imágenes:** el botón de arriba junta Fondos y Capturas en dos pestañas.
+- **Pasos a paso:** para ver tu biblioteca de Xbox / Microsoft Store (con OpenXBL, en "Jugaste en" → Xbox) y tus horas por año (con Steam Replay, en Tus números).
+

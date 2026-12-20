@@ -322,7 +322,8 @@ async function recorrido(base) {
   }
   await ev(`(scrollTo(0, 0), true)`);
   // filtros y orden
-  for (const f of ['instalados', 'mods', 'olvidados', 'todos']) {
+  await clic('#filtros-abrir'); await dormir(300);   // 20/12: la fila de filtros se abre desde "Todos"
+  for (const f of ['instalados', 'mods', 'todos']) {
     await clic(`[data-filtro-estante="${f}"]`); await dormir(300);
     await ev(`(() => { const r = document.querySelector('.estante-controles').getBoundingClientRect(); scrollTo(0, Math.round(scrollY + r.top - 100)); return true; })()`);
     await paso('filtro-' + f);
@@ -439,7 +440,7 @@ async function recorrido(base) {
   await ev(`(abrirAgregarJuego(), true)`); await dormir(400);
   await paso('agregar-juego');
   await clic('[data-agregar-cancelar]'); await dormir(300);
-  await clic('[data-galeria-abrir]');
+  await clic('#btn-fondos'); await dormir(600); await clic('#fondos [data-imagenes="capturas"]');   // 20/12: Imágenes → Capturas
   await esperar(`!!document.querySelector('#galeria[open]') && !document.querySelector('#galeria .cargando .girar')`, 30000, 'galeria');
   await ev(`Promise.all([...document.querySelectorAll('#galeria img')].slice(0, 24).map(i => (i.loading = 'eager', i.decode().catch(() => { })))).then(() => true)`);
   await paso('galeria');

@@ -123,6 +123,26 @@ function antesTienda() {
   const elegida = localStorage.antesTienda || 'steam';
   return hay.includes(elegida) ? elegida : (hay[0] || 'steam');
 }
+/* Pasos a paso (20/12): lo que tiene que hacer cada uno para que Save Room vea mas (Xbox con OpenXBL, horas por año
+   con Steam Replay). Aparecen donde sirve haberlo hecho y se van con "Ya lo hice". */
+const GUIAS = {
+  xbox: { t: 'Ver toda tu biblioteca de Xbox y Microsoft Store', d: 'Windows no guarda la lista de lo que tenés en la Store: hay que pedírsela a Xbox con una clave tuya.',
+    pasos: ['Entrá en <a href="https://xbl.io" target="_blank" rel="noopener">xbl.io</a> y tocá <b>Login</b> con tu cuenta de Microsoft (la de tu Xbox).',
+      'En tu perfil de xbl.io, copiá tu <b>API Key</b>.',
+      'Pegala en Save Room cuando esté el lugar para hacerlo (próxima versión). Queda guardada solo en tu PC.'] },
+  replay: { t: 'Tus horas de cada año, con Steam Replay', d: 'Steam arma un resumen de cada año desde 2022, pero solo lo comparte si lo hacés público.',
+    pasos: ['Abrí <a href="https://store.steampowered.com/replay" target="_blank" rel="noopener">Steam Replay</a> con tu cuenta.',
+      'Elegí el año y, abajo de todo, ponelo <b>visible para todos</b>. Repetilo con cada año.',
+      'En <a href="https://steamcommunity.com/my/edit/settings" target="_blank" rel="noopener">la privacidad de tu perfil</a>, dejá público <b>Detalles de juegos</b>.'] },
+};
+function guiaPasos(id) {
+  const g = GUIAS[id];
+  if (!g || localStorage['guia-' + id]) return '';
+  return `<details class="guia"><summary><b>${g.t}</b><small>Paso a paso</small></summary>
+    <p>${g.d}</p><ol>${g.pasos.map(p => `<li>${p}</li>`).join('')}</ol>
+    <button type="button" class="boton fantasma chico" data-guia-hecha="${id}">Ya lo hice</button></details>`;
+}
+
 function pintarTiendaAntes() {
   const t = antesTienda(), n = juegosDeTienda(t).length;
   const b = $('#antes-tienda');
@@ -131,6 +151,7 @@ function pintarTiendaAntes() {
   b.title = `${n} ${n === 1 ? 'juego' : 'juegos'} de ${NOMBRE_TIENDA[t]} sin instalar. Tocá para ver otra tienda.`;
   const hay = TIENDAS_ANTES.filter(x => juegosDeTienda(x).length);
   b.disabled = hay.length < 2;
+  $('#antes-guia').innerHTML = t === 'xbox' ? guiaPasos('xbox') : '';
   $('#antes-tiendas').innerHTML = hay.map(x => `<button type="button" role="menuitemradio" aria-checked="${x === t}" class="tienda-opcion" data-tienda="${x}" data-antes-elegir="${x}">${LOGO_TIENDA[x]}<span>${NOMBRE_TIENDA[x]}</span><small>${juegosDeTienda(x).length}</small></button>`).join('');
 }
 function menuTiendaAntes(abrir) {
@@ -601,7 +622,7 @@ function vistaTotal(js, total) {
   const meses = (numerosMeses || []).filter(m => m.minutos > 0);
   const nombre = id => juegoPorId(id)?.nombre || id;
   const mesLargo = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
-  return `<div class="num-tiles">
+  return `${guiaPasos('replay')}<div class="num-tiles">
       ${tileNum(nf0.format(total / 60), 'horas jugadas en total', `en ${js.length} juegos`, 0)}
       ${tileNum(esc(top[0].nombre), 'el que más jugaste', horas(top[0].minutos), 1)}
       ${delAnio ? tileNum(esc(delAnio.nombre), `tu juego de ${anio}`, `de los ${esteAnio.length} que tocaste este año, el de más horas`, 2) : ''}

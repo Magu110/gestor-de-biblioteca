@@ -2763,3 +2763,14 @@ html.claro .tapa-tienda[data-tienda=ea] { color: #b02a2a; }
 .imagenes-tabs button:hover { border-color: color-mix(in srgb, #ffa45c 60%, var(--linea)); transform: translateY(-1px); }
 .imagenes-tabs button[aria-selected=true] { cursor: default; transform: none; border-color: #ffa45c; background: linear-gradient(160deg, color-mix(in srgb, #ffa45c 16%, var(--noche-2)), var(--noche-2) 70%); }
 #galeria .imagenes-tabs { margin: 14px 22px 4px; }
+/* 20/12: los pasos a paso (Xbox en "Jugaste en", Steam Replay en Tus números) */
+.guia { margin: 0 0 18px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, #8fd8ff 7%, var(--noche-2)); border: 1px dashed color-mix(in srgb, #8fd8ff 45%, var(--linea)); max-width: 760px; }
+.guia summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; }
+.guia summary::-webkit-details-marker { display: none; }
+.guia summary::before { content: "›"; color: #8fd8ff; font-weight: 700; transition: transform .2s var(--ease); }
+.guia[open] summary::before { transform: rotate(90deg); }
+.guia summary small { color: #8fd8ff; font-size: 12px; }
+.guia p { margin: 10px 0 6px; color: var(--tenue); font-size: 14px; }
+.guia ol { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 6px; font-size: 14px; }
+.guia a { color: #8fd8ff; }
+.num-vista > .guia { margin-top: 4px; }
