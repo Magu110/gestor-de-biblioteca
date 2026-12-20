@@ -23,11 +23,19 @@ async function abrirBienvenida(completa = false) {
     `<li><b>${esc(t === 'otra' ? 'Otros (sueltos o anotados a mano)' : TIENDAS[t] || t)}</b><span>${x.total} ${x.total === 1 ? 'juego' : 'juegos'}${x.instalados !== x.total ? ` · ${x.instalados} ${x.instalados === 1 ? 'instalado' : 'instalados'}` : ''}</span></li>`).join('');
   const carpeta = (titulo, c, nota) => c ? `<li><span><b>${titulo}</b><small>${esc(c.ruta)}</small>${nota ? `<small>${nota}</small>` : ''}</span>
       ${c.existe ? `<button type="button" class="icono-boton" data-bienvenida-abrir="${esc(c.ruta)}" title="Abrir la carpeta" aria-label="Abrir la carpeta">${icono('carpeta')}</button>` : '<small class="tenue">se crea al primer respaldo</small>'}</li>` : '';
+  // varias cuentas de Steam en la PC (una familia): de cual salen las horas y los juegos sin instalar (19/12)
+  const cs = d.cuentas_steam, varias = cs?.lista?.length > 1;
+  const cuentaSteam = varias ? `<label class="bv-cuenta"><span>Cuenta de Steam<small>Tus horas y tus juegos sin instalar salen solo de esta, sin mezclar los de la familia.</small></span>
+      <select data-bv-cuenta>
+        <option value="0"${!cs.elegida ? ' selected' : ''}>La de la sesión abierta${!cs.elegida && cs.actual ? ' (' + esc(cs.lista.find(c => c.id === String(cs.actual))?.nombre || cs.actual) + ')' : ''}</option>
+        ${cs.lista.map(c => `<option value="${esc(c.id)}"${String(cs.elegida) === c.id ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+      </select></label>` : '';
   $('#bienvenida-titulo').textContent = completa ? 'Cómo funciona Save Room' : 'Bienvenido a Save Room';
   dlg.classList.toggle('primera', !completa);
   cuerpo.innerHTML = `
     <p class="bv-intro">Encontré esto en tu compu${d.discos?.length > 1 ? ` (en ${d.discos.length} discos)` : ''}:</p>
     ${tiendas ? `<ul class="bv-tiendas">${tiendas}</ul>` : '<p class="nota">Todavía no encontré juegos. Busco en Steam, Microsoft Store/Xbox, Epic, GOG y EA: si instalás alguno, aparece solo.</p>'}
+    ${cuentaSteam}
     <ul class="bv-solo">
       <li>Al tocar <b>Jugar</b> respalda tus partidas y pausa la música; al cerrar el juego te dice cuánto jugaste.</li>
       <li>Cuenta tus horas en cualquier tienda, mientras Save Room esté abierto (también junto al reloj).</li>
@@ -66,6 +74,17 @@ document.addEventListener('click', ev => {
   if (ev.target.id === 'bienvenida' || ev.target.closest('#bienvenida [data-cerrar], #bienvenida [data-empezar], #bienvenida [data-omitir]')) return cerrarBienvenida();
   const a = ev.target.closest('[data-bienvenida-abrir]');
   if (a) api('/api/carpeta', { ruta: a.dataset.bienvenidaAbrir }).catch(fallo);
+});
+document.addEventListener('change', async ev => {
+  const s = ev.target.closest('[data-bv-cuenta]');
+  if (!s) return;
+  s.disabled = true;
+  try {
+    await api('/api/steam/cuenta', { id: Number(s.value) });
+    await cargar(true);
+    aviso('Listo: tus horas y juegos de Steam salen de ' + (s.value === '0' ? 'la cuenta con la sesión abierta.' : s.selectedOptions[0].textContent + '.'));
+  } catch (e) { fallo(e); }
+  s.disabled = false;
 });
 $('#bienvenida').addEventListener('close', () => { localStorage.bienvenidaVista = '1'; });
 addEventListener('keydown', ev => {

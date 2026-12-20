@@ -115,9 +115,18 @@ def existe_clave(raiz, clave):
 
 # ---------- carpetas ----------
 def carpeta_steam():
-    """Donde esta Steam. Windows: la ruta de siempre. Linux: la nativa o la de Flatpak (la primera que exista)."""
+    """Donde esta Steam. Windows: la que dice el registro (Steam puede estar en otro disco, por ejemplo D:\\Steam);
+    si no, la ruta de siempre. Linux: la nativa o la de Flatpak (la primera que exista)."""
     if ES_WINDOWS:
-        return r'C:\Program Files (x86)\Steam'
+        siempre = r'C:\Program Files (x86)\Steam'
+        for raiz, clave, valor in (('HKCU', r'Software\Valve\Steam', 'SteamPath'),
+                                   ('HKLM', r'SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath'),
+                                   ('HKLM', r'SOFTWARE\Valve\Steam', 'InstallPath')):
+            v = registro(raiz, clave, valor)
+            if v and os.path.isdir(os.path.join(v, 'steamapps')):
+                v = os.path.normpath(v)   # el registro la guarda en minusculas y con /: la de siempre queda escrita igual que antes
+                return siempre if os.path.normcase(v) == os.path.normcase(siempre) else v[:1].upper() + v[1:]
+        return siempre
     candidatos = (os.path.join(U, '.steam', 'steam'), os.path.join(U, '.local', 'share', 'Steam'),
                   os.path.join(U, '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam'))
     return next((os.path.realpath(c) for c in candidatos if os.path.isdir(os.path.join(c, 'steamapps'))),

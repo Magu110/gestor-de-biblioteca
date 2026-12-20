@@ -65,6 +65,18 @@ def ajustes():
 
 
 # ---------- opiniones ----------
+def guardar_ajuste(clave, valor):
+    """Cambia un ajuste en ajustes.json sin tocar los demas (ni la ayuda)."""
+    if clave not in AJUSTES_BASE or clave == '_ayuda':
+        raise ValueError('Ese ajuste no existe.')
+    with _lock:
+        a = _leer(ARCH_AJUSTES, None)
+        if not isinstance(a, dict):
+            a = dict(AJUSTES_BASE)
+        a[clave] = valor
+        _escribir(ARCH_AJUSTES, a)
+
+
 def opiniones():
     o = _leer(ARCH_OPINIONES, {})
     return o if isinstance(o, dict) else {}

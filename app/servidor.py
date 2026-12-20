@@ -313,6 +313,15 @@ def _cada_vuelta():
         reanudar_fondo('abriendo')
 
 
+def cuentas_steam():
+    """Las cuentas de Steam de esta PC, para elegir de cual salen las horas y los juegos sin instalar (19/12)."""
+    elegida = personal.ajustes().get('cuentaSteam') or 0
+    actual = detector.CUENTA['id'] or detector.cuenta_steam()
+    return {'elegida': elegida, 'actual': actual,
+            'lista': [{'id': k, 'nombre': v['nombre'] or f'Cuenta {k}', 'activa': v['activa']}
+                      for k, v in sorted(steam.cuentas().items(), key=lambda kv: -(kv[1].get('uso') or 0))]}
+
+
 def bienvenida():
     """Lo que muestra el primer arranque: las carpetas que usa Save Room y los programas que encontro."""
     def carpeta(r):
@@ -322,6 +331,7 @@ def bienvenida():
         'musica': carpeta(musica.MUSICA),
         'datos': carpeta(os.path.join(detector.ADMIN, 'datos')),
         'steam': os.path.isdir(steam.STEAM) if steam.STEAM else False,
+        'cuentas_steam': cuentas_steam(),
         'fondos': fondos.hay(),
         'nvidia': bool(detector.nvidia.juegos()),
         'discos': [u.rstrip(os.sep) for u in plataforma.unidades_locales()],
@@ -1120,6 +1130,13 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/version/instalar':   # baja el instalador nuevo y lo abre
                 bajar_e_instalar()
                 return self._enviar(200, {'ok': True})
+            if ruta == '/api/steam/cuenta':   # de que cuenta de Steam salen las horas y los juegos sin instalar (0 = sola)
+                c = int(d.get('id') or 0)
+                if c and str(c) not in steam.cuentas():
+                    raise ValueError('Esa cuenta de Steam no está en esta PC.')
+                personal.guardar_ajuste('cuentaSteam', c)
+                juegos(refrescar=True)
+                return self._enviar(200, cuentas_steam())
             if ruta == '/api/version/avance':
                 return self._enviar(200, dict(_bajando))
             if ruta == '/api/datos/exportar':

@@ -73,11 +73,13 @@ SID_BASE = 76561197960265728   # el numero largo de Steam (SteamID64) menos esto
 
 
 def cuentas():
-    """{numero de cuenta: {'nombre', 'reciente'}} de las cuentas que iniciaron sesion en esta PC (config/loginusers.vdf)."""
+    """{numero de cuenta: {'nombre', 'reciente', 'activa', 'uso'}} de las cuentas de Steam de esta PC: las de
+    config/loginusers.vdf y las que tienen carpeta en userdata. activa: la que tiene la sesion abierta ahora (el registro);
+    uso: cuando uso esta PC por ultima vez (la fecha de su localconfig.vdf)."""
     try:
         lu = leer_vdf(os.path.join(STEAM, 'config', 'loginusers.vdf')).get('users', {})
     except OSError:
-        return {}
+        lu = {}
     res = {}
     for sid, u in lu.items():
         try:
@@ -85,19 +87,29 @@ def cuentas():
                                              'reciente': str(u.get('MostRecent')) == '1'}
         except (ValueError, AttributeError):
             pass
+    for cfg in glob.glob(os.path.join(STEAM, 'userdata', '*', 'config', 'localconfig.vdf')):
+        c = os.path.basename(os.path.dirname(os.path.dirname(cfg)))
+        if c.isdigit() and c != '0':
+            res.setdefault(c, {'nombre': '', 'reciente': False})['uso'] = os.path.getmtime(cfg)
+    activa = str(plataforma.registro('HKCU', r'Software\Valve\Steam\ActiveProcess', 'ActiveUser') or '')
+    for c, v in res.items():
+        v.setdefault('uso', 0)
+        v['activa'] = c == activa
     return res
 
 
 def cuenta_principal(preferida=None):
-    """La cuenta cuyos datos se muestran: la elegida en ajustes.json; si no, la ultima que inicio sesion;
-    si no, la unica que inicio sesion. None = todas (solo si no se puede saber)."""
+    """La cuenta cuyos datos se muestran, siempre UNA (en una familia de Steam, en la misma PC hay datos de otros):
+    la elegida en ajustes.json; si no, la que tiene la sesion abierta; si no, la ultima que inicio sesion; si no,
+    la que uso esta PC mas hace menos. None solo si no hay ninguna cuenta."""
     if preferida:
         return str(preferida)
     c = cuentas()
-    recientes = [k for k, v in c.items() if v['reciente']]
-    if recientes:
-        return recientes[0]
-    return next(iter(c)) if len(c) == 1 else None
+    for clave in ('activa', 'reciente'):
+        k = next((k for k, v in c.items() if v.get(clave) and v.get('uso')), None) or next((k for k, v in c.items() if v.get(clave)), None)
+        if k:
+            return k
+    return max(c, key=lambda k: c[k].get('uso') or 0) if c else None
 
 
 def logros_con_fecha(cuenta):
