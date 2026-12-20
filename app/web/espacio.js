@@ -118,7 +118,8 @@ function pintarVersiones() {
   } else {
     const cuando = v?.buscada ? new Date(v.buscada).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
     arriba = `<div class="vers-estado"><b>${vers.buscando ? 'Buscando…' : !enLinea() ? 'Sin internet' : v?.actual ? 'Estás al día' : 'Todavía no busqué'}</b>
-      <span>${!enLinea() ? 'Busco versiones nuevas cuando vuelva la conexión.' : cuando ? 'Busqué a las ' + cuando + '.' : 'Busco solo cada tanto, con internet.'}</span></div>`;
+      <span>${!enLinea() ? 'Busco versiones nuevas cuando vuelva la conexión.' : cuando ? 'Busqué a las ' + cuando + '.' : 'Busco solo cada tanto, con internet.'}</span>
+      ${v && v.instalada === false ? '<span class="vers-codigo">Esta es la copia del código (la de la carpeta del proyecto): siempre tiene lo último y se pone al día con git. Actualizar desde acá es para la versión instalada con el setup.</span>' : ''}</div>`;
   }
   const buscar = `<button type="button" class="boton fantasma vers-buscar${vers.buscando ? ' girando' : ''}" data-vers-buscar ${vers.buscando || vers.bajando || !enLinea() ? 'disabled' : ''}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 0-14.3-4.9"/><path d="M5.2 3.6v3.3h3.3"/><path d="M4 12.5a8 8 0 0 0 14.3 4.9"/><path d="M18.8 20.4v-3.3h-3.3"/></svg>Buscar ahora</button>`;

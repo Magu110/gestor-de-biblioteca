@@ -2599,3 +2599,4 @@ html.tauri .ventana-botones .punto-version { top: 2px; right: 2px; width: 7px; h
 .bv-cuenta span { flex: 1; display: grid; gap: 2px; font-weight: 600; }
 .bv-cuenta small { color: var(--tenue); font-size: 12.5px; font-weight: 400; }
 .bv-cuenta select { max-width: 46%; background: var(--noche-2); color: var(--texto); border: 1px solid var(--linea); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.vers-estado .vers-codigo { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--linea); font-size: 13px; }
