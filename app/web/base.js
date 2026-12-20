@@ -159,3 +159,36 @@ async function ocupado(boton, fn) {
   catch (e) { fallo(e); }
   finally { if (boton) boton.disabled = false; }
 }
+
+/* Tocar afuera de un panel lo cierra (Actualizaciones, Liberar espacio, la paleta, la galeria...). Cuenta solo si el clic
+   empieza y termina afuera del recuadro, para que seleccionar texto y soltar afuera no lo cierre. Los avisos de confirmar
+   y el formulario de Agregar un juego no se cierran asi: ahi un clic suelto podria perder lo elegido o lo escrito. */
+(() => {
+  const afuera = (d, ev) => { const r = d.getBoundingClientRect(); return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom; };
+  const sePuede = d => d instanceof HTMLDialogElement && d.open && (!d.classList.contains('confirmar') || d.id === 'tiendas');
+  let empezo = null;
+  document.addEventListener('pointerdown', ev => { const d = ev.target; empezo = sePuede(d) && afuera(d, ev) ? d : null; }, true);
+  document.addEventListener('click', ev => {
+    const d = ev.target;
+    if (d === empezo && sePuede(d) && afuera(d, ev) && ev.detail) d.close();
+    empezo = null;
+  }, true);
+})();
+
+/* Una portada que no carga (por ejemplo, se pidio mientras Save Room todavia la estaba bajando) se reintenta una vez a los
+   2 s; si vuelve a fallar, queda la portada de letras con el nombre, en vez del cuadrado roto. */
+document.addEventListener('error', ev => {
+  const img = ev.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest('.tapa-img')) return;
+  if (!img.dataset.reintento) {
+    img.dataset.reintento = '1';
+    setTimeout(() => { img.src = img.src.replace(/([?&])r=\d+&?/, '$1') + (img.src.includes('?') ? '&' : '?') + 'r=' + Date.now(); }, 2000);
+    return;
+  }
+  const caja = img.closest('.tapa-img'), li = img.closest('[data-id]');
+  const nombre = li ? (juegoPorId(li.dataset.id)?.nombre || '') : '';
+  if (!nombre) return;
+  const ini = nombre.replace(/^(the|a)\s+/i, '')[0] || '?';
+  img.replaceWith(Object.assign(document.createElement('div'), { className: 'tapa-letras', innerHTML: `<b>${esc(nombre)}</b>` }));
+  const l = caja.querySelector('.tapa-letras'); l.style.setProperty('--h', tono(nombre)); l.dataset.inicial = ini;
+}, true);

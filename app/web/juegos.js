@@ -64,7 +64,7 @@ function pintar(animar) {
 
   const medir = estado.midiendo ? ' (midiendo…)' : '';
   $('#d-instalados').textContent = `${inst.length} juegos, ${peso(inst.reduce((s, j) => s + (j.bytes || 0), 0))}${medir}`;
-  $('#d-desinstalados').textContent = `${desi.length} juegos. Sus partidas siguen guardadas: si los reinstalás, las encuentran solas.`;
+  $('#d-desinstalados').textContent = `${desi.length} juegos. Sus partidas y datos siguen en la PC: si los reinstalás, los encuentran solos.`;
 
   // solo se rehace lo que cambio: si no, mientras mide pesos se redibujaba todo cada 3,5 s y se perdian clics
   // "Para jugar": los que marcaste en su ficha, instalados o no (tambien siguen en su estante de siempre)
@@ -160,6 +160,7 @@ function tapa(j, i, extra = false) {
       ${opinionDe(j.id)?.estrellas ? estrellas(opinionDe(j.id).estrellas, { clase: 'tapa-estrellas', todas: false }) : ''}
       <span class="tapa-nombre">${esc(j.nombre)}</span>
       <span class="tapa-meta">${meta}</span>
+      ${!j.instalado && !j.solo_biblioteca && TIENDAS[j.tienda] && j.tienda !== 'otra' ? `<span class="tapa-tienda" data-tienda="${esc(j.tienda)}">${LOGO_TIENDA[j.tienda] || ''}${esc(NOMBRE_TIENDA[j.tienda] || TIENDAS[j.tienda])}</span>` : ''}
     </button></li>`;
 }
 
@@ -389,23 +390,39 @@ async function rotar(i, manual = false) {
 // fondos de pantalla: el lugar ya esta; la ventana llega con el item 11 de PENDIENTES
 new IntersectionObserver(([e]) => { rot.visible = e.isIntersecting; }).observe($('#destacado'));
 
-/* ---------- dos filas por estante; el resto, detras de "Mostrar los N restantes" ---------- */
-const abiertos = new Set();
+/* ---------- filas por estante (20/12): de base, dos filas (Desinstalados, una). Abajo, "Una fila más" suma de a una
+   y "Ver los N restantes" abre todo; abierto del todo, "Mostrar menos" vuelve a la base. ---------- */
+const FILAS_BASE = { desinstalados: 1 };
+const filasVistas = {};   // id de la fila -> cuantas filas se ven (Infinity: todas)
 function limitarFilas() {
-  const buscando = false;   // la busqueda ya no toca los estantes (ver filtrar)
   $$('.estante-fila').forEach(fila => {
     const sec = fila.closest('.estante');
     if (!sec || sec.id === 'estante-ocultos') return;
-    let btn = sec.querySelector('.mas-filas');
-    if (!btn) { btn = document.createElement('button'); btn.type = 'button'; btn.className = 'boton fantasma mas-antes mas-filas'; fila.after(btn);
-      btn.addEventListener('click', () => { abiertos.has(fila.id) ? abiertos.delete(fila.id) : abiertos.add(fila.id); limitarFilas(); if (!abiertos.has(fila.id)) sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); }
+    let caja = sec.querySelector('.mas-filas-caja');
+    if (!caja) {
+      caja = document.createElement('div'); caja.className = 'mas-filas-caja';
+      caja.innerHTML = '<button type="button" class="boton fantasma mas-filas" data-filas="una"></button><button type="button" class="boton fantasma mas-filas" data-filas="todas"></button>';
+      fila.after(caja);
+      caja.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-filas]'); if (!b) return;
+        const base = FILAS_BASE[fila.id] || 2, ahora = filasVistas[fila.id] || base;
+        if (b.dataset.filas === 'una') filasVistas[fila.id] = ahora + 1;
+        else if (!fila.querySelector('.tapa.sobra:not([hidden])')) { filasVistas[fila.id] = base; sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        else filasVistas[fila.id] = Infinity;
+        limitarFilas();
+      });
+    }
     const cols = getComputedStyle(fila).gridTemplateColumns.split(' ').length || 1;
-    const max = cols * 2;
+    const filas = filasVistas[fila.id] || FILAS_BASE[fila.id] || 2;
     const vis = $$('.tapa:not([hidden])', fila);
-    const abierto = buscando || abiertos.has(fila.id);
-    vis.forEach((li, k) => li.classList.toggle('sobra', !abierto && k >= max));
-    btn.hidden = buscando || vis.length <= max;
-    btn.textContent = abiertos.has(fila.id) ? 'Mostrar menos' : `Mostrar los ${vis.length - max} restantes`;
+    const max = filas === Infinity ? Infinity : cols * filas;
+    vis.forEach((li, k) => li.classList.toggle('sobra', k >= max));
+    const base = cols * (FILAS_BASE[fila.id] || 2), quedan = vis.length - max;
+    const [una, todas] = caja.children;
+    caja.hidden = vis.length <= base;
+    una.hidden = !(quedan > cols);   // si lo que queda entra en una fila, alcanza con "Ver los N restantes"
+    una.textContent = 'Una fila más';
+    todas.textContent = max === Infinity || quedan <= 0 ? 'Mostrar menos' : `Ver los ${quedan} restantes`;
   });
 }
 let filasT; addEventListener('resize', () => { clearTimeout(filasT); filasT = setTimeout(limitarFilas, 150); });
@@ -546,14 +563,17 @@ function pintarNumeros(animar = false) {
   const total = js.reduce((s, j) => s + j.minutos, 0);
   const anios = numerosAnios ? Object.keys(numerosAnios).sort().reverse() : [];
   const sel = estado.numAnio || 'total', abierto = !!estado.numAbierto;
+  const cuantos = a => a === 'total' ? js.length : Object.keys(numerosAnios?.[a]?.juegos || {}).length;
   caja.innerHTML = `<button type="button" class="num-abrir" data-num-abrir aria-expanded="${abierto}">
       <span class="num-abrir-t">${abierto ? 'Esconder la historia' : 'Ver historia'}</span>
       <small>${nf0.format(total / 60)} horas en ${js.length} juegos${anios.length ? ` · desde ${anios[anios.length - 1]}` : ''}</small>
       <span class="num-abrir-f">${icono('flecha')}</span></button>
     <div class="num-cuerpo${abierto ? ' abierto' : ''}"><div class="num-dentro">
       <div class="num-filtro">
-        <ol class="num-anios" aria-label="Elegir el año">${['total', ...anios].map(a => `<li><button type="button" data-num-anio="${a}" aria-pressed="${a === sel}">${a === 'total' ? 'Total' : a}<small>${a === 'total' ? `${js.length} juegos` : `${Object.keys(numerosAnios[a].juegos).length} juegos`}</small></button></li>`).join('')}
-          ${numerosAnios ? '' : `<li class="num-cargando">${icono('recargar').replace('<svg', '<svg class="girar"')} Buscando tus años…</li>`}</ol>
+        <button type="button" class="num-anio-caja" data-num-anios aria-expanded="${!!estado.numAnios}" title="Elegir el año">
+          <b>${sel === 'total' ? 'Total' : sel}</b><small>${cuantos(sel)} juegos</small><span>${icono('flecha')}</span></button>
+        ${estado.numAnios ? `<ol class="num-anios" aria-label="Elegir el año">${['total', ...anios].map(a => `<li><button type="button" data-num-anio="${a}" aria-pressed="${a === sel}">${a === 'total' ? 'Total' : a}<small>${cuantos(a)} juegos</small></button></li>`).join('')}
+          ${numerosAnios ? '' : `<li class="num-cargando">${icono('recargar').replace('<svg', '<svg class="girar"')} Buscando tus años…</li>`}</ol>` : ''}
       </div>
       <div class="num-vista${animar ? '' : ' entra'}" id="num-vista">${sel === 'total' || !numerosAnios?.[sel] ? vistaTotal(js, total) : vistaAnio(sel)}</div>
     </div></div>`;
@@ -597,16 +617,16 @@ function vistaAnio(a) {
   const maxMes = Math.max(1, ...meses.map(m => m.act));
   const detalle = x => [x.minutos ? horas(x.minutos) : '', x.logros ? `${x.logros} ${x.logros === 1 ? 'logro' : 'logros'}` : '', x.capturas ? `${x.capturas} ${x.capturas === 1 ? 'captura' : 'capturas'}` : '', !x.logros && !x.capturas && !x.minutos && x.ultima ? 'lo jugaste por última vez' : ''].filter(Boolean).join(' · ');
   return `<div class="num-tiles">
-      ${tileNum(String(filas.length), `juegos que tocaste en ${a}`, '', 0)}
-      ${top ? tileNum(esc(top.nombre), `tu juego de ${a}`, esc(detalle(top)), 1) : ''}
+      ${tileNum(String(filas.length), 'juegos que tocaste', '', 0)}
+      ${top ? tileNum(esc(top.nombre), 'tu juego del año', esc(detalle(top)), 1) : ''}
       ${tileNum(nf0.format(logros), 'logros desbloqueados', 'en Steam', 2)}
-      ${min ? tileNum(nf0.format(min / 60), 'horas anotadas', 'desde el 16 de diciembre de 2026', 3) : caps ? tileNum(nf0.format(caps), 'capturas', 'que sacaste ese año', 3) : tileNum(String(meses.filter(m => m.act).length), 'meses con actividad', 'de 12', 3)}
+      ${min ? tileNum(nf0.format(min / 60), 'horas anotadas', 'desde el 16 de diciembre de 2026', 3) : caps ? tileNum(nf0.format(caps), 'capturas', 'sacadas en tus juegos', 3) : tileNum(String(meses.filter(m => m.act).length), 'meses con actividad', 'de 12', 3)}
     </div>
     <div class="num-grilla">
-      <section><h3>Lo que más jugaste en ${a}</h3>${barrasNumeros(filas.slice(0, 8).map(x => ({ id: x.id, etq: esc(x.nombre), v: x.puntos, val: detalle(x), titulo: `${x.nombre}: ${detalle(x)}` })), Math.max(1, top?.puntos || 1))}</section>
+      <section><h3>Lo que más jugaste</h3>${barrasNumeros(filas.slice(0, 8).map(x => ({ id: x.id, etq: esc(x.nombre), v: x.puntos, val: detalle(x), titulo: `${x.nombre}: ${detalle(x)}` })), Math.max(1, top?.puntos || 1))}</section>
       <section><h3>Mes a mes</h3>
         <div class="num-meses">${meses.map((m, i) => `<span class="num-mes" style="--k:${i}" title="${m.act} logros y capturas${m.min ? ' · ' + horas(m.min) : ''}"><i style="--h:${m.act ? Math.max(6, Math.round(m.act / maxMes * 100)) : 0}%"></i><small>${m.m}</small></span>`).join('')}</div>
-        <p class="nota">Las horas de cada año no quedan guardadas en ningún lado: lo de ${a} sale de tus logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego. Desde el 16 de diciembre de 2026, Save Room anota también las horas.</p>
+        <p class="nota">Las horas de cada año no quedan guardadas en ningún lado: lo de este año sale de tus logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego. Desde el 16 de diciembre de 2026, Save Room anota también las horas.</p>
       </section>
     </div>`;
 }

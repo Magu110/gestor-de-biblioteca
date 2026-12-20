@@ -602,3 +602,11 @@ Para revisar la sintaxis sin abrir nada:
 - Tus números: el desplegable de años pasó a ser una fila de pestañas (`.num-anios`, siempre visible, con scroll horizontal si no entra). `estado.numAnios` queda sin uso.
 - `personal.horas_por_mes()` compara cada foto diaria con la anterior: un juego que aparece por primera vez (por ejemplo, la biblioteca de Epic recién leída) arranca en 0, y un salto de más de 16 horas por día no cuenta. Antes, todas las horas previas de Epic caían en diciembre.
 
+### 20/12 (tarde): el año en un cuadrito, filas por estante y tocar afuera
+
+- Tus números: el año elegido es un cuadrito (`.num-anio-caja`, `data-num-anios`) a la izquierda de las tarjetas; al tocarlo, los años salen de costado (`.num-anios`, absoluto). `.num-dentro` es una grilla de dos columnas y `.num-vista` es `display: contents`, así sus tarjetas quedan en la fila del cuadrito. Las tarjetas de un año ya no repiten el año.
+- Estantes: `limitarFilas()` usa `FILAS_BASE` (Desinstalados, 1; el resto, 2) y `filasVistas`. Abajo, "Una fila más" y "Ver los N restantes" / "Mostrar menos".
+- Desinstalados se llama "con datos guardados en la PC" y cada tapa lleva `.tapa-tienda` con el logo y el nombre de la tienda (no en "otra").
+- base.js: tocar afuera de un `<dialog>` lo cierra (el clic tiene que empezar y terminar afuera). No vale para `.confirmar`, salvo `#tiendas`.
+- base.js: una portada que falla se reintenta una vez a los 2 s; si vuelve a fallar, queda la portada de letras.
+
