@@ -390,9 +390,9 @@ async function rotar(i, manual = false) {
 // fondos de pantalla: el lugar ya esta; la ventana llega con el item 11 de PENDIENTES
 new IntersectionObserver(([e]) => { rot.visible = e.isIntersecting; }).observe($('#destacado'));
 
-/* ---------- filas por estante (20/12): de base, dos filas (Desinstalados, una). Abajo, "Una fila más" suma de a una
+/* ---------- filas por estante (20/12): de base, dos filas (Para jugar y Desinstalados, una). Abajo, "Una fila más" suma de a una
    y "Ver los N restantes" abre todo; abierto del todo, "Mostrar menos" vuelve a la base. ---------- */
-const FILAS_BASE = { desinstalados: 1 };
+const FILAS_BASE = { desinstalados: 1, 'para-jugar': 1 };
 const filasVistas = {};   // id de la fila -> cuantas filas se ven (Infinity: todas)
 function limitarFilas() {
   $$('.estante-fila').forEach(fila => {
