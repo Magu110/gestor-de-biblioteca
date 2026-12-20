@@ -51,7 +51,7 @@ document.addEventListener('click', async ev => {
 });
 
 /* ---------- Actualizaciones (19/12): el rulito del encabezado abre el apartado; con version nueva lleva un puntito ----------
-   Busca en GitHub (como mucho cada 6 horas, o con "Buscar ahora"), muestra lo que trae cada version que te falta
+   Busca en GitHub (sola una vez por hora, al abrir el panel o con "Buscar ahora"), muestra lo que trae cada version que te falta
    y "Actualizar ahora" la baja e instala sola: sin preguntas, cierra Save Room y lo vuelve a abrir (tus datos no se tocan). */
 const vers = { v: null, buscando: false, bajando: null };
 
@@ -71,8 +71,9 @@ function abrirVersiones() {
   const dlg = $('#versiones');
   pintarVersiones();
   if (!dlg.open) dlg.showModal();
-  // al abrirlo, si hace rato que no se busco, busca (sin esperar 6 horas)
-  if (!vers.buscando && !vers.bajando && enLinea() && (!vers.v?.buscada || Date.now() - new Date(vers.v.buscada) > 10 * 60000)) revisarVersion(true);
+  // al abrirlo busca siempre, salvo que haya buscado hace menos de un minuto (20/12: antes esperaba 10 minutos, y una
+  // version publicada en ese rato no aparecia hasta tocar "Buscar ahora")
+  if (!vers.buscando && !vers.bajando && enLinea() && (!vers.v?.buscada || Date.now() - new Date(vers.v.buscada) > 60000)) revisarVersion(true);
 }
 
 // las notas de cada version (las escribe .github/version.py): "## Titulo" y "- item"
@@ -162,4 +163,6 @@ document.addEventListener('click', ev => {
   if (t.closest('[data-vers-github]')) return api('/api/version/abrir', {}).catch(fallo);
 });
 setTimeout(revisarVersion, 12000);   // despues de la intro y de cargar todo
+setInterval(revisarVersion, 60 * 60000);   // con Save Room abierto todo el dia (junto al reloj), una vez por hora
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarVersion(); });   // al volver a la ventana (el servidor la recuerda una hora)
 addEventListener('conexion', ev => { if (ev.detail.en) revisarVersion(); else pintarVersiones(); });

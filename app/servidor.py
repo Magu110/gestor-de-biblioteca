@@ -364,10 +364,10 @@ def _num_version(v):
 
 def version_nueva(forzar=False):
     """{actual, ultima, url, notas, hay, puede_instalar, novedades, buscada, en_linea}. Pregunta a GitHub como mucho cada
-    6 horas (con forzar, el boton "Buscar ahora": como mucho cada 30 s), y solo con internet.
+    hora (con forzar, el boton "Buscar ahora" o al abrir el panel: como mucho cada 30 s), y solo con internet.
     novedades: las versiones publicadas mas nuevas que esta copia (y la de esta copia), con sus notas, de la mas nueva a la vieja."""
     import urllib.request
-    espera = 30 if forzar else 6 * 3600
+    espera = 30 if forzar else 3600   # sola, una vez por hora (20/12: con 6 horas, una version recien salida tardaba en verse)
     if time.time() - _version['t'] > espera and en_linea(forzar):
         _version['t'] = time.time()
         try:
