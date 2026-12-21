@@ -459,6 +459,28 @@ def detectar(medir_ahora=False):
             j['ultima_vez'], j['origen_fecha'] = e['ultima_vez'], 'epic'
         j['arte_epic'] = {p: u for p, u in e['arte'].items() if u}   # arte.py las baja si faltan
 
+    # 4b) tu historial de Xbox (OpenXBL, 20/12): lo que jugaste en la app de Xbox / Microsoft Store, instalado o no.
+    #     Xbox no da minutos: solo la ultima vez, si es de Game Pass y la imagen.
+    import xboxlive   # aca adentro: xboxlive usa DATOS de este modulo
+    for x in xboxlive.leer():
+        k = clave(x['nombre'])
+        if not k or k in ignorar:
+            continue
+        j = juegos.get(k)
+        if not j:
+            c = por_nombre.get(k) or {}
+            j = _armar(x['nombre'], {**c, 'tienda': 'xbox'}, None, hist)
+            j.update(solo_biblioteca='xbox', en_catalogo=bool(c))
+            juegos[k] = j
+        if j['tienda'] == 'otra':   # anotado sin tienda: es de la Store
+            j['tienda'] = 'xbox'
+        j['game_pass'] = x['game_pass']
+        j['pfn'] = j.get('pfn') or x['pfn'] or None   # Instalar abre su pagina en la Store
+        if x['ultima_vez'] > (j['ultima_vez'] or 0):
+            j['ultima_vez'], j['origen_fecha'] = x['ultima_vez'], 'xbox'
+        if x['imagen'] and not j.get('arte_epic'):
+            j['arte_epic'] = {'portada': x['imagen'] + '?w=600&h=900'}   # arte.py la baja si falta (mismo camino que Epic)
+
     # juegos que solo se juegan en linea: sin internet quedan en gris
     sin_marca = {j['steam'] for j in juegos.values() if j['solo_en_linea'] is None and j.get('steam')}
     if sin_marca:

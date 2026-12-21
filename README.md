@@ -270,5 +270,6 @@ MIT: ver [LICENSE](LICENSE).
 - **Ficha:** la primera pestaña es **Descripción**: lo que dice Steam del juego, **¿Cuánto dura?**, tu opinión y el estado (Para jugar, En curso, Terminado, Abandonado). Arriba de Jugar se ve el estado solo si elegiste uno, y debajo de la música, de qué tienda es y si está instalado.
 - **Filtros:** "Filtros: Todos" se abre en fila con Instalados, Con mods, Tienda y Estado. El **+** para agregar un juego está al lado de Instalados.
 - **Imágenes:** el botón de arriba junta Fondos y Capturas en dos pestañas.
-- **Pasos a paso:** para ver tu biblioteca de Xbox / Microsoft Store (con OpenXBL, en "Jugaste en" → Xbox) y tus horas por año (con Steam Replay, en Tus números).
+- **Pasos a paso:** para ver tu biblioteca de Xbox / Microsoft Store (con OpenXBL, en "Jugaste en" → Xbox) y tus horas por año (con Steam Replay, en Tus números).- **Xbox y Microsoft Store:** con tu clave de OpenXBL (se pega en el paso a paso), "Jugaste en Xbox" muestra lo que jugaste en la app de Xbox, instalado o no, e **Instalar** abre su página en la Store. Xbox no da minutos jugados.
+- **Steam Replay:** los años que tengas públicos en Steam suman a Tus números las horas reales de Steam, por mes y por juego.
 

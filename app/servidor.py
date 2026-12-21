@@ -8,7 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import sesiones, espacio, datos_personales, ytmusica
+import sesiones, espacio, datos_personales, ytmusica, xboxlive
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
 
 PUERTO = 47820
@@ -109,6 +109,12 @@ def juegos(refrescar=False):
 
 
 def _bajar_arte(lista):
+    try:   # el historial de Xbox (si hay clave de OpenXBL): si trae algo nuevo, se rehace la lista antes de bajar portadas
+        if xboxlive.actualizar(openxbl_clave()):
+            lista = detector.detectar()
+            _estado['t'] = 0
+    except Exception as e:
+        log(f'historial de Xbox: {e}')
     try:
         if arte.completar(lista):
             _estado['t'] = 0   # la proxima vez que la pagina pida la lista, ya trae las portadas nuevas
@@ -589,6 +595,44 @@ def id_microsoft_store(nombre):
     return None
 
 
+_REPLAY = os.path.join(detector.DATOS, 'steam-replay.json')
+
+
+def steam_replay():
+    """{AAAA: {total, meses: {MM: seg}, juegos: {appid: seg}}} de los Steam Replay públicos de tu cuenta.
+    Se guarda en datos/steam-replay.json; los años vacíos y el año en curso se vuelven a pedir una vez por día."""
+    try:
+        guardado = json.load(open(_REPLAY, encoding='utf-8'))
+    except (OSError, ValueError):
+        guardado = {}
+    cuenta, hoy, cambio = steam.cuenta_principal(), time.time(), False
+    if cuenta:
+        sid = str(76561197960265728 + int(cuenta))
+        este = time.localtime().tm_year
+        for anio in range(2022, este + 1):
+            g = guardado.get(str(anio)) or {}
+            if g.get('total') and anio < este or hoy - g.get('cuando', 0) < 86400:
+                continue
+            try:
+                u = f'https://api.steampowered.com/ISaleFeatureService/GetUserYearInReview/v1/?steamid={sid}&year={anio}'
+                with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'SaveRoom/1.0'}), timeout=15) as r:
+                    st = ((json.loads(r.read()).get('response') or {}).get('stats') or {}).get('playtime_stats') or {}
+            except Exception:
+                break   # sin internet: queda lo guardado
+            seg = lambda x: (x.get('stats') or {}).get('total_playtime_seconds') or 0
+            guardado[str(anio)] = {'cuando': hoy, 'total': seg(st.get('total_stats') and {'stats': st['total_stats']} or {}),
+                                   'meses': {time.strftime('%m', time.gmtime(m['rtime_month'] + 86400 * 3)): seg(m) for m in st.get('months') or [] if m.get('rtime_month')},
+                                   'juegos': {str(x['appid']): seg(x) for x in st.get('games') or [] if x.get('appid')}}
+            cambio = True
+        if cambio:
+            try:
+                with open(_REPLAY, 'w', encoding='utf-8') as f:
+                    json.dump(guardado, f, indent=1)
+            except OSError:
+                pass
+    return {a: g for a, g in guardado.items() if g.get('total')}
+
+
 def historia_por_anio(meses):
     """Lo que se sabe de cada año: {AAAA: {'juegos': {id: {logros, capturas, ultima, minutos}}, 'meses': {MM: {act, min}}}}.
     Logros de Steam con su fecha, capturas con su fecha y la ultima vez que jugaste dicen QUE jugaste y CUANDO;
@@ -621,6 +665,18 @@ def historia_por_anio(meses):
         a['meses'].setdefault(m['mes'][5:], {'act': 0, 'min': 0})['min'] += m['minutos']
         for jid, n in m['juegos'].items():
             a['juegos'].setdefault(jid, {'logros': 0, 'capturas': 0, 'ultima': 0, 'minutos': 0})['minutos'] += n
+    # Steam Replay (20/12): los años que tenés públicos traen las horas reales de Steam, por mes y de tus 10 más jugados
+    for anio, rp in steam_replay().items():
+        a = anios.setdefault(anio, {'juegos': {}, 'meses': {}})
+        a['replay'] = round(rp['total'] / 60)
+        for mm, seg in rp['meses'].items():
+            m = a['meses'].setdefault(mm, {'act': 0, 'min': 0})
+            m['min'] = max(m['min'], round(seg / 60))
+        for app, seg in rp['juegos'].items():
+            jid = por_app.get(app)
+            if jid:
+                x = a['juegos'].setdefault(jid, {'logros': 0, 'capturas': 0, 'ultima': 0, 'minutos': 0})
+                x['minutos'] = max(x['minutos'], round(seg / 60))
     return anios
 
 

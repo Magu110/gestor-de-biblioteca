@@ -649,19 +649,20 @@ function vistaAnio(a) {
   const logros = filas.reduce((s, x) => s + x.logros, 0), caps = filas.reduce((s, x) => s + x.capturas, 0), min = filas.reduce((s, x) => s + x.minutos, 0);
   const top = filas[0];
   const meses = MESES_CORTOS.map((m, i) => ({ m, ...(d.meses[String(i + 1).padStart(2, '0')] || { act: 0, min: 0 }) }));
-  const maxMes = Math.max(1, ...meses.map(m => m.act));
+  const rp = !!d.replay;   // con Steam Replay público, las barras son horas reales de Steam
+  const maxMes = Math.max(1, ...meses.map(m => rp ? m.min : m.act));
   const detalle = x => [x.minutos ? horas(x.minutos) : '', x.logros ? `${x.logros} ${x.logros === 1 ? 'logro' : 'logros'}` : '', x.capturas ? `${x.capturas} ${x.capturas === 1 ? 'captura' : 'capturas'}` : '', !x.logros && !x.capturas && !x.minutos && x.ultima ? 'lo jugaste por última vez' : ''].filter(Boolean).join(' · ');
   return `<div class="num-tiles">
       ${tileNum(String(filas.length), 'juegos que tocaste', '', 0)}
       ${top ? tileNum(esc(top.nombre), 'tu juego del año', esc(detalle(top)), 1) : ''}
       ${tileNum(nf0.format(logros), 'logros desbloqueados', 'en Steam', 2)}
-      ${min ? tileNum(nf0.format(min / 60), 'horas anotadas', 'desde el 16 de diciembre de 2026', 3) : caps ? tileNum(nf0.format(caps), 'capturas', 'sacadas en tus juegos', 3) : tileNum(String(meses.filter(m => m.act).length), 'meses con actividad', 'de 12', 3)}
+      ${rp ? tileNum(nf0.format(d.replay / 60), 'horas jugadas en Steam', 'según tu Steam Replay', 3) : min ? tileNum(nf0.format(min / 60), 'horas anotadas', 'desde el 16 de diciembre de 2026', 3) : caps ? tileNum(nf0.format(caps), 'capturas', 'sacadas en tus juegos', 3) : tileNum(String(meses.filter(m => m.act).length), 'meses con actividad', 'de 12', 3)}
     </div>
     <div class="num-grilla">
       <section><h3>Lo que más jugaste</h3>${barrasNumeros(filas.slice(0, 8).map(x => ({ id: x.id, etq: esc(x.nombre), v: x.puntos, val: detalle(x), titulo: `${x.nombre}: ${detalle(x)}` })), Math.max(1, top?.puntos || 1))}</section>
       <section><h3>Mes a mes</h3>
-        <div class="num-meses">${meses.map((m, i) => `<span class="num-mes" style="--k:${i}" title="${m.act} logros y capturas${m.min ? ' · ' + horas(m.min) : ''}"><i style="--h:${m.act ? Math.max(6, Math.round(m.act / maxMes * 100)) : 0}%"></i><small>${m.m}</small></span>`).join('')}</div>
-        <p class="nota">Las horas de cada año no quedan guardadas en ningún lado: lo de este año sale de tus logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego. Desde el 16 de diciembre de 2026, Save Room anota también las horas.</p>
+        <div class="num-meses">${meses.map((m, i) => `<span class="num-mes" style="--k:${i}" title="${rp ? horas(m.min) + ' en Steam' : `${m.act} logros y capturas${m.min ? ' · ' + horas(m.min) : ''}`}"><i style="--h:${(rp ? m.min : m.act) ? Math.max(6, Math.round((rp ? m.min : m.act) / maxMes * 100)) : 0}%"></i><small>${m.m}</small></span>`).join('')}</div>
+        <p class="nota">${rp ? 'Las horas de Steam de este año salen de tu Steam Replay (las barras son horas por mes). Lo de las otras tiendas sale de tus logros, tus capturas y la última vez que jugaste cada juego.' : `Las horas de cada año no quedan guardadas en ningún lado: lo de este año sale de tus logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego. Desde el 16 de diciembre de 2026, Save Room anota también las horas.`}</p>
       </section>
     </div>`;
 }

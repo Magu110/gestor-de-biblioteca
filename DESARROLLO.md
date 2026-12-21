@@ -610,3 +610,9 @@ Para revisar la sintaxis sin abrir nada:
 - base.js: tocar afuera de un `<dialog>` lo cierra (el clic tiene que empezar y terminar afuera). No vale para `.confirmar`, salvo `#tiendas`.
 - base.js: una portada que falla se reintenta una vez a los 2 s; si vuelve a fallar, queda la portada de letras.
 
+### 21/12: Xbox con OpenXBL y Steam Replay
+
+- `xboxlive.py`: con la clave de `datos/openxbl-clave.txt` pide `xbl.io/api/v2/player/titleHistory` (cada 6 h como mucho; 150 pedidos por hora en la cuenta gratis) y lo guarda en `datos/xbox-historial.json`. `detector.py` (paso 4b) solo lee ese archivo: suma los juegos como `solo_biblioteca='xbox'`, con `pfn` (Instalar abre la Store) y la portada de la Store por `arte_epic`. El pedido corre en `_bajar_arte`, al arrancar.
+- `servidor.steam_replay()`: `ISaleFeatureService/GetUserYearInReview` por año (solo responde si el Replay es público). Se guarda en `datos/steam-replay.json`; los años vacíos y el año en curso se vuelven a pedir una vez por día. `historia_por_anio` suma las horas por mes y de los 10 más jugados, y `replay` (minutos del año).
+- `/api/replay` y `/api/openxbl` hacen que los pasos a paso se vayan solos.
+
