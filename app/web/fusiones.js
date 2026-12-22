@@ -9,8 +9,17 @@ const NIVELES_AYUDA = ['', 'Modelos o cosas de un juego llevadas al otro.', 'Cor
 const ESTADOS_FUS = { lista: 'Lista para probar', falta: f => `Te ${f.faltan === 1 ? 'falta 1 paso' : `faltan ${f.faltan} pasos`}`, 'sin-juego': 'No tenés el juego', otra: f => `Solo en ${(f.plataforma || []).map(p => ({ macos: 'macOS', linux: 'Linux' }[p] || p)).join(' y ')}` };
 const RAYO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5 4.8 13.4h6.1l-1.3 8.1 8.6-11.2h-6.2z" fill="currentColor"/></svg>';
 
+/* La entrada del panel: una sola vez por apertura (no cuando se repinta una tarjeta). Las tarjetas suben escalonadas,
+   las dos tapas se juntan con el rayo, las barritas de nivel se llenan en orden. Solo CSS, y nada con menos movimiento. */
+function entradaPanel(c) {
+  if (MENOS_MOVIMIENTO) return;
+  c.querySelectorAll('.fus-tarjeta, .nube-tarjeta').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 8)));
+  c.classList.remove('panel-entra'); void c.offsetWidth; c.classList.add('panel-entra');
+  clearTimeout(c._entra); c._entra = setTimeout(() => c.classList.remove('panel-entra'), 2200);
+}
+
 async function abrirFusiones() {
-  const d = $('#fusiones'); if (!d.open) d.showModal();
+  const d = $('#fusiones'); if (!d.open) { d.showModal(); fus.entra = true; }
   pintarFusiones();
   try { fus.datos = await api('/api/fusiones'); } catch (e) { fallo(e); fus.datos = { fusiones: [], motores: [] }; }
   pintarFusiones();
@@ -91,6 +100,7 @@ function pintarFusiones() {
     grupos.map(([k, t]) => { const fs = l.filter(f => f.estado === k); return fs.length ? `<h3 class="fus-grupo">${t}<small>${fs.length}</small></h3>${fs.map(tarjetaFusion).join('')}` : ''; }).join('') +
     pintarMotores() +
     '<p class="nota fus-fuente">La lista sale de universal-modder (MIT). Si encontrás otra fusión, se suma en app/fusiones.json.</p>';
+  if (fus.entra) { fus.entra = false; entradaPanel(c); }
 }
 
 async function cargarCruce(clave, anfitrion, invitado, alPintar) {

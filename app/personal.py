@@ -22,6 +22,8 @@ AJUSTES_BASE = {
                                    'Un numero muy grande (por ejemplo 9999) lo apaga.',
         'respaldosAutomaticos': 'Cuantos respaldos automaticos (antes de jugar y al cerrar) se guardan por juego. Los mas viejos van '
                                 'a la Papelera. Los que hiciste a mano no se borran nunca.',
+        'copiaDrive': '1 = cada respaldo de partidas se copia tambien a Google Drive (Mi unidad\\Save Room\\Respaldos). '
+                      '0 = no. Necesita Google Drive para computadoras instalado.',
     },
     'opinionCorta': 140,
     'estrellas': 7,
@@ -30,6 +32,7 @@ AJUSTES_BASE = {
     'respaldoAntesDeJugarDias': 7,
     'respaldoAlCerrarMinutos': 5,
     'respaldosAutomaticos': 10,
+    'copiaDrive': 0,
 }
 IMAGENES = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')
 VIDEOS = ('.mp4', '.webm', '.mkv', '.mov')

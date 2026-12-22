@@ -168,11 +168,14 @@ Solo lee archivos de Steam, nunca escribe.
 - **Restaurar:** primero guarda un respaldo "antes de restaurar" y nunca borra archivos extra.
 - **Papelera:** `SHFileOperationW` con `FOF_ALLOWUNDO`.
 - **Registro:** `Registro de cambios.csv`, separado por `;`.
+- **Google Drive (22/12):** `drive_unidad()` busca la unidad con etiqueta "Google Drive" (`GetVolumeInformationW`) y su `Mi unidad`/`My Drive` (o la carpeta vieja de Copia de seguridad y sincronización). Con el ajuste `copiaDrive = 1`, `respaldar_partidas` llama a `copiar_a_drive` (en un hilo, vía `.parcial` + `os.replace`) y `limpiar_automaticos` borra también la copia en Drive de los que manda a la Papelera (quedan 30 días en la papelera de Drive). `POST /api/drive {activar}` guarda el ajuste y, al prender, `sincronizar_drive()` copia los que faltan. `/api/bienvenida` devuelve `drive {carpeta, activo}`.
 
 ### Página (app\web)
 
 - **Letras:** Bahnschrift condensada para títulos, Segoe UI para texto.
 - **Tema oscuro:** `--noche #0d1630`, `--acento #3ee6a8` (verde), `--violeta #a78bfa`, `--azul #5aa9ff`.
+- **Modo claro (22/12):** `--acento #cc3340`, `--violeta #c42b69`, `--azul #c4461a`, `--menta #a85a10`, `--ambar #9a6206`, `--rojo #b8283e`: todos llegan a 4.5:1 sobre `#fff7f2`. En Fusión `--fc #9a6a00` con texto blanco en el sello y el rayo; en NetGaming `--fc #1a73b8`.
+- **Entrada de Fusión y NetGaming (22/12):** `entradaPanel(c)` (en `fusiones.js`, la usa también `nube.js`) pone `--i` a cada tarjeta y la clase `panel-entra` por 2,2 s, solo en la primera pintada de cada apertura (`fus.entra`, `nube.entra`); repintar una tarjeta no la vuelve a animar. Con menos movimiento no hace nada.
 - **Animaciones:**
   - una sola al cargar, que "reparte" las tapas;
   - View Transitions para abrir la ficha;
@@ -631,7 +634,7 @@ Para revisar la sintaxis sin abrir nada:
 
 ### 22/12 (segunda tanda): Fusiones, Nexus para cualquier juego y el widget de la Game Bar
 
-- **`motores.py`:** `detectar(inst, exe, jid)` mira solo el primer nivel de la carpeta (y `Content` en los de Xbox): motor (Creation, Gamebryo, Source, Source 2, Unreal, Unity, RAGE, RenderWare, Java, Godot, GameMaker, RPG Maker, Paradox, id Tech), anti-trampas (EasyAntiCheat, BattlEye… arriba o en `*/Binaries/Win64`) y bits del exe (cabecera PE). Memo por carpeta y fecha. `MOTORES` tiene, por motor, qué se puede mezclar y las herramientas con su enlace. `tiene(inst, *archivos)` para los chequeos de Fusiones. `detector.mods_por_motor` (dónde van los mods) sigue aparte.
+- **`motores.py`:** `detectar(inst, exe, jid)` mira solo el primer nivel de la carpeta (y `Content` en los de Xbox): motor (Creation, Gamebryo, Source, Source 2, Unreal, Unity, RAGE, RenderWare, Java, Godot, GameMaker, RPG Maker, Paradox, id Tech), anti-trampas (EasyAntiCheat, BattlEye… arriba o en `*/Binaries/Win64`) y bits del exe (cabecera PE). Memo por carpeta y fecha. `MOTORES` tiene, por motor, qué se puede mezclar y las herramientas con su enlace. `tiene(inst, *archivos)` para los chequeos de Fusiones. `SITIOS` (22/12): por motor, los sitios de mods conocidos con su búsqueda (`{q}` = nombre del juego); `sitios(motor, juego)` los arma (sin motor, GameBanana y ModDB) y `/api/nexus` los devuelve en `sitios`. `SITIOS_DOMINIOS` entra en `enlace_permitido`. `detector.mods_por_motor` (dónde van los mods) sigue aparte.
 - **`nexus.py`:** la API GraphQL pública de Nexus (`api.nexusmods.com/v2/graphql`, sin clave). `dominio(nombre, forzado, steam)`: primero `POR_STEAM` (Skyrim = Special Edition, GTA SA…), después el nombre como dominio y si no una búsqueda WILDCARD por las dos primeras palabras (60 resultados, el de nombre igual o el de más mods). Se guarda en `datos/nexus-juegos.json` (los no encontrados, una semana). `mods()` (sin contenido adulto, memo 10 min) y `cruce(dom, invitado)`: los mods del anfitrión que nombran al invitado. El catálogo acepta `"nexus"`.
 - **`fusiones.py` + `fusiones.json`:** cada fusión tiene `chequeos` (`instalado`, `tienda`, `archivo` en la carpeta del anfitrión, `fabric`, `manual`) y `video`. `panel(juegos)` da el estado (`lista`, `falta`, `sin-juego`, `otra` plataforma) y los motores con sus juegos.
 - **Servidor:** `GET /api/fusiones`, `GET /api/nexus?juego=&q=&orden=&desde=&lista=0`, `GET /api/nexus/cruce?anfitrion=&invitado=`, `POST /api/fusiones/abrir` (solo `enlace_permitido`: Nexus, el Workshop y lo anotado en `fusiones.json`/`motores.py`).

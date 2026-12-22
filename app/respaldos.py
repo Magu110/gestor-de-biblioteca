@@ -96,6 +96,96 @@ def _zip_carpetas(destino, fuentes, nota):
     return destino
 
 
+# ---------- copia en Google Drive (22/12) ----------
+# Con Google Drive para computadoras instalado, "Mi unidad" aparece como una unidad mas (G:\Mi unidad). Si la copia esta
+# prendida (ajuste copiaDrive), cada respaldo de partidas se copia tambien a Mi unidad\Save Room\Respaldos\Partidas y
+# Drive lo sube solo. Los de mods no van: pueden pesar gigas.
+DRIVE_NOMBRES = ('Mi unidad', 'My Drive', 'Meu Drive', 'Mon Drive', 'Meine Ablage', 'Il mio Drive')
+
+
+def drive_unidad():
+    """La carpeta "Mi unidad" de Google Drive para computadoras, o None si no esta instalado (o no esta abierto)."""
+    if not plataforma.ES_WINDOWS:
+        return None
+    import ctypes, string
+    for letra in string.ascii_uppercase[2:]:
+        raiz = letra + ':\\'
+        if not os.path.exists(raiz):
+            continue
+        etiqueta = ctypes.create_unicode_buffer(261)
+        if not ctypes.windll.kernel32.GetVolumeInformationW(raiz, etiqueta, 261, None, None, None, None, 0):
+            continue
+        if 'google drive' not in etiqueta.value.lower():
+            continue
+        for n in DRIVE_NOMBRES:
+            if os.path.isdir(raiz + n):
+                return raiz + n
+    for n in ('Google Drive', 'Google_Drive'):   # el programa viejo (Copia de seguridad y sincronizacion) usaba una carpeta
+        p = os.path.join(U, n)
+        for sub in DRIVE_NOMBRES + ('',):
+            if os.path.isdir(os.path.join(p, sub)) and os.listdir(os.path.join(p, sub)):
+                return os.path.join(p, sub).rstrip('\\')
+    return None
+
+
+def drive_destino():
+    u = drive_unidad()
+    return os.path.join(u, 'Save Room', 'Respaldos') if u else None
+
+
+def _copia_drive_activa():
+    import personal
+    return personal.ajustes().get('copiaDrive') == 1
+
+
+def copiar_a_drive(archivo):
+    """Copia un respaldo de partidas a Drive (en un hilo: si Drive anda lento, el respaldo no espera)."""
+    if not _copia_drive_activa():
+        return
+    def hacer():
+        dest = drive_destino()
+        if not dest:
+            return
+        try:
+            import shutil
+            final = os.path.join(dest, os.path.relpath(archivo, RAIZ))
+            os.makedirs(os.path.dirname(final), exist_ok=True)
+            shutil.copy2(archivo, final + '.parcial')
+            os.replace(final + '.parcial', final)
+        except (OSError, ValueError) as e:
+            anotar('', 'copia en Drive', f'no se pudo copiar: {e}', archivo)
+    threading.Thread(target=hacer, daemon=True).start()
+
+
+def sincronizar_drive():
+    """Copia a Drive los respaldos de partidas que todavia no estan (al prender la copia). Devuelve cuantos va a copiar."""
+    dest = drive_destino()
+    if not dest:
+        raise ValueError('No encontré Google Drive en esta PC.')
+    faltan = []
+    base = os.path.join(RAIZ, 'Partidas')
+    for raiz, _, archivos in os.walk(base):
+        for a in archivos:
+            if a.lower().endswith('.zip'):
+                p = os.path.join(raiz, a)
+                if not os.path.exists(os.path.join(dest, os.path.relpath(p, RAIZ))):
+                    faltan.append(p)
+    def hacer():
+        import shutil
+        for p in faltan:
+            final = os.path.join(dest, os.path.relpath(p, RAIZ))
+            try:
+                os.makedirs(os.path.dirname(final), exist_ok=True)
+                shutil.copy2(p, final + '.parcial')
+                os.replace(final + '.parcial', final)
+            except OSError:
+                pass
+        if faltan:
+            anotar('', 'copia en Drive', f'{len(faltan)} respaldos copiados a {dest}')
+    threading.Thread(target=hacer, daemon=True).start()
+    return len(faltan)
+
+
 def respaldar_partidas(juego, rutas, nota='manual'):
     if not rutas:
         raise ValueError('Este juego no tiene carpetas de partidas anotadas.')
@@ -106,6 +196,7 @@ def respaldar_partidas(juego, rutas, nota='manual'):
         nombre += ' ' + nota
     destino = _zip_carpetas(os.path.join(carpeta, nombre + '.zip'), rutas, nota)
     anotar(juego, 'respaldar partidas' if nota == 'manual' else 'respaldo automático', '; '.join(rutas), destino)
+    copiar_a_drive(destino)
     return destino
 
 
@@ -116,8 +207,16 @@ def limpiar_automaticos(juego, quedarse=10):
     """Deja los ultimos `quedarse` respaldos automaticos (antes de jugar y al cerrar) de un juego y manda el resto a la
     Papelera. Los que hiciste a mano no se tocan nunca. Devuelve cuantos mando."""
     viejos = [r for r in listar(juego) if r['archivo'].lower().endswith(AUTOMATICOS)][max(1, quedarse):]
+    dest = drive_destino() if viejos and _copia_drive_activa() else None
     for r in viejos:
         plataforma.a_la_papelera(r['ruta'])
+        if dest:   # la copia en Drive sigue a la local: va a la papelera de Drive (30 dias para recuperarla)
+            copia = os.path.join(dest, os.path.relpath(r['ruta'], RAIZ))
+            try:
+                if os.path.isfile(copia):
+                    os.remove(copia)
+            except (OSError, ValueError):
+                pass
     if viejos:
         anotar(juego, 'limpiar respaldos', f'{len(viejos)} respaldos automáticos viejos a la Papelera (quedan los últimos {quedarse})')
     return len(viejos)

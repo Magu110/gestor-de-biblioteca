@@ -15,7 +15,7 @@ async function cargarNube() {
 const nubeDe = id => (nube.lista || []).filter(x => x.tuyos.some(t => t.id === id));
 
 function abrirNube() {
-  const d = $('#nube'); if (!d.open) d.showModal();
+  const d = $('#nube'); if (!d.open) { d.showModal(); nube.entra = true; }
   pintarNube();
   if (!nube.lista) cargarNube().then(pintarNube);
 }
@@ -48,6 +48,7 @@ function pintarNube() {
     + (tuyos.length ? `<h3 class="fus-grupo">De tu biblioteca<small>${tuyos.length}</small></h3><div class="nube-grilla">${tuyos.map(tarjeta).join('')}</div>` : '')
     + `<h3 class="fus-grupo">Para probar<small>${resto.length}</small></h3><div class="nube-grilla">${resto.map(tarjeta).join('')}</div>`
     + `<p class="nota fus-fuente">${enApp() ? 'Jugar los abre en una ventana de Save Room. ' : ''}Si preferís tu navegador, te recomendamos Brave, que frena publicidad y rastreadores. La lista está en app/navegador.json, con los que se descartaron y por qué.</p>`;
+  if (nube.entra) { nube.entra = false; entradaPanel(c); }
 }
 
 // la linea de la ficha (la llama pintarFicha)

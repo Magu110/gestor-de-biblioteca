@@ -351,7 +351,7 @@ def abrir_en_navegador(jid):
 
 def enlace_permitido(url):
     """Fusiones y la tienda de Nexus solo abren mods de Nexus y las direcciones anotadas en fusiones.json o motores.py."""
-    if url.startswith('https://www.nexusmods.com/') or url == 'steam://url/SteamWorkshop':
+    if url.startswith(('https://www.nexusmods.com/',) + motores.SITIOS_DOMINIOS) or url in ('steam://url/SteamWorkshop', 'https://www.google.com/drive/download/'):
         return True
     conocidas = {f.get('url') for f in fusiones.leer()} | {u for m in motores.MOTORES.values() for _, u in m['herramientas']}
     conocidas |= {c.get('enlace') for f in fusiones.leer() for c in f.get('chequeos', []) if c.get('enlace')}
@@ -510,6 +510,7 @@ def bienvenida():
         'cuentas_steam': cuentas_steam(),
         'fondos': fondos.hay(),
         'nvidia': bool(detector.nvidia.juegos()),
+        'drive': {'carpeta': respaldos.drive_destino(), 'activo': personal.ajustes().get('copiaDrive') == 1},
         'discos': [u.rstrip(os.sep) for u in plataforma.unidades_locales()],
     }
 
@@ -1329,7 +1330,8 @@ class Manejador(BaseHTTPRequestHandler):
                 dom = nexus.dominio(j['nombre'], j.get('nexus'), j.get('steam'))
                 m = motores.detectar(j.get('instalacion'), j.get('exe'), j['id']) if j.get('instalado') else None
                 info = motores.MOTORES.get((m or {}).get('motor') or '', {})
-                r = {'dominio': dom, 'motor': m, 'herramientas': [{'t': t, 'url': u} for t, u in info.get('herramientas', [])]}
+                r = {'dominio': dom, 'motor': m, 'herramientas': [{'t': t, 'url': u} for t, u in info.get('herramientas', [])],
+                     'sitios': motores.sitios((m or {}).get('motor'), j['nombre'])}
                 if dom and q.get('lista') != '0':
                     r.update(nexus.mods(dom['dominio'], q.get('q', ''), q.get('orden', 'votos'), int(q.get('desde', 0) or 0)))
                 return self._enviar(200, r)
@@ -1451,6 +1453,13 @@ class Manejador(BaseHTTPRequestHandler):
                 personal.guardar_ajuste('cuentaSteam', c)
                 juegos(refrescar=True)
                 return self._enviar(200, cuentas_steam())
+            if ruta == '/api/drive':   # prender o apagar la copia de los respaldos en Google Drive
+                activar = bool(d.get('activar'))
+                if activar and not respaldos.drive_destino():
+                    raise ValueError('No encontré Google Drive en esta PC. Instalá Google Drive para computadoras y volvé a probar.')
+                personal.guardar_ajuste('copiaDrive', 1 if activar else 0)
+                n = respaldos.sincronizar_drive() if activar else 0
+                return self._enviar(200, {'carpeta': respaldos.drive_destino(), 'activo': activar, 'copiando': n})
             if ruta == '/api/version/avance':
                 return self._enviar(200, dict(_bajando))
             if ruta == '/api/datos/exportar':

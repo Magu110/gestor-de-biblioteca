@@ -44,6 +44,39 @@ MOTORES = {
     'idtech': {'nombre': 'id Tech', 'mezcla': 'Los Doom y Quake viejos tienen ports que corren hasta en el navegador.', 'herramientas': []},
 }
 
+# sitios conocidos para conseguir mods segun el motor (o el cargador de mods que usa): nombre, direccion
+# ({q} = el nombre del juego) y que se encuentra ahi. Nexus no va aca: tiene su propia tienda en la ficha.
+_GB = ('GameBanana', 'https://gamebanana.com/search?_sSearchString={q}', 'Mapas, skins, modelos y sonidos')
+_MODDB = ('ModDB', 'https://www.moddb.com/search?q={q}', 'Mods grandes y conversiones totales')
+_MODIO = ('mod.io', 'https://mod.io/search?q={q}', 'Mods que el juego instala solo, desde su menú')
+SITIOS = {
+    'creation': [_MODDB],
+    'gamebryo': [_MODDB],
+    'source': [_GB, ('Steam Workshop', 'steam://url/SteamWorkshop', 'Lo que te suscribís se instala solo'), _MODDB],
+    'source2': [_GB, ('Steam Workshop', 'steam://url/SteamWorkshop', 'Lo que te suscribís se instala solo')],
+    'unreal': [_MODIO, _GB],
+    'unity': [('Thunderstore', 'https://thunderstore.io/?q={q}', 'Mods para BepInEx, con su gestor (r2modman)'), _GB],
+    'rage': [('GTA5-Mods', 'https://www.gta5-mods.com/search/{q}', 'Autos, scripts, mapas y personajes para GTA V'), _MODDB],
+    'renderware': [('GTAinside', 'https://www.gtainside.com/en/search/?q={q}', 'Autos, skins y mapas para los GTA clásicos'), _MODDB],
+    'godot': [_GB, _MODDB],
+    'gamemaker': [_GB],
+    'rpgmaker': [_GB],
+    'paradox': [('Paradox Mods', 'https://mods.paradoxplaza.com/', 'Los mods oficiales de los juegos de Paradox'),
+                ('Steam Workshop', 'steam://url/SteamWorkshop', 'Lo que te suscribís se instala solo')],
+    'idtech': [('Doomworld /idgames', 'https://www.doomworld.com/idgames/index.php?search=1&field=title&word={q}', 'Mapas (WAD) para los Doom y Quake viejos'), _MODDB],
+}
+SITIOS_DOMINIOS = ('https://gamebanana.com/', 'https://www.moddb.com/', 'https://mod.io/', 'https://thunderstore.io/',
+                   'https://www.gta5-mods.com/', 'https://www.gtainside.com/', 'https://mods.paradoxplaza.com/',
+                   'https://www.doomworld.com/idgames/')
+
+
+def sitios(motor, juego):
+    """[{t, url, que}] para ese motor; sin motor conocido, GameBanana y ModDB, que tienen de casi todo."""
+    from urllib.parse import quote
+    lista = SITIOS.get(motor or '') or [_GB, _MODDB]
+    return [{'t': t, 'url': u.replace('{q}', quote(juego or '')), 'que': que} for t, u, que in lista]
+
+
 # ejecutables que delatan el motor (en minusculas)
 POR_EXE = {
     'skyrimse.exe': 'creation', 'skyrim.exe': 'creation', 'fallout4.exe': 'creation', 'starfield.exe': 'creation',

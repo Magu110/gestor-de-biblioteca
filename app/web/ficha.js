@@ -854,6 +854,8 @@ async function pintarNexusTienda(j) {
     ${m?.motor || nx.info?.herramientas?.length ? `<p class="nexus-motor">${m?.nombre ? `<span>Motor: <b>${esc(m.nombre)}</b>${m.bits ? ` · ${m.bits} bits` : ''}</span>` : ''}
       ${m?.antitrampas ? '<span class="nexus-aviso">Tiene anti-trampas: modearlo en línea te puede costar un baneo.</span>' : ''}
       ${(nx.info.herramientas || []).map(h => `<button type="button" class="chip" data-nx-url="${esc(h.url)}">${esc(h.t)}</button>`).join('')}</p>` : ''}
+    ${nx.info?.sitios?.length ? `<div class="mod-sitios"><span class="mod-sitios-t">${m?.nombre ? `Dónde hay mods para ${esc(m.nombre.split(' (')[0])}` : 'Otros sitios con mods'}</span>
+      ${nx.info.sitios.map(x => `<button type="button" class="mod-sitio" data-nx-url="${esc(x.url)}" title="Abrir ${esc(x.t)} en el navegador"><b>${esc(x.t)}</b><small>${esc(x.que)}</small>${icono('externo')}</button>`).join('')}</div>` : ''}
     <div class="modrinth-cuerpo"${nx.abierto ? '' : ' hidden'}>
       <div class="modrinth-barra">
         <input id="nexus-q" type="search" placeholder="Buscar por nombre…" value="${esc(nx.q)}" autocomplete="off" aria-label="Buscar en Nexus">
