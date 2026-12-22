@@ -119,6 +119,16 @@ const LOGO_TIENDA = {
   gog: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><text x="12" y="15.2" text-anchor="middle" font-size="7.4" font-weight="800" font-family="system-ui, sans-serif" fill="currentColor">GOG</text></svg>',
 };
 const NOMBRE_TIENDA = { steam: 'Steam', epic: 'Epic Games', xbox: 'Xbox', gog: 'GOG' };
+// de donde sale cada numero de horas (22/12): corto para la portada y la ficha, largo para el cartelito
+const ORIGEN_HORAS = {
+  partidas: ['según tus partidas', 'Sumadas de tus partidas guardadas: la partida más avanzada de cada personaje'],
+  logs: ['según los registros del juego', 'Sumadas de los registros que deja Minecraft cada vez que lo abrís (los muy viejos ya se borraron: es lo mínimo)'],
+  gog: ['según GOG Galaxy', 'Las que cuenta GOG Galaxy'],
+  steam: ['según Steam', 'Las que cuenta Steam'],
+  epic: ['según Epic', 'Las que cuenta el launcher de Epic Games'],
+  xbox: ['según Xbox', 'Las que anota Xbox (las lee con OpenXBL)'],
+  sesiones: ['contadas por Save Room', 'Las que contó Save Room mientras estaba abierto (desde el 18/12)'],
+};
 function juegosDeTienda(t) {
   return estado.juegos.filter(j => !j.instalado && (j.solo_biblioteca ? j.solo_biblioteca === t : (t === 'xbox' || t === 'gog') && j.tienda === t));
 }
@@ -187,7 +197,7 @@ function tapa(j, i, extra = false) {
   const est = estadoDe(j.id);
   if (est === 'terminado' || est === 'abandonado') meta = `<span class="meta-estado ${est}">${ESTADOS_JUEGO[est]}</span> · ${meta}`;
   const giro = ((i * 7) % 5) - 2;
-  return `<li class="tapa${extra ? ' extra' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}" data-id="${j.id}" data-tienda="${esc(j.tienda)}"${est ? ` data-estado="${est}"` : ''}${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
+  return `<li class="tapa${extra ? ' extra' : ''}${estaJugando(j.id) ? ' jugando' : ''}" style="--i:${Math.min(i, 30)};--giro:${giro}" data-nombre="${esc(sinAcentos(j.nombre))}" data-mods="${nMods ? 1 : 0}" data-ultima="${j.ultima_vez || 0}" data-id="${j.id}" data-tienda="${esc(j.tienda)}"${est ? ` data-estado="${est}"` : ''}${j.solo_en_linea ? ' data-en-linea="1"' : ''}>
     <button type="button" data-ficha="${j.id}" aria-label="${esc(j.nombre)}: ver ficha">
       ${imagenTapa(j, `data-tapa="${j.id}"`)}
       ${nMods ? `<span class="sello">${icono('caja')} Mods</span>` : ''}
@@ -223,6 +233,7 @@ function elegirDestacados(inst) {
 }
 
 function motivo(j, k) {
+  if (estaJugando(j.id)) return '<i class="motivo-vivo" aria-hidden="true"></i>Jugando ahora';
   if (k === 0) return 'Lo último que jugaste';
   const dias = (Date.now() / 1000 - (j.ultima_vez || 0)) / 86400;
   return dias <= 14 ? 'Lo venís jugando seguido' : 'De los que más jugaste';
@@ -289,8 +300,9 @@ function pintarDestacado() {
       ${op.texto ? `<blockquote>${textoOpinion(op.texto)}</blockquote>` : ''}
     </figure>` : '';
   const datos = `
-      <div class="dato" style="--k:0"><b>${esc(haceCuanto(j.ultima_vez))}</b><span>última vez, ${FUENTE_FECHA[j.origen_fecha] || ''}</span></div>
-      ${h ? `<div class="dato" style="--k:1"><b>${h}</b><span>${{ partidas: 'jugadas, según tus partidas', logs: 'jugadas, según los registros del juego', gog: 'jugadas, según GOG Galaxy' }[j.origen_horas] || 'jugadas en total'}</span></div>` : ''}
+      ${estaJugando(j.id) ? `<div class="dato" style="--k:0"><b>Ahora</b><span>abierto hace ${duracion(minutosDesde(estado.jugando.find(x => x.id === j.id)))}</span></div>`
+        : `<div class="dato" style="--k:0"><b>${esc(haceCuanto(j.ultima_vez))}</b><span>última vez, ${FUENTE_FECHA[j.origen_fecha] || ''}</span></div>`}
+      ${h ? `<div class="dato" style="--k:1"><b>${h}</b><span>${ORIGEN_HORAS[j.origen_horas] ? `jugadas, ${ORIGEN_HORAS[j.origen_horas][0]}` : 'jugadas en total'}</span></div>` : ''}
       ${j.instalado ? `<div class="dato" style="--k:2"><b>${j.bytes ? peso(j.bytes) : '…'}</b><span>ocupa en el disco</span></div>` : `<div class="dato" style="--k:2"><b>Sin instalar</b><span>${j.solo_biblioteca ? `está en tu biblioteca de ${NOMBRE_TIENDA[j.solo_biblioteca]}` : 'quedan sus partidas'}</span></div>`}`;
   // con muchos juegos (modo historico) los puntitos no entran: va un contador con flechas
   const puntos = rot.ids.length > 15 ? `<button class="punto-flecha" data-rotar="${rot.i - 1}" aria-label="Anterior">‹</button><span class="punto-cuenta">${rot.i + 1} / ${rot.ids.length}</span><button class="punto-flecha" data-rotar="${rot.i + 1}" aria-label="Siguiente">›</button>`
@@ -298,7 +310,7 @@ function pintarDestacado() {
     const x = estado.juegos.find(y => y.id === id);
     return `<button class="punto" data-rotar="${k}" aria-label="Mostrar ${esc(x?.nombre || '')}"${k === rot.i ? ' aria-current="true"' : ''}></button>`;
   }).join('') : '';
-  const clave = rot.ids.join(',') + '|' + rot.i + '|' + j.instalado + '|' + cita;
+  const clave = rot.ids.join(',') + '|' + rot.i + '|' + j.instalado + '|' + cita + '|' + estaJugando(j.id);
 
   // mismo juego: solo se ponen al dia los numeros, sin volver a cargar la imagen ni las animaciones
   if (el._clave === clave && $('.datos', el)) { poner($('.datos', el), datos); return; }
@@ -341,7 +353,10 @@ function ponerDestacados(inst) {
     if (!mismo) { rot.ids = mezclar(hist.map(j => j.id)); rot.i = 0; }
     rot.modo = 'historico';
   } else {
-    const ids = elegirDestacados(inst).map(j => j.id);
+    let ids = elegirDestacados(inst).map(j => j.id);
+    // un juego abierto pasa adelante de todo y la portada se queda en el (22/12)
+    const abiertos = (estado.jugando || []).map(x => x.id).filter(id => inst.some(j => j.id === id));
+    if (abiertos.length) ids = [...abiertos, ...ids.filter(id => !abiertos.includes(id))];
     const venia = rot.modo === 'historico';
     rot.ids = ids;
     rot.i = venia ? 0 : Math.max(0, ids.indexOf(actual));
@@ -402,7 +417,7 @@ const ROTAR_RAPIDO_MS = 5500;   // modo historico: los que no tienen opinion esc
 
 function programarRotacion() {
   clearTimeout(rot.t);
-  if (rot.ids.length < 2 || MENOS_MOVIMIENTO) return;
+  if (rot.ids.length < 2 || MENOS_MOVIMIENTO || (rot.modo !== 'historico' && estaJugando(rot.ids[rot.i]))) return;   // jugando: se queda en ese
   const ms = rot.modo === 'historico' && !opinionDe(rot.ids[rot.i])?.texto ? ROTAR_RAPIDO_MS : ROTAR_MS;
   rot.t = setTimeout(() => rotar(rot.i + 1), ms);
 }
@@ -664,6 +679,7 @@ function vistaAnio(a) {
         <div class="num-meses">${meses.map((m, i) => `<span class="num-mes" style="--k:${i}" title="${rp ? horas(m.min) + ' en Steam' : `${m.act} logros y capturas${m.min ? ' · ' + horas(m.min) : ''}`}"><i style="--h:${(rp ? m.min : m.act) ? Math.max(6, Math.round((rp ? m.min : m.act) / maxMes * 100)) : 0}%"></i><small>${m.m}</small></span>`).join('')}</div>
         <p class="nota">${rp ? 'Las horas de Steam de este año salen de tu Steam Replay (las barras son horas por mes). Lo de las otras tiendas sale de tus logros, tus capturas y la última vez que jugaste cada juego.' : `Las horas de cada año no quedan guardadas en ningún lado: lo de este año sale de tus logros de Steam (con su fecha), tus capturas y la última vez que jugaste cada juego. Desde el 16 de diciembre de 2026, Save Room anota también las horas.`}</p>
       </section>
+      ${!rp && +a >= 2022 ? `<p class="num-replay">¿Jugaste en Steam en ${a}? <button type="button" class="boton chico fantasma" data-replay-anio="${a}">Sumar las horas de ${a}</button><small>Se abre tu Steam Replay de ${a} en Steam: abajo de todo, ponelo visible para todos y volvé. Save Room lo lee solo.</small></p>` : ''}
     </div>`;
 }
 
@@ -678,6 +694,25 @@ async function cargarNumeros() {
   try { numerosMeses = (await api('/api/estadisticas')).meses; } catch { numerosMeses = []; }
   pintarNumeros();
 }
+// Steam Replay de un año que todavia no es publico: se abre en Steam y, al volver a Save Room, se pregunta de nuevo
+let replayEsperando = null;
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-replay-anio]'); if (!b) return;
+  replayEsperando = b.dataset.replayAnio;
+  api('/api/replay/abrir', { anio: +replayEsperando }).then(() => aviso(`Se abrió tu Replay de ${replayEsperando} en Steam. Ponelo visible para todos y volvé: lo leo solo.`, { ms: 8000 })).catch(fallo);
+});
+addEventListener('focus', async () => {
+  if (!replayEsperando) return;
+  const anio = replayEsperando;
+  await new Promise(r => setTimeout(r, 1500));   // Steam tarda un toque en publicarlo
+  try {
+    const r = await api('/api/estadisticas?anios=1&replay=1');
+    numerosAnios = r.anios;
+    if (r.anios?.[anio]?.replay) { replayEsperando = null; estado.replay = true; aviso(`Listo: sumé tus horas de Steam de ${anio}.`); }
+    pintarNumeros();
+  } catch { }
+});
+
 async function cargarAnios() {
   if (numerosAnios) return;
   try { numerosAnios = (await api('/api/estadisticas?anios=1')).anios; } catch { numerosAnios = {}; }

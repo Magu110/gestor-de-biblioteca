@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="token" content="__TOKEN__">
+<title>Save Room: música</title>
+<!-- Overlay de la música (22/12): una ventanita transparente de Tauri, siempre encima y sin tomar el foco, que se abre con
+     Ctrl + Alt + M mientras jugás. No reproduce nada: lo que suena vive en la ventana principal. Le pide el estado con
+     el evento "overlay-pedir", lo recibe en "musica-estado" y le manda los botones en "overlay-control".
+     Se esconde sola a los 5 s (4 s si se abrió sola al cambiar de tema), salvo con el mouse encima. -->
+<style>
+  @font-face { font-family: Unbounded; src: url('/web/fuentes/unbounded.woff2') format('woff2'); font-display: swap; }
+  :root { --acento: #a78bfa; --texto: #eef3ff; --tenue: #9fb1d8; color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  body { font: 13px/1.25 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto); display: flex; align-items: flex-start; justify-content: flex-end; padding: 10px; box-sizing: border-box; }
+  body.spotify { --acento: #1ed760; } body.youtube { --acento: #ff4e45; }
+  .tarjeta { position: relative; width: 100%; display: grid; grid-template-columns: 76px 1fr; gap: 4px 14px; padding: 12px 16px 12px 12px; box-sizing: border-box; border-radius: 18px;
+    background: rgba(12, 20, 44, .9); border: 1px solid color-mix(in srgb, var(--acento) 40%, rgba(255,255,255,.08)); box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    transform-origin: top right; animation: entra .35s cubic-bezier(.2,.8,.2,1) both; overflow: hidden; }
+  body.saliendo .tarjeta { animation: sale .25s ease-in both; }
+  @keyframes entra { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
+  @keyframes sale { to { opacity: 0; transform: translateY(-8px) scale(.97); } }
+  .fondo { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(22px) saturate(1.3); opacity: .28; pointer-events: none; }
+  .tapa { position: relative; grid-row: 1 / 4; width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: #1b2a52 center / cover; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .tapa.sin::after { content: "♪"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: var(--tenue); }
+  .info { position: relative; min-width: 0; align-self: end; }
+  .de { font: 700 10.5px/1 Unbounded, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--acento); display: flex; align-items: center; gap: 6px; }
+  .de i { width: 7px; height: 7px; border-radius: 50%; background: var(--acento); }
+  body:not(.pausado) .de i { animation: latir 1.6s ease-out infinite; }
+  @keyframes latir { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 70%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+  .tema { margin: 5px 0 1px; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quien { color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .controles { position: relative; display: flex; align-items: center; gap: 6px; }
+  button { appearance: none; border: 0; background: transparent; color: var(--texto); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+  button:hover { background: rgba(255,255,255,.1); }
+  button svg { width: 18px; height: 18px; }
+  button.play { width: 38px; height: 38px; background: var(--acento); color: #0c142c; }
+  button.play:hover { filter: brightness(1.1); background: var(--acento); }
+  button.play svg { width: 20px; height: 20px; }
+  .vol { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--tenue); }
+  .vol svg { width: 16px; height: 16px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 84px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--acento) var(--v, 50%), rgba(255,255,255,.18) var(--v, 50%)); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .avance { position: relative; grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .barra { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 100%; background: var(--acento); transform-origin: left; transform: scaleX(var(--p, 0)); }
+  .atajo { position: absolute; right: 12px; top: 10px; font-size: 10px; color: rgba(159,177,216,.55); }
+  @media (prefers-reduced-motion: reduce) { .tarjeta, body.saliendo .tarjeta, .de i { animation: none !important; } }
+</style>
+</head>
+<body class="pausado">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-jugar" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></symbol>
+  <symbol id="i-sig" viewBox="0 0 24 24"><path d="M6 5.5v13l9-6.5zM16.5 5.5h2v13h-2z" fill="currentColor"/></symbol>
+  <symbol id="i-ant" viewBox="0 0 24 24"><path d="M18 5.5v13l-9-6.5zM5.5 5.5h2v13h-2z" fill="currentColor"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+<div class="tarjeta" id="tarjeta">
+  <div class="fondo" id="fondo"></div>
+  <div class="tapa sin" id="tapa"></div>
+  <div class="info">
+    <div class="de"><i></i><span id="de">Save Room</span></div>
+    <div class="tema" id="tema">No suena nada</div>
+    <div class="quien" id="quien">Tocá play para escuchar tu lista de fondo</div>
+  </div>
+  <div class="controles">
+    <button data-c="ant" aria-label="Tema anterior" title="Anterior"><svg><use href="#i-ant"/></svg></button>
+    <button class="play" data-c="play" id="play" aria-label="Pausar o seguir" title="Pausar o seguir"><svg><use href="#i-jugar"/></svg></button>
+    <button data-c="sig" aria-label="Tema siguiente" title="Siguiente"><svg><use href="#i-sig"/></svg></button>
+    <label class="vol" title="Volumen"><svg><use href="#i-vol"/></svg><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volumen"></label>
+  </div>
+  <div class="avance"><span id="va">0:00</span><div class="barra"><i id="barra"></i></div><span id="dura">0:00</span></div>
+  <span class="atajo">Ctrl + Alt + M</span>
+</div>
+<script>
+'use strict';
+const T = window.__TAURI__;
+const $ = id => document.getElementById(id);
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let est = null, tEsconder = null, encima = false, cuanto = 5000;
+
+function pintar(e) {
+  est = e ? { ...e, recibido: performance.now() } : null;
+  document.body.classList.toggle('pausado', !e || e.pausado);
+  document.body.classList.toggle('spotify', e?.fuente === 'spotify');
+  document.body.classList.toggle('youtube', e?.fuente === 'youtube');
+  $('play').innerHTML = `<svg><use href="#i-${e && !e.pausado ? 'pausa' : 'jugar'}"/></svg>`;
+  $('de').textContent = e ? (e.pausado ? 'En pausa' : 'Sonando') + (e.desde ? ' · ' + e.desde : '') : 'Save Room';
+  $('tema').textContent = e?.tema || 'No suena nada';
+  $('quien').textContent = e ? (e.quien || '') : 'Tocá play para escuchar tu lista de fondo';
+  const tapa = $('tapa');
+  tapa.classList.toggle('sin', !e?.tapa);
+  tapa.style.backgroundImage = e?.tapa ? `url("${e.tapa}")` : '';
+  $('fondo').style.backgroundImage = e?.tapa ? `url("${e.tapa}")` : '';
+  if (e && document.activeElement !== $('vol')) { $('vol').value = e.volumen; $('vol').style.setProperty('--v', e.volumen + '%'); }
+  avance();
+}
+// el avance se calcula aca con el reloj: la ventana principal solo avisa cuando cambia algo (play, pausa, salto, tema)
+function avance() {
+  if (!est) { $('va').textContent = $('dura').textContent = '0:00'; $('barra').style.setProperty('--p', 0); return; }
+  const pos = Math.min(est.dura || 0, est.pos + (est.pausado ? 0 : (performance.now() - est.recibido) / 1000));
+  $('va').textContent = mmss(pos); $('dura').textContent = mmss(est.dura);
+  $('barra').style.setProperty('--p', est.dura ? pos / est.dura : 0);
+}
+setInterval(() => { if (!document.hidden) avance(); }, 500);
+
+function programar() {
+  clearTimeout(tEsconder);
+  if (encima) return;
+  tEsconder = setTimeout(esconder, cuanto);
+}
+function esconder() {
+  document.body.classList.add('saliendo');
+  setTimeout(() => { T?.event.emit('overlay-esconder'); document.body.classList.remove('saliendo'); }, 250);
+}
+function mostrar(auto) {
+  cuanto = auto ? 4000 : 5000;
+  document.body.classList.remove('saliendo');
+  const t = $('tarjeta'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+  T?.event.emit('overlay-pedir');
+  programar();
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-c]'); if (!b) return;
+  T?.event.emit('overlay-control', { que: b.dataset.c });
+  programar();
+});
+$('vol').addEventListener('input', ev => {
+  const v = +ev.target.value; ev.target.style.setProperty('--v', v + '%');
+  T?.event.emit('overlay-control', { que: 'volumen', v });
+  programar();
+});
+document.addEventListener('pointerenter', () => { encima = true; clearTimeout(tEsconder); });
+document.addEventListener('pointerleave', () => { encima = false; programar(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') esconder(); });
+
+if (T?.event) {
+  T.event.listen('musica-estado', ({ payload }) => pintar(payload));
+  T.event.listen('overlay-mostrar', ({ payload }) => mostrar(!!payload?.auto));
+}
+mostrar(false);
+</script>
+</body>
+</html>

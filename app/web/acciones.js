@@ -151,7 +151,12 @@ document.addEventListener('click', async ev => {
   });
   if (t.dataset.estadoJuego) return marcarEstado(t).catch(fallo);
   if (t.dataset.hltb) return api('/api/hltb', { id: t.dataset.hltb }).catch(fallo);
-  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }); const bat = textoBateria(r?.bateria); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))) + bat, { ms: enLinea() && !bat ? 4500 : 9000 }); });
+  if (t.dataset.jugar && estaJugando(t.dataset.jugar)) {   // ya esta abierto: no se abre otra vez
+    const x = estado.jugando.find(y => y.id === t.dataset.jugar);
+    return aviso(`${x.nombre} ya está abierto desde hace ${duracion(minutosDesde(x))}. Buscalo con Alt + Tab.`);
+  }
+  if (t.dataset.jugar) { abriendo.id = t.dataset.jugar; abriendo.t = Date.now(); marcarJugando(); mirarJuego(); }
+  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }).catch(e => { abriendo.id = null; marcarJugando(); throw e; }); const bat = textoBateria(r?.bateria); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))) + bat, { ms: enLinea() && !bat ? 4500 : 9000 }); });
   if ('cerrar' in t.dataset) return cerrarFicha();
   if (t.dataset.pestana) {
     const cambiar = () => { estado.pestana = t.dataset.pestana; pintarFicha(false); };
@@ -335,15 +340,62 @@ function resumenSesion(x) {
   avisoWindows(x.nombre, texto.replace(` a ${x.nombre}`, ''));
 }
 const latido = (mirar = false) => api('/api/latido', { desde: ultimaTerminada || 0, mirar }).then(r => {
-  const antes = estado.jugando?.length || 0;
+  const antes = estado.jugando?.length || 0, antesIds = (estado.jugando || []).map(x => x.id).join();
   estado.jugando = r.jugando || [];
-  const ids = new Set(estado.jugando.map(x => x.id));
-  $$('.tapa[data-id]').forEach(t => t.classList.toggle('jugando', ids.has(t.dataset.id)));
+  if (estado.jugando.some(x => x.id === abriendo.id)) abriendo.id = null;
+  marcarJugando();
+  // abriste o cerraste un juego: la portada grande pasa a ese (o vuelve a rotar)
+  if (antesIds !== estado.jugando.map(x => x.id).join() && estado.juegos?.length) ponerDestacados(estado.juegos.filter(j => j.instalado));
   if (ultimaTerminada !== null) (r.terminadas || []).forEach(resumenSesion);
   ultimaTerminada = r.ultima || 0;
   if (antes && !estado.jugando.length) retomarMusica();
   return estado.jugando;
 }).catch(() => null);
+
+/* ---------- jugando ahora (22/12) ----------
+   El boton Jugar dice "Abriendo…" hasta que Save Room ve el juego abierto, y despues "Jugando" con unas barritas.
+   Arriba, en la barra, una pastilla con el juego abierto y hace cuanto (lleva a su ficha). La portada grande se queda en el. */
+const abriendo = { id: null, t: 0 };
+const ABRIENDO_MS = 3 * 60000;   // si en 3 minutos no aparecio el juego, vuelve a decir Jugar
+function estaJugando(id) { return !!id && (estado.jugando || []).some(x => x.id === id); }
+function estaAbriendo(id) { return !!id && abriendo.id === id && Date.now() - abriendo.t < ABRIENDO_MS; }
+function textoJugar(j) {
+  if (estaJugando(j.id)) return '<span class="bj-barras" aria-hidden="true"><i></i><i></i><i></i></span> Jugando';
+  if (estaAbriendo(j.id)) return '<span class="bj-girando" aria-hidden="true"></span> Abriendo…';
+  return `${icono('jugar')} Jugar`;
+}
+const minutosDesde = x => Math.max(1, Math.round((Date.now() / 1000 - (x.desde || Date.now() / 1000)) / 60));
+function marcarJugando() {
+  $$('button[data-jugar]').forEach(b => {
+    const j = estado.juegos?.find(x => x.id === b.dataset.jugar); if (!j || b.hidden) return;
+    const html = textoJugar(j);
+    if (b._jt !== html) { b._jt = html; b.innerHTML = html; }
+    b.classList.toggle('jugando', estaJugando(j.id));
+    b.classList.toggle('abriendo', estaAbriendo(j.id));
+    if (b._titulo === undefined) b._titulo = b.title;   // el de siempre (por ejemplo, "se abre sin pasar por Steam")
+    b.title = estaJugando(j.id) ? 'Ya está abierto' : estaAbriendo(j.id) ? 'Abriendo: dice "Jugando" apenas Save Room lo ve abierto' : b._titulo;
+  });
+  const ids = new Set((estado.jugando || []).map(x => x.id));
+  $$('.tapa[data-id]').forEach(t => t.classList.toggle('jugando', ids.has(t.dataset.id)));
+  const p = $('#jugando-ahora'); if (!p) return;
+  const x = estado.jugando?.[0], j = x && estado.juegos?.find(y => y.id === x.id);
+  p.hidden = !x;
+  document.body.classList.toggle('con-juego', !!x);
+  if (!x) return;
+  p.dataset.ficha = x.id;
+  const mas = estado.jugando.length > 1 ? `<small class="ja-mas">+${estado.jugando.length - 1}</small>` : '';
+  const html = `<span class="ja-tapa">${j?.arte?.portada ? `<img src="${urlArte(j, 'portada')}" alt="">` : ''}<i class="ja-vivo" aria-hidden="true"></i></span>
+    <span class="ja-texto"><small>Jugando · ${duracion(minutosDesde(x))}</small><b>${esc(x.nombre)}</b></span>${mas}`;
+  if (p._html !== html) { p._html = html; p.innerHTML = html; }
+  p.title = `Estás jugando a ${x.nombre} desde hace ${duracion(minutosDesde(x))}. Tocá para ver su ficha.`;
+  p.setAttribute('aria-label', p.title);
+}
+// despues de Jugar: se le pide al servidor que mire ya (y de nuevo un rato despues), asi "Jugando" aparece rapido
+function mirarJuego() {
+  [6000, 15000, 30000, 60000, 120000].forEach(ms => setTimeout(() => { if (abriendo.id) latido(true); }, ms));
+  setTimeout(marcarJugando, ABRIENDO_MS + 500);
+}
+
 latido();
 setInterval(() => latido(), 20000);
 addEventListener('pagehide', () => navigator.sendBeacon('/api/adios?t=' + encodeURIComponent(TOKEN)));

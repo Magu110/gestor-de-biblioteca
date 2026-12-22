@@ -45,8 +45,10 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
   <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-estrella" viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 16.9l-5.5 2.85 1.05-6.1L3.1 9.3l6.15-.9z" fill="currentColor"/></symbol>
   <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="M4.5 19.5h4l10.2-10.2a2.4 2.4 0 0 0-3.4-3.4L5.1 16.1l-.6 3.4zM13.8 7.4l3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-repetir" viewBox="0 0 24 24"><path d="M5 11V9.5A3.5 3.5 0 0 1 8.5 6H19M16 3l3 3-3 3M19 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-mezclar" viewBox="0 0 24 24"><path d="M3.5 7H7c2.6 0 3.8 1.6 5 5s2.4 5 5 5h3M3.5 17H7c1.3 0 2.2-.4 2.9-1.1M14.1 8.1C14.8 7.4 15.7 7 17 7h3M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-aviso" viewBox="0 0 24 24"><path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -57,11 +59,15 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
   </div>
   <label class="buscador">
     <svg><use href="#i-buscar"/></svg>
-    <input id="buscar" type="search" placeholder="Buscar   Ctrl K" autocomplete="off" aria-label="Buscar un juego o música" title="Buscar un juego o música (tecla /)" role="combobox" aria-controls="resultados" aria-expanded="false">
+    <input id="buscar" type="search" placeholder=" " autocomplete="off" aria-label="Buscar un juego o música" title="Buscar un juego o música (tecla / o Ctrl + K)" role="combobox" aria-controls="resultados" aria-expanded="false">
+    <span class="buscador-atajo" aria-hidden="true">Ctrl K</span>
     <ul id="resultados" class="resultados" role="listbox" hidden></ul>
   </label>
   <div class="barra-acciones">
+    <button type="button" class="jugando-ahora" id="jugando-ahora" hidden></button>
     <button type="button" class="icono-boton redondo" id="btn-fondos" aria-label="Imágenes: fondos y capturas" title="Imágenes: fondos y capturas"><svg viewBox="0 0 24 24" aria-hidden="true" class="fondos-ico"><defs><clipPath id="fondos-recorte"><rect x="4.4" y="5.9" width="15.2" height="12.2" rx="1.6"/></clipPath></defs><g clip-path="url(#fondos-recorte)"><circle class="f-sol" cx="15.5" cy="9.5" r="1.6" fill="currentColor"/><path class="f-lejos" d="M1 18l5.5-5.5 3.5 3.5 3-3 6 6z" fill="currentColor" opacity=".45"/><path class="f-cerca" d="M4 19l5-5 4 4 2.5-2.5L22 19z" fill="currentColor"/></g><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <button type="button" class="barra-logo" id="btn-fusiones" aria-label="Fusión (beta): juegos adentro de otros" title="Fusión (beta): juegos adentro de otros"><svg viewBox="0 0 32 32" aria-hidden="true" class="logo-fusion"><defs><linearGradient id="fu-g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".55" stop-color="#ffd84a"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient></defs><g class="fu-a"><rect x="3.2" y="7.5" width="14" height="18" rx="3.4" transform="rotate(-11 10.2 16.5)" fill="#7aa2ff" fill-opacity=".16" stroke="#7aa2ff" stroke-width="2"/></g><g class="fu-b"><rect x="14.8" y="7.5" width="14" height="18" rx="3.4" transform="rotate(11 21.8 16.5)" fill="#ff6fa3" fill-opacity=".16" stroke="#ff6fa3" stroke-width="2"/></g><path class="fu-rayo" d="M18.3 6.5 11.6 17.6h4.6l-1.9 8.4 7.3-12h-4.9z" fill="url(#fu-g1)" stroke="#2a1a00" stroke-width=".8" stroke-linejoin="round"/></svg><span class="beta-marca" aria-hidden="true">β</span></button>
+    <button type="button" class="barra-logo" id="btn-nube" aria-label="NetGaming (beta): juegos en el navegador" title="NetGaming (beta): juegos en el navegador"><svg viewBox="0 0 32 32" aria-hidden="true" class="logo-nube"><defs><linearGradient id="nb-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be0ff"/><stop offset="1" stop-color="#8f7bff"/></linearGradient></defs><path class="nb-nube" d="M9.2 25.5h14.3a5.6 5.6 0 0 0 1-11.1 8.3 8.3 0 0 0-15.9-2.1 6.6 6.6 0 0 0 .6 13.2z" fill="url(#nb-g1)"/><path class="nb-mando" d="M12.4 16.3h7.2a2.3 2.3 0 0 1 2.3 2.5l-.3 1.9a1.45 1.45 0 0 1-2.5.8l-1.1-1.1h-4l-1.1 1.1a1.45 1.45 0 0 1-2.5-.8l-.3-1.9a2.3 2.3 0 0 1 2.3-2.5z" fill="#0b1430"/><path d="M13.6 18v2M12.6 19h2" stroke="url(#nb-g1)" stroke-width="1" stroke-linecap="round"/><circle class="nb-luz" cx="18.6" cy="18.4" r=".8" fill="#3ee6a8"/><circle class="nb-luz b" cx="20" cy="19.6" r=".8" fill="#ff6fa3"/></svg><span class="beta-marca" aria-hidden="true">β</span></button>
     <button type="button" class="disquito" id="btn-disquito" hidden aria-label="Música de tus juegos" title="Música de tus juegos">
       <span class="disquito-vinilo" aria-hidden="true"><span class="disquito-tapa"></span></span>
       <span class="mini-gesto" aria-hidden="true"></span>
@@ -192,7 +198,7 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
     <button type="button" class="icono-boton" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
   </header>
   <div id="bienvenida-cuerpo"></div>
-  <footer><button type="button" class="boton" data-empezar>Empezar</button></footer>
+  <footer><button type="button" class="boton fantasma" data-guia>Ver la guía</button><button type="button" class="boton" data-empezar>Empezar</button></footer>
 </dialog>
 
 <dialog id="paleta" aria-label="Buscar juegos y acciones">
@@ -256,6 +262,26 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
   <ul class="fondos-grilla"></ul>
   <p class="fondos-soltar"><button type="button" class="boton" data-fondo-subir>Subir una foto o un video</button> <span>o soltalo acá</span><input type="file" id="fondos-archivo" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/x-matroska,video/quicktime,.mkv,.mov" multiple hidden></p>
   <p class="fondos-workshop"><a class="boton fantasma" href="steam://url/SteamWorkshopPage/431960">Buscar fondos nuevos en el Workshop</a></p>
+</dialog>
+
+<dialog id="fusiones" aria-labelledby="fusiones-titulo">
+  <header class="fus-cabeza">
+    <div class="fondos-fila">
+      <h2 class="fus-titulo" id="fusiones-titulo"><span class="panel-logo"><svg viewBox="0 0 32 32" aria-hidden="true" class="logo-fusion animado"><defs><linearGradient id="fu-g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".55" stop-color="#ffd84a"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient></defs><g class="fu-a"><rect x="3.2" y="7.5" width="14" height="18" rx="3.4" transform="rotate(-11 10.2 16.5)" fill="#7aa2ff" fill-opacity=".16" stroke="#7aa2ff" stroke-width="2"/></g><g class="fu-b"><rect x="14.8" y="7.5" width="14" height="18" rx="3.4" transform="rotate(11 21.8 16.5)" fill="#ff6fa3" fill-opacity=".16" stroke="#ff6fa3" stroke-width="2"/></g><path class="fu-rayo" d="M18.3 6.5 11.6 17.6h4.6l-1.9 8.4 7.3-12h-4.9z" fill="url(#fu-g2)" stroke="#2a1a00" stroke-width=".8" stroke-linejoin="round"/></svg></span>Fusión<span class="beta">Beta</span></h2>
+      <button type="button" class="icono-boton redondo" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+    </div>
+  </header>
+  <div class="fus-cuerpo"></div>
+</dialog>
+
+<dialog id="nube" aria-labelledby="nube-titulo">
+  <header class="fus-cabeza">
+    <div class="fondos-fila">
+      <h2 class="fus-titulo" id="nube-titulo"><span class="panel-logo"><svg viewBox="0 0 32 32" aria-hidden="true" class="logo-nube animado"><defs><linearGradient id="nb-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be0ff"/><stop offset="1" stop-color="#8f7bff"/></linearGradient></defs><path class="nb-nube" d="M9.2 25.5h14.3a5.6 5.6 0 0 0 1-11.1 8.3 8.3 0 0 0-15.9-2.1 6.6 6.6 0 0 0 .6 13.2z" fill="url(#nb-g2)"/><path class="nb-mando" d="M12.4 16.3h7.2a2.3 2.3 0 0 1 2.3 2.5l-.3 1.9a1.45 1.45 0 0 1-2.5.8l-1.1-1.1h-4l-1.1 1.1a1.45 1.45 0 0 1-2.5-.8l-.3-1.9a2.3 2.3 0 0 1 2.3-2.5z" fill="#0b1430"/><path d="M13.6 18v2M12.6 19h2" stroke="url(#nb-g2)" stroke-width="1" stroke-linecap="round"/><circle class="nb-luz" cx="18.6" cy="18.4" r=".8" fill="#3ee6a8"/><circle class="nb-luz b" cx="20" cy="19.6" r=".8" fill="#ff6fa3"/></svg></span>NetGaming<span class="beta">Beta</span></h2>
+      <button type="button" class="icono-boton redondo" data-cerrar aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+    </div>
+  </header>
+  <div class="fus-cuerpo nube-cuerpo"></div>
 </dialog>
 
 <div class="ficha-fondo" id="ficha-fondo" hidden></div>
@@ -368,10 +394,13 @@ if (sessionStorage.introVista || /[?&]instalar=1/.test(location.search)) documen
 <script src="/web/spotify.js"></script>
 <script src="/web/ytmusic.js"></script>
 <script src="/web/fondos.js"></script>
+<script src="/web/fusiones.js"></script>
+<script src="/web/nube.js"></script>
 <script src="/web/encabezado.js"></script>
 <script src="/web/espacio.js"></script>
 <script src="/web/mando.js"></script>
 <script src="/web/bienvenida.js"></script>
+<script src="/web/guia.js"></script>
 <script src="/web/extras.js"></script>
 <script src="/web/app.js"></script>
 <script src="/web/pendientes.js"></script>

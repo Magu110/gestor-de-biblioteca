@@ -194,8 +194,21 @@ def _detectar_xbox_en(base):
             for n, a in aumids_xbox().items():
                 if normalizar(n) == normalizar(e.name):
                     aumid = a
-            res.append({'nombre': e.name, 'carpeta': e.path, 'tienda': 'xbox', 'xbox': aumid})
+            # el paquete (lo que va antes del ! en el AUMID) abre su pagina en la Store; el StoreId de MicrosoftGame.config
+            # sirve para bajar sus imagenes del catalogo de la Store (arte.py), aunque todavia no este en tu historial de Xbox
+            res.append({'nombre': e.name, 'carpeta': e.path, 'tienda': 'xbox', 'xbox': aumid,
+                        'pfn': aumid.split('!')[0] if aumid and '!' in aumid else None,
+                        'store_id': _store_id(os.path.join(e.path, 'Content', 'MicrosoftGame.config'))})
     return res
+
+
+def _store_id(config):
+    try:
+        with open(config, encoding='utf-8', errors='replace') as f:
+            m = re.search(r'<StoreId>\s*([0-9A-Za-z]{12})\s*</StoreId>', f.read(200000))
+        return m.group(1).upper() if m else None
+    except OSError:
+        return None
 
 
 def detectar_gog():
@@ -440,16 +453,31 @@ def detectar(medir_ahora=False):
 
     # 4) la biblioteca de Epic (launcher nuevo): los juegos de tu cuenta, jugados o no, con sus horas (20/12).
     #    Si ya esta (instalado o en el catalogo), solo se le suman las horas y la fecha de Epic.
+    # El mismo juego puede llamarse distinto en cada tienda ("Skyrim" y "The Elder Scrolls V: Skyrim Special Edition"):
+    # se une por "alias" en el catalogo (lista de otros nombres) o, en la Store, por el mismo paquete (pfn). 22/12
+    alias = {clave(a): clave(c['nombre']) for c in cat['juegos'] for a in c.get('alias', []) if clave(a)}
+
+    def ya_esta(nombre, pfn=None):
+        k = clave(nombre)
+        j = juegos.get(k) or juegos.get(alias.get(k))
+        if not j and pfn:
+            j = next((x for x in juegos.values() if (x.get('pfn') or '').lower() == pfn.lower()), None)
+        return j
+
+    def del_catalogo(nombre):
+        k = clave(nombre)
+        return por_nombre.get(k) or por_nombre.get(alias.get(k)) or {}
+
     for e in epic.biblioteca():
         k = clave(e['nombre'])
         if not k or k in ignorar:
             continue
-        j = juegos.get(k)
+        j = ya_esta(e['nombre'])
         if not j:
-            c = por_nombre.get(k) or {}
-            j = _armar(e['nombre'], {**c, 'tienda': 'epic'}, None, hist)
+            c = del_catalogo(e['nombre'])
+            j = _armar(c.get('nombre') or e['nombre'], {**c, 'tienda': 'epic'}, None, hist)
             j.update(solo_biblioteca='epic', en_catalogo=bool(c), epic=e['appname'])
-            juegos[k] = j
+            juegos[clave(j['nombre'])] = j
         if j['tienda'] == 'otra':   # anotado sin tienda: es de Epic
             j['tienda'] = 'epic'
         j['epic'] = j.get('epic') or e['appname']
@@ -460,24 +488,26 @@ def detectar(medir_ahora=False):
         j['arte_epic'] = {p: u for p, u in e['arte'].items() if u}   # arte.py las baja si faltan
 
     # 4b) tu historial de Xbox (OpenXBL, 20/12): lo que jugaste en la app de Xbox / Microsoft Store, instalado o no.
-    #     Xbox no da minutos: solo la ultima vez, si es de Game Pass y la imagen.
+    #     Trae la ultima vez, si es de Game Pass, la imagen y los minutos que anota Xbox (22/12).
     import xboxlive   # aca adentro: xboxlive usa DATOS de este modulo
     for x in xboxlive.leer():
         k = clave(x['nombre'])
         if not k or k in ignorar:
             continue
-        j = juegos.get(k)
+        j = ya_esta(x['nombre'], x['pfn'])
         if not j:
-            c = por_nombre.get(k) or {}
-            j = _armar(x['nombre'], {**c, 'tienda': 'xbox'}, None, hist)
+            c = del_catalogo(x['nombre'])
+            j = _armar(c.get('nombre') or x['nombre'], {**c, 'tienda': 'xbox'}, None, hist)
             j.update(solo_biblioteca='xbox', en_catalogo=bool(c))
-            juegos[k] = j
+            juegos[clave(j['nombre'])] = j
         if j['tienda'] == 'otra':   # anotado sin tienda: es de la Store
             j['tienda'] = 'xbox'
         j['game_pass'] = x['game_pass']
         j['pfn'] = j.get('pfn') or x['pfn'] or None   # Instalar abre su pagina en la Store
         if x['ultima_vez'] > (j['ultima_vez'] or 0):
             j['ultima_vez'], j['origen_fecha'] = x['ultima_vez'], 'xbox'
+        if (x.get('minutos') or 0) > (j['minutos'] or 0):
+            j['minutos'], j['origen_horas'] = x['minutos'], 'xbox'
         if x['imagen'] and not j.get('arte_epic'):
             j['arte_epic'] = {'portada': x['imagen'] + '?w=600&h=900'}   # arte.py la baja si falta (mismo camino que Epic)
 
@@ -738,7 +768,8 @@ def _armar(nombre, c, inst, hist):
         if elegido and os.path.isfile(elegido):
             arte[parte] = elegido
     # el nombre de paquete de Microsoft Store, si sus partidas estan en Packages: sirve para abrir su pagina en la Store
-    pfn = next((m.group(1) for p in c.get('partidas', []) for m in [re.search(r'Packages[\\/]([^\\/]+_[a-z0-9]{13})', p)] if m), None)
+    pfn = next((m.group(1) for p in c.get('partidas', []) for m in [re.search(r'Packages[\\/]([^\\/]+_[a-z0-9]{13})', p)] if m), None) \
+        or (inst or {}).get('pfn') or (c['xbox'].split('!')[0] if '!' in (c.get('xbox') or '') else None)
     return {
         'id': normalizar(nombre) or re.sub(r'\W', '', nombre),
         'nombre': nombre,
@@ -766,6 +797,8 @@ def _armar(nombre, c, inst, hist):
         'en_catalogo': bool(c),
         'arte_id': str(c.get('arte') or appid or '') or None,   # numero de Steam para instalar o ver en la tienda
         'pfn': pfn,
+        'store_id': (inst or {}).get('store_id'),
+        'nexus': c.get('nexus'),   # su juego en Nexus Mods, si el nombre no alcanza para encontrarlo (nexus.py)   # Microsoft Store: para bajar su portada (arte.py)
         # Steam: falta actualizar (pendiente), se esta bajando (bajando) o quedo a medias (pausada)
         'actualizar': _estado_actualizacion((inst or {}).get('estado_steam', 0)),
         # soloEnLinea en el catalogo manda; si no esta, detectar() lo deduce de las categorias de Steam

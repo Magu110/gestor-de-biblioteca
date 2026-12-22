@@ -521,19 +521,35 @@ main { padding: 0 clamp(16px, 4vw, 48px) 80px; }
 /* avisos (toasts) */
 .avisos { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .aviso {
-  pointer-events: auto; display: flex; align-items: center; gap: 14px;
-  padding: 10px 12px 10px 18px; border-radius: 12px; max-width: min(640px, calc(100vw - 32px));
-  background: var(--texto); color: var(--noche); font-weight: 500;
-  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .7);
+  --ac: var(--acento);
+  position: relative; overflow: hidden;
+  pointer-events: auto; display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px 12px 12px; border-radius: 14px; max-width: min(640px, calc(100vw - 32px));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 14%, rgba(16, 24, 50, .94)), rgba(12, 18, 40, .94) 60%);
+  color: var(--texto); font-weight: 500; line-height: 1.4;
+  border: 1px solid color-mix(in srgb, var(--ac) 35%, rgba(255, 255, 255, .08));
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .75), 0 0 0 1px rgba(0, 0, 0, .25);
   animation: aviso-entra .45s var(--ease) both;
 }
+.aviso::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--ac); opacity: .7;
+  transform-origin: left; animation: aviso-tiempo var(--dura, 4500ms) linear both; }
+@keyframes aviso-tiempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.aviso-ico { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: color-mix(in srgb, var(--ac) 20%, transparent); color: var(--ac); }
+.aviso-ico svg { width: 16px; height: 16px; }
+.aviso.ok .aviso-ico svg { animation: aviso-tilde .5s .15s var(--ease) both; }
+@keyframes aviso-tilde { from { transform: scale(.3) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.aviso.curso { --ac: var(--violeta, #a78bfa); }
+html.claro .aviso { background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 12%, #fff), #fff 60%); color: var(--noche); }
+@media (prefers-reduced-motion: reduce) { .aviso, .aviso::after, .aviso-ico svg { animation: none !important; } }
 @keyframes aviso-entra {
   0% { opacity: 0; transform: translateY(18px) scale(.9); }
   60% { opacity: 1; transform: translateY(-3px) scale(1.03); }
   100% { transform: none; }
 }
-.aviso.error { background: var(--rojo); color: #2b0710; }
-.aviso button { border: 0; background: rgba(13, 22, 48, .12); color: inherit; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.aviso.error { --ac: var(--rojo); }
+.aviso button { flex: none; border: 0; background: color-mix(in srgb, var(--ac) 22%, transparent); color: var(--texto); font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.aviso button:hover { background: color-mix(in srgb, var(--ac) 34%, transparent); }
 .aviso.saliendo { animation: fundido .25s reverse both; }
 
 .vacio { color: var(--tenue); padding: 40px 0; text-align: center; }
@@ -2783,3 +2799,300 @@ html.claro .tapa-tienda[data-tienda=ea] { color: #b02a2a; }
 .orden-propio .filtro-sub > .chip[aria-expanded=true] svg { transform: rotate(180deg); }
 .orden-menu { left: auto; right: 0; }
 .guia-nota { margin: 0; color: var(--tenue); font-size: 12.5px; }
+/* 22/12: jugando ahora. El boton dice "Abriendo…" y despues "Jugando" (barritas que suben y bajan y un halo que respira),
+   la portada grande muestra un punto vivo y la barra de arriba, una pastilla con el juego abierto. Todo con transform/opacity. */
+.boton[data-jugar].abriendo { background: color-mix(in srgb, var(--acento) 55%, var(--noche-2)); cursor: progress; }
+.bj-girando { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: bj-girar .8s linear infinite; }
+@keyframes bj-girar { to { transform: rotate(1turn); } }
+.boton[data-jugar].jugando { position: relative; isolation: isolate; background: linear-gradient(135deg, var(--acento), var(--acento-claro)); padding-left: 20px; }
+.boton[data-jugar].jugando::before { content: ""; position: absolute; inset: -5px; z-index: -1; border-radius: inherit; border: 2px solid var(--acento); opacity: 0; animation: bj-halo 2.4s var(--ease) infinite; pointer-events: none; }
+@keyframes bj-halo { 0% { opacity: .75; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.12); } }
+.bj-barras { display: inline-flex; align-items: flex-end; gap: 3px; width: 20px; height: 18px; margin-right: 2px; }
+.bj-barras i { flex: 1; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: bj-barra 1s ease-in-out infinite; }
+.bj-barras i:nth-child(2) { animation-delay: -.45s; animation-duration: .8s; }
+.bj-barras i:nth-child(3) { animation-delay: -.2s; animation-duration: 1.15s; }
+@keyframes bj-barra { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.motivo-vivo { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--acento); vertical-align: 1px;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 70%, transparent); animation: vivo 1.8s ease-out infinite; }
+@keyframes vivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+.jugando-ahora { display: inline-flex; align-items: center; gap: 9px; height: 40px; max-width: 250px; padding: 0 14px 0 4px; border-radius: 999px; flex: 0 1 auto; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--acento) 55%, var(--linea)); background: color-mix(in srgb, var(--acento) 13%, var(--noche-2)); color: var(--texto); cursor: pointer;
+  font: inherit; text-align: left; app-region: no-drag; animation: ja-entra .5s var(--ease) both; transition: border-color .2s var(--ease), transform .15s var(--ease); }
+.jugando-ahora[hidden] { display: none; }
+.jugando-ahora:hover { border-color: var(--acento); transform: translateY(-1px); }
+@keyframes ja-entra { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+.ja-tapa { position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%; overflow: visible; background: var(--noche); }
+.ja-tapa img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.ja-vivo { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--acento); border: 2px solid var(--noche-2); animation: vivo 1.8s ease-out infinite; }
+.ja-texto { display: grid; min-width: 0; line-height: 1.15; }
+.ja-texto small { color: var(--acento); font: 700 11px var(--f-texto); letter-spacing: .02em; }
+.ja-texto b { font: 600 13.5px var(--f-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ja-mas { color: var(--tenue); font-size: 12px; }
+@media (max-width: 1150px) { .jugando-ahora { padding-right: 4px; } .ja-texto, .ja-mas { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bj-girando, .bj-barras i, .boton[data-jugar].jugando::before, .motivo-vivo, .ja-vivo, .jugando-ahora { animation: none; }
+  .bj-barras i { transform: scaleY(.7); }
+}
+/* 22/12: en la Historia, cada año sin Steam Replay ofrece abrirlo en Steam */
+.num-replay { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 14px 0 0; padding: 10px 14px; border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, #8fd8ff 45%, var(--linea)); background: color-mix(in srgb, #8fd8ff 6%, var(--noche-2)); color: var(--texto); font-size: 14px; }
+.num-replay small { flex-basis: 100%; color: var(--tenue); font-size: 12.5px; }
+/* 22/12: repetir el tema (al lado de Al azar). Prendido como el azar; "una vez más" lleva un 1 chiquito */
+.modo-repetir { position: relative; }
+.modo-repetir[aria-pressed=true] { color: var(--violeta); background: rgba(167, 139, 250, .16); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .5); }
+.modo-repetir .rep-uno { display: none; position: absolute; right: 3px; top: 2px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 7px; background: var(--violeta); color: var(--noche);
+  font: 800 9.5px/13px var(--f-texto); text-align: center; }
+.modo-repetir[data-modo="1"] .rep-uno { display: block; animation: brillar .5s var(--ease) both; }
+.modo-repetir[data-modo="2"] svg { animation: rep-vuelta .6s var(--ease); }
+@keyframes rep-vuelta { from { transform: rotate(-180deg); } }
+@media (prefers-reduced-motion: reduce) { .modo-repetir .rep-uno, .modo-repetir svg { animation: none !important; } }
+
+/* 22/12: Fusiones. Panel al costado como Imágenes, con el rayito en amarillo eléctrico */
+#fusiones { --fc: #ffd84a; position: fixed; inset: 0 0 0 auto; margin: 0; width: min(980px, 100vw); height: 100vh; max-height: none; max-width: none; border: 0; border-radius: 0;
+  padding: 0; background: var(--noche); color: var(--texto); overflow: auto; box-shadow: -30px 0 60px -20px rgba(0, 0, 0, .7); }
+#fusiones::backdrop { background: rgba(5, 9, 22, .6); }
+#fusiones[open] { animation: deslizar .38s var(--ease) both; }
+html.tauri #fusiones { top: var(--tauri-alto, 50px); height: calc(100vh - var(--tauri-alto, 50px)); }
+html.claro #fusiones { --fc: #d99a00; }
+#fusiones .fus-cabeza { position: sticky; top: 0; z-index: 2; display: grid; gap: 6px; padding: 22px 28px 4px; background: var(--noche); border-bottom: 1px solid var(--linea); }
+#fusiones .fondos-fila { display: flex; align-items: center; gap: 12px; }
+.fus-titulo { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; margin: 0; font: 800 clamp(30px, 3.4vw, 42px) var(--f-titulo); letter-spacing: -.01em; }
+@keyframes fus-chispa { 0%, 86%, 100% { opacity: 1; } 89% { opacity: .35; } 92% { opacity: 1; } 95% { opacity: .55; } }
+.fus-cuerpo { display: grid; gap: 16px; padding: 18px 28px 40px; }
+.fus-cuerpo > .ayuda { margin: 0; color: var(--tenue); }
+.fus-grupo { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 -4px; font: 700 15px var(--f-titulo); text-transform: uppercase; letter-spacing: .06em; color: var(--tenue); }
+.fus-grupo small { font: 600 12px var(--f-texto); padding: 1px 8px; border-radius: 99px; background: var(--noche-2); }
+.fus-tarjeta { display: grid; grid-template-columns: 230px 1fr; gap: 22px; padding: 18px; border: 1px solid var(--linea); border-radius: 18px; background: var(--noche-2); }
+.fus-tarjeta[data-estado="lista"] { border-color: color-mix(in srgb, var(--fc) 55%, var(--linea)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fc) 20%, transparent), 0 18px 40px -26px color-mix(in srgb, var(--fc) 60%, transparent); }
+.fus-tarjeta[data-estado="otra"], .fus-tarjeta[data-estado="sin-juego"] { opacity: .72; }
+.fus-tarjeta[data-estado="otra"] .fus-pareja { filter: grayscale(.85); }
+.fus-pareja { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-self: start; }
+.fus-pareja figure { margin: 0; display: grid; gap: 6px; }
+.fus-pareja .tapa-img { aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--noche-3, #1a2a52); }
+.fus-pareja .tapa-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fus-pareja figcaption { text-align: center; font-size: 11.5px; color: var(--tenue); text-transform: uppercase; letter-spacing: .08em; }
+.fus-chispa { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #1b1300; background: var(--fc); box-shadow: 0 0 0 4px var(--noche-2), 0 0 18px color-mix(in srgb, var(--fc) 80%, transparent); }
+.fus-pareja .fus-chispa { position: absolute; left: 50%; top: calc(50% - 12px); transform: translate(-50%, -50%); }
+.fus-chispa svg { width: 22px; height: 22px; }
+.fus-info { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.fus-info h3 { margin: 0; font: 800 21px var(--f-titulo); line-height: 1.2; }
+.fus-info p { margin: 0; line-height: 1.5; }
+.fus-estado { justify-self: start; padding: 3px 10px; border-radius: 99px; font: 700 12px var(--f-texto); background: color-mix(in srgb, var(--tenue) 18%, transparent); color: var(--tenue); }
+.fus-tarjeta[data-estado="lista"] .fus-estado { background: var(--fc); color: #1b1300; }
+.fus-tarjeta[data-estado="falta"] .fus-estado { background: color-mix(in srgb, var(--fc) 20%, transparent); color: var(--fc); }
+.fus-nivel { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--tenue); cursor: help; }
+.fus-barras { display: inline-flex; gap: 3px; }
+.fus-barras i { width: 16px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--tenue) 25%, transparent); }
+.fus-barras i.si { background: var(--fc); }
+.fus-pasos { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 6px; }
+.fus-pasos li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.fus-pasos li i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.6px solid var(--linea); font: 700 12px var(--f-texto); font-style: normal; color: var(--tenue); }
+.fus-pasos li.ok i { border-color: var(--acento); background: var(--acento); color: var(--noche); }
+.fus-pasos li.ok i svg { width: 13px; height: 13px; }
+.fus-pasos li.falta i { border-color: var(--fc); }
+.fus-pasos li.ok span { color: var(--tenue); }
+.fus-pasos li small { color: var(--tenue); }
+.fus-pasos .enlace { margin-left: auto; }
+.fus-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.fus-video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+.fus-nexus:not([hidden]) { display: grid; gap: 8px; }
+.nexus-lista, .modrinth-lista.nexus { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nexus-img { flex: none; width: 92px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--noche); }
+.nexus-img img { width: 100%; height: 100%; object-fit: cover; }
+.nexus-tarjeta { align-items: center; }
+.fus-fuente { text-align: center; }
+.fus-motor { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--linea); border-radius: 18px; background: var(--noche-2); }
+.fus-motor header { display: flex; align-items: baseline; gap: 10px; }
+.fus-motor h3 { margin: 0; font: 800 19px var(--f-titulo); }
+.fus-motor header small { color: var(--tenue); }
+.fus-motor > p { margin: 0; line-height: 1.5; color: var(--tenue); }
+.fus-motor-juegos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+.fus-motor-juegos button { all: unset; box-sizing: border-box; display: grid; gap: 4px; width: 100%; cursor: pointer; }
+.fus-motor-juegos .tapa-img { aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; transition: transform .2s var(--ease); }
+.fus-motor-juegos .tapa-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fus-motor-juegos button:hover .tapa-img, .fus-motor-juegos button:focus-visible .tapa-img { transform: translateY(-3px); }
+.fus-motor-juegos button:focus-visible { outline: 2px solid var(--fc); outline-offset: 3px; border-radius: 10px; }
+.fus-motor-juegos b { font-size: 13px; line-height: 1.25; }
+.fus-motor-juegos small { font-size: 11.5px; color: var(--tenue); }
+.fus-motor-juegos li.gris { filter: grayscale(1); opacity: .55; }
+@media (max-width: 760px) { .fus-tarjeta { grid-template-columns: 1fr; } .fus-pareja { max-width: 260px; } .fus-tabs { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .fus-titulo-rayo svg { animation: none; } #fusiones[open] { animation: none; } }
+.mr-tarjeta.nexus-tarjeta { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.nexus-tarjeta .nexus-img { width: 112px; }
+.nexus-tarjeta .mr-info { display: grid; gap: 3px; min-width: 0; }
+.mr-tarjeta.nexus-tarjeta { grid-template-rows: auto; }
+.mr-tarjeta.nexus-tarjeta .boton { grid-column: 3; justify-self: end; }
+/* 22/12: la tienda de Nexus en la pestaña Mods */
+.nexus-tienda .modrinth-cabeza[disabled] { cursor: default; opacity: .7; }
+.nexus-motor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13.5px; color: var(--tenue); }
+.nexus-motor > span:first-child { margin-right: 6px; }
+.nexus-motor b { color: var(--texto); }
+.nexus-aviso { flex-basis: 100%; color: #ffb35c; }
+.nexus-tienda .nexus-lista { margin-top: 12px; }
+
+/* 22/12: juegos en el navegador (la nube con el joystick), celeste */
+#nube { --fc: #6cc9ff; position: fixed; inset: 0 0 0 auto; margin: 0; width: min(980px, 100vw); height: 100vh; max-height: none; max-width: none; border: 0; border-radius: 0;
+  padding: 0; background: var(--noche); color: var(--texto); overflow: auto; box-shadow: -30px 0 60px -20px rgba(0, 0, 0, .7); }
+#nube::backdrop { background: rgba(5, 9, 22, .6); }
+#nube[open] { animation: deslizar .38s var(--ease) both; }
+html.tauri #nube { top: var(--tauri-alto, 50px); height: calc(100vh - var(--tauri-alto, 50px)); }
+html.claro #nube { --fc: #1f8fd6; }
+#nube .fondos-fila { display: flex; align-items: center; gap: 12px; }
+#nube .fus-cabeza { padding-bottom: 16px; }
+.nube-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.nube-tarjeta { display: grid; grid-template-rows: auto 1fr auto auto; gap: 8px; padding: 16px; border: 1px solid var(--linea); border-radius: 16px; background: var(--noche-2);
+  transition: border-color .2s var(--ease), transform .2s var(--ease); }
+.nube-tarjeta:hover { border-color: color-mix(in srgb, var(--fc) 55%, var(--linea)); transform: translateY(-2px); }
+.nube-tarjeta header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nube-tarjeta h3 { flex: 1 1 100%; margin: 0 0 2px; font: 800 17px var(--f-titulo); }
+.nube-tarjeta p { margin: 0; line-height: 1.45; font-size: 14px; color: var(--tenue); }
+.nube-sello { padding: 2px 9px; border-radius: 99px; font: 700 11.5px var(--f-texto); background: color-mix(in srgb, var(--fc) 18%, transparent); color: var(--fc); cursor: help; }
+.nube-sello.multi { background: color-mix(in srgb, var(--acento) 16%, transparent); color: var(--acento); }
+.nube-tarjeta[data-tipo="fan"] .nube-sello:first-of-type { background: color-mix(in srgb, #ffb35c 18%, transparent); color: #ffb35c; }
+.nube-tuyos { color: var(--texto) !important; }
+.nube-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.nube-pie small { color: var(--tenue); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ficha-nube { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13px; color: var(--tenue); }
+.ficha-nube .nube-ico { width: 18px; height: 18px; color: #6cc9ff; }
+#nube .fus-cabeza { position: sticky; top: 0; z-index: 2; display: grid; gap: 6px; padding: 22px 28px 16px; background: var(--noche); border-bottom: 1px solid var(--linea); }
+.nube-tarjeta { min-width: 0; }
+.nube-pie { flex-wrap: wrap; }
+.nube-pie .boton { flex: none; }
+
+/* 22/12: logos de Fusión y NetGaming. En la barra van sueltos, sin el círculo; en el título del panel, animados */
+.barra-logo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+.barra-logo svg { width: 31px; height: 31px; overflow: visible; transition: transform .25s var(--ease), filter .25s var(--ease); filter: saturate(.8) brightness(.92); }
+.barra-logo:hover svg, .barra-logo:focus-visible svg { transform: translateY(-1px) scale(1.06); filter: saturate(1.1) brightness(1.08); }
+.barra-logo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.logo-fusion g, .logo-fusion path, .logo-nube path, .logo-nube circle { transform-box: fill-box; transform-origin: center; }
+.logo-fusion .fu-a, .logo-fusion .fu-b, .logo-fusion .fu-rayo { transition: transform .3s var(--ease); }
+#btn-fusiones:hover .fu-a { transform: translateX(1.6px) rotate(4deg); }
+#btn-fusiones:hover .fu-b { transform: translateX(-1.6px) rotate(-4deg); }
+#btn-fusiones:hover .fu-rayo { animation: fu-destello .55s var(--ease); }
+#btn-fusiones:hover svg { filter: drop-shadow(0 0 6px rgba(255, 216, 74, .55)); }
+#btn-nube:hover .nb-mando { animation: nb-mando .5s var(--ease); }
+#btn-nube:hover .nb-luz { animation: nb-luz .5s steps(2) 2; }
+#btn-nube:hover svg { filter: drop-shadow(0 0 6px rgba(139, 224, 255, .5)); }
+@keyframes fu-destello { 0% { transform: scale(1); } 40% { transform: scale(1.28); filter: brightness(1.5); } 100% { transform: scale(1); } }
+@keyframes nb-mando { 30% { transform: rotate(-9deg); } 65% { transform: rotate(7deg); } }
+@keyframes nb-luz { 50% { opacity: .2; } }
+
+.panel-logo { flex: none; display: grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 28%; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--fc) 22%, transparent), transparent 70%); }
+.panel-logo svg { width: 92%; height: 92%; overflow: visible; }
+/* Fusión: las dos tapas se acercan, se tocan, salta la chispa y vuelven */
+.logo-fusion.animado .fu-a { animation: fu-a 3.6s var(--ease) infinite; }
+.logo-fusion.animado .fu-b { animation: fu-b 3.6s var(--ease) infinite; }
+.logo-fusion.animado .fu-rayo { animation: fu-rayo 3.6s var(--ease) infinite; filter: drop-shadow(0 0 3px rgba(255, 216, 74, .8)); }
+@keyframes fu-a { 0%, 100% { transform: translateX(-2.2px) rotate(-5deg); } 35%, 55% { transform: translateX(1.4px) rotate(3deg); } }
+@keyframes fu-b { 0%, 100% { transform: translateX(2.2px) rotate(5deg); } 35%, 55% { transform: translateX(-1.4px) rotate(-3deg); } }
+@keyframes fu-rayo { 0%, 28% { transform: scale(.55); opacity: .35; } 38% { transform: scale(1.3); opacity: 1; } 44% { transform: scale(.95); } 48% { opacity: .6; } 52%, 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(.55); opacity: .35; } }
+/* NetGaming: la nube flota y el mando parpadea */
+.logo-nube.animado .nb-nube { animation: nb-flota 4s ease-in-out infinite; }
+.logo-nube.animado .nb-mando, .logo-nube.animado .nb-mando ~ * { animation: nb-flota 4s ease-in-out infinite .15s; }
+.logo-nube.animado .nb-luz { animation: nb-flota 4s ease-in-out infinite .15s, nb-luz 1.6s steps(2) infinite; }
+.logo-nube.animado .nb-luz.b { animation-delay: .15s, .8s; }
+@keyframes nb-flota { 50% { transform: translateY(-1.4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .logo-fusion.animado *, .logo-nube.animado *, .barra-logo:hover * { animation: none !important; }
+}
+
+/* el desplegable de motores, al pie de Fusión: solo informativo */
+.fus-motores { border: 1px solid var(--linea); border-radius: 16px; background: var(--noche-2); margin-top: 10px; }
+.fus-motores > summary { display: flex; align-items: center; gap: 14px; padding: 16px 18px; cursor: pointer; list-style: none; }
+.fus-motores > summary::-webkit-details-marker { display: none; }
+.fus-motores > summary > span { flex: 1; display: grid; gap: 3px; }
+.fus-motores > summary b { font: 700 16px var(--f-titulo); }
+.fus-motores > summary small { color: var(--tenue); font-size: 13px; line-height: 1.4; }
+.fus-flecha { width: 10px; height: 10px; border-right: 2px solid var(--tenue); border-bottom: 2px solid var(--tenue); transform: rotate(45deg); transition: transform .25s var(--ease); margin-right: 4px; }
+.fus-motores[open] .fus-flecha { transform: rotate(-135deg); }
+.fus-motores > summary:hover b { color: var(--fc); }
+.fus-motores[open] { padding-bottom: 6px; }
+.fus-motores .fus-motor { margin: 0 12px 10px; }
+
+/* NetGaming: tarjetas con ilustración arriba */
+#nube .fus-cabeza { background: linear-gradient(180deg, color-mix(in srgb, var(--fc) 7%, var(--noche)), var(--noche)); }
+.nube-grilla { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.nube-tarjeta { grid-template-rows: auto 1fr auto; gap: 0; padding: 0; overflow: hidden; border-radius: 18px;
+  transition: border-color .25s var(--ease), transform .25s var(--ease), box-shadow .25s var(--ease); }
+.nube-tarjeta:hover { transform: translateY(-3px); box-shadow: 0 22px 40px -24px color-mix(in srgb, var(--fc) 55%, transparent); }
+.nube-img { position: relative; aspect-ratio: 1.91 / 1; overflow: hidden; background: var(--noche-3); }
+.nube-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease), filter .3s var(--ease); filter: saturate(.92); }
+.nube-tarjeta:hover .nube-img img { transform: scale(1.05); filter: saturate(1.1); }
+.nube-img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--noche-2) 85%, transparent)); pointer-events: none; }
+.nube-relleno { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 12px; text-align: center;
+  background: radial-gradient(120% 90% at 20% 10%, hsl(var(--h) 70% 38%), transparent 60%), radial-gradient(120% 100% at 90% 100%, hsl(calc(var(--h) + 60) 70% 30%), transparent 60%), #0c1226; }
+.nube-relleno .nube-ico { width: 46px; height: 46px; color: hsl(var(--h) 90% 80%); filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .45)); }
+.nube-relleno b { font: 800 19px var(--f-titulo); color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
+.nube-img:not(.sin) .nube-relleno { visibility: hidden; }
+.nube-sellos { position: absolute; top: 10px; left: 10px; z-index: 1; display: flex; gap: 6px; }
+.nube-sellos .nube-sello { backdrop-filter: blur(8px); background: rgba(8, 12, 28, .72); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 45%, transparent); }
+.nube-sellos .nube-sello.multi { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acento) 50%, transparent); }
+.nube-tarjeta[data-tipo="fan"] .nube-sellos .nube-sello:first-child { color: #ffb35c; box-shadow: inset 0 0 0 1px rgba(255, 179, 92, .5); background: rgba(8, 12, 28, .72); }
+.nube-texto { display: grid; align-content: start; gap: 6px; padding: 12px 16px 4px; }
+.nube-texto h3 { margin: 0; font: 800 17px var(--f-titulo); }
+.nube-pie { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 10px 12px 12px 16px; margin: 0; }
+.nube-pie small { flex: 1; min-width: 0; }
+.nube-afuera { width: 38px; height: 38px; flex: none; border-radius: var(--r-chico); color: var(--tenue); box-shadow: inset 0 0 0 1px var(--linea); }
+.nube-afuera:hover { color: var(--fc); box-shadow: inset 0 0 0 1px var(--fc); }
+.nube-afuera svg { width: 17px; height: 17px; }
+.ficha-nube .nube-ico { width: 20px; height: 20px; color: #8be0ff; }
+@media (prefers-reduced-motion: reduce) { .nube-tarjeta, .nube-img img { transition: none; } .nube-tarjeta:hover { transform: none; } }
+
+/* Fusión y NetGaming todavía son beta */
+.beta { align-self: center; margin-left: 4px; padding: 3px 9px 2px; border-radius: 99px; font: 800 11px var(--f-texto); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--fc, var(--acento)); background: color-mix(in srgb, var(--fc, var(--acento)) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc, var(--acento)) 40%, transparent); }
+.barra-logo { position: relative; }
+.beta-marca { position: absolute; right: 1px; bottom: 2px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  font: 800 9px/1 var(--f-texto); color: var(--noche); background: #c9d3f2; box-shadow: 0 0 0 2px var(--noche); pointer-events: none; }
+
+/* ---------- la guia (22/12): foco sobre una cosa por vez y un globito ---------- */
+#guia { position: fixed; inset: 0; z-index: 90; animation: fundido .3s var(--ease) both; }
+#guia.saliendo { animation: fundido .26s reverse both; }
+.guia-foco { position: fixed; pointer-events: none; border-radius: 16px;
+  box-shadow: 0 0 0 200vmax rgba(4, 8, 20, .76), 0 0 0 2px color-mix(in srgb, var(--acento) 80%, transparent), 0 0 28px 4px color-mix(in srgb, var(--acento) 35%, transparent);
+  transition: left .45s var(--ease), top .45s var(--ease), width .45s var(--ease), height .45s var(--ease), border-radius .45s var(--ease); }
+.guia-foco::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--acento); opacity: 0; animation: guia-pulso 2s var(--ease) infinite; }
+@keyframes guia-pulso { 0% { opacity: .7; transform: scale(.98); } 100% { opacity: 0; transform: scale(1.08); } }
+.guia-globo { position: fixed; width: min(380px, calc(100vw - 24px)); padding: 16px 18px 14px; border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 12%, #121b38), #0e1630 70%); color: var(--texto);
+  border: 1px solid color-mix(in srgb, var(--acento) 35%, rgba(255, 255, 255, .08)); box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .8);
+  transition: left .45s var(--ease), top .45s var(--ease); outline: none; }
+.guia-globo.entra { animation: guia-entra .4s var(--ease) both; }
+@keyframes guia-entra { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
+.guia-globo::before { content: ''; position: absolute; left: calc(var(--flecha, 50%) - 7px); width: 14px; height: 14px; background: inherit; border: inherit; transform: rotate(45deg); }
+.guia-globo[data-lado="abajo"]::before { top: -8px; border-right: 0; border-bottom: 0; }
+.guia-globo[data-lado="arriba"]::before { bottom: -8px; border-left: 0; border-top: 0; background: #0e1630; }
+.guia-cuenta { margin: 0 0 2px; font: 700 11.5px var(--f-texto); letter-spacing: .08em; text-transform: uppercase; color: var(--acento); }
+.guia-globo h3 { margin: 0 0 6px; font: 800 19px var(--f-titulo); }
+.guia-texto { margin: 0; line-height: 1.5; color: var(--tenue); font-size: 14.5px; }
+.guia-texto b { color: var(--texto); }
+.guia-texto kbd { font-size: 11.5px; }
+.guia-pie { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.guia-puntos { flex: 1; display: flex; gap: 5px; }
+.guia-puntos i { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .2); transition: width .3s var(--ease), background .3s; }
+.guia-puntos i.si { width: 18px; background: var(--acento); }
+.guia-pie [data-guia-saltar] { color: var(--tenue); }
+.guia-pie .boton[disabled] { opacity: .35; cursor: default; }
+/* las pistas de una sola vez */
+.pista { position: fixed; z-index: 80; display: grid; gap: 4px; width: min(340px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 14%, #121b38), #0e1630 70%); color: var(--texto); font-size: 13.5px; line-height: 1.45;
+  border: 1px solid color-mix(in srgb, var(--acento) 40%, transparent); box-shadow: 0 18px 44px -16px rgba(0, 0, 0, .8); animation: guia-entra .4s var(--ease) both; }
+.pista b { font: 800 14.5px var(--f-titulo); }
+.pista span { color: var(--tenue); }
+.pista .boton { justify-self: end; margin-top: 4px; }
+.pista.saliendo { animation: fundido .3s reverse both; }
+#bienvenida footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { #guia, .guia-globo, .guia-foco, .guia-foco::after, .pista { animation: none !important; transition: none !important; } }
+
+/* 22/12: buscador mas corto (no compite con el titulo); sin la palabra "Buscar" (alcanza la lupa) y el atajo apenas insinuado */
+.buscador { flex: 0 1 112px; height: 38px; gap: 8px; }
+.buscador:focus-within { flex-basis: 250px; }
+.buscador > svg { flex: none; width: 17px; height: 17px; }
+.buscador-atajo { flex: none; font: 600 10.5px var(--f-texto); letter-spacing: .04em; color: var(--tenue); opacity: .45;
+  padding: 2px 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tenue) 22%, transparent); pointer-events: none;
+  transition: opacity .2s var(--ease); white-space: nowrap; }
+.buscador:hover .buscador-atajo { opacity: .7; }
+.buscador:focus-within .buscador-atajo, .buscador input:not(:placeholder-shown) ~ .buscador-atajo { opacity: 0; width: 0; padding: 0; border: 0; overflow: hidden; }
+.buscador { min-width: 0; }
+.buscador input { width: 0; }

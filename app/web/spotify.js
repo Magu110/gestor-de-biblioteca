@@ -84,7 +84,14 @@ document.addEventListener('click', async ev => {
 const spDiscos = new Map();
 try { for (const d of JSON.parse(localStorage.spDiscos || '[]')) spDiscos.set(d.id, d); } catch { }
 function guardarSP() { localStorage.spDiscos = JSON.stringify([...spDiscos.values()].slice(-6)); }
-function spTapa(id) { const x = spDiscos.get(id), t = x?.formatos.SP[rep.disco === id ? rep.i : (x.actual || 0)]; return t?.img || x?.img || ''; }
+// la tapa: la del tema; si no trae, la del album que Spotify dice que esta sonando (sp.img, si es de este mismo tema);
+// despues la de la lista. Asi el disquito, el disco flotante y la ficha de musica muestran lo mismo
+function spTapa(id) {
+  const x = spDiscos.get(id), t = x?.formatos.SP[rep.disco === id ? rep.i : (x.actual || 0)];
+  if (t?.img) return t.img;
+  if (rep.disco === id && sp.img && t?.uri && sp.imgUris?.includes(t.uri)) return sp.img;
+  return x?.img || (rep.disco === id && sp.img) || '';
+}
 const sp = { player: null, listo: false, device: null, falla: '', pausado: true, pos: 0, dur: 0, t0: 0, emitido: '', reloj: 0, uri: '', pedido: null, turno: 0 };
 const spPuede = () => !!(spo.estado?.reproducir && !sp.falla);
 const spPos = () => sp.pos + (sp.pausado ? 0 : performance.now() - sp.t0);
@@ -175,7 +182,17 @@ async function spPedir(t) {
     if (r.status === 404) return spReconectar(t, desde);   // Spotify perdio este reproductor (p. ej. al abrir un link de Steam): se vuelve a conectar y sigue
     if (!r.ok && r.status !== 204) throw new Error((await r.json().catch(() => ({})))?.error?.message || 'Spotify no quiso reproducirlo.');
     sp.player.activateElement?.();
+    if (sp.repetirPuesto === undefined || !!rep.repetir !== sp.repetirPuesto) spRepetir(!!rep.repetir);   // que Spotify repita (o no) igual que Save Room
   } catch (e) { fallo(e); }
+}
+// repetir (22/12): el "repetir tema" de Spotify. Sin esto, al terminar pasaria solo al siguiente de la cola.
+async function spRepetir(si) {
+  if (!sp.device) return;
+  sp.repetirPuesto = si;
+  try {
+    await fetch(`https://api.spotify.com/v1/me/player/repeat?state=${si ? 'track' : 'off'}&device_id=${encodeURIComponent(sp.device)}`, {
+      method: 'PUT', headers: { Authorization: 'Bearer ' + await spToken() } });
+  } catch { }
 }
 function spEstado(s) {
   if (!s) return;
@@ -183,6 +200,12 @@ function spEstado(s) {
   if (!s.paused) callarNativo();
   const actual = s.track_window?.current_track;
   const uriAhora = actual?.linked_from?.uri || actual?.uri;
+  const imgs = actual?.album?.images || [];
+  if (imgs.length) {
+    const nueva = [...imgs].sort((a, b) => (b.width || 0) - (a.width || 0))[0].url;
+    sp.imgUris = [actual.uri, actual.linked_from?.uri].filter(Boolean);
+    if (nueva !== sp.img) { sp.img = nueva; if (typeof refrescarTapas === 'function') refrescarTapas(); }
+  }
   if (uriAhora && uriAhora !== sp.uri && actual.uri !== sp.uri) {
     const temas = discoPorId(rep.disco)?.formatos.SP || [];
     let k = (sp.cola || []).find(j => temas[j]?.uri === uriAhora || temas[j]?.uri === actual.uri);
@@ -190,6 +213,8 @@ function spEstado(s) {
     if (k >= 0) { sp.interno = true; sp.cola = (sp.cola || []).filter(j => j !== k); tocar(rep.disco, 'SP', k); }
   }
   const antesPos = spPos();
+  // "una vez más": Spotify volvio a empezar el mismo tema (estaba cerca del final y ahora esta al principio): se apaga
+  if (rep.repetir === 1 && !s.paused && sp.dur && antesPos > sp.dur - 6000 && s.position < 4000) ponerRepetir(0);
   sp.pausado = s.paused; sp.pos = s.position; sp.t0 = performance.now(); if (s.duration) sp.dur = s.duration;
   if (!s.paused) {
     sp.yaSono = true;

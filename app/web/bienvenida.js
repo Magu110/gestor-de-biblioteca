@@ -64,7 +64,12 @@ async function abrirBienvenida(completa = false) {
         <button type="button" class="boton fantasma chico" data-datos-importar>${icono('restaurar')} Importar datos</button>
       </div>
     </details>`;
-  $('#bienvenida [data-empezar]').textContent = completa ? 'Listo' : 'Empezar';
+  // la primera vez el boton principal es el recorrido; desde "?" la guia queda como segunda opcion
+  const g = $('#bienvenida [data-guia]'), e = $('#bienvenida [data-empezar]');
+  g.textContent = completa ? 'Ver la guía de nuevo' : 'Mostrame cómo se usa (1 min)';
+  g.className = completa ? 'boton fantasma' : 'boton';
+  e.textContent = completa ? 'Listo' : 'Ya sé, empezar';
+  e.className = completa ? 'boton' : 'boton fantasma';
   dlg.showModal();
 }
 function cerrarBienvenida() { $('#bienvenida').close(); localStorage.bienvenidaVista = '1'; }

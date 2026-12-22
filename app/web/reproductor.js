@@ -186,6 +186,22 @@ function dibujarOnda(c, amp, t) {
   });
 }
 
+// pone la tapa de lo que suena en el disquito, el disco flotante, la barra y la ficha de musica, todos juntos.
+// La nueva se pone recien cuando cargo (sin hueco entre tema y tema)
+function refrescarTapas() {
+  const x = rep.disco && discoPorId(rep.disco); if (!x?.tapa) return;
+  const u = urlTapaDisco(rep.disco); if (!u) return;
+  const turno = window.turnoTapa = (window.turnoTapa || 0) + 1;
+  const pre = new Image(); pre.src = u;
+  pre.decode().then(() => {
+    if (window.turnoTapa !== turno) return;
+    $$('.disquito-tapa, .mini-tapa').forEach(e => { e.style.backgroundImage = `url('${u}')`; });
+    const img = $('#rep-tapa'); img.src = u; img.hidden = false;
+    if ('mediaSession' in navigator && navigator.mediaSession.metadata) navigator.mediaSession.metadata.artwork = [{ src: u }];
+    if (typeof refrescarAhora === 'function') refrescarAhora();
+  }).catch(() => { });
+}
+
 // la tapa del disquito de arriba (y la de la barra): se cambia recien cuando la nueva cargo, y si un tema no trae
 // imagen queda la anterior (antes quedaba un hueco roto entre tema y tema de Spotify)
 function tocar(id, f, i, deLista = false) {
@@ -495,6 +511,34 @@ function ponerAzar(si) {
   if (typeof refrescarPlay === 'function') refrescarPlay();
 }
 
+/* ---------- repetir el tema (22/12) ----------
+   Cada toque pasa al siguiente modo: apagado → una vez más (vuelve a sonar una sola vez y se apaga solo) → en bucle → apagado.
+   Musica local y YouTube: al terminar, el mismo tema arranca de nuevo. Spotify: se usa su "repetir tema" (si no, pasaria
+   solo al siguiente de la cola); con "una vez más", se apaga cuando el tema vuelve a empezar. No se guarda entre aperturas. */
+rep.repetir = 0;
+const MODOS_REPETIR = ['Repetir el tema', 'Repetir: una vez más', 'Repetir: en bucle'];
+function botonRepetir() {
+  return `<button class="icono-boton redondo modo-repetir" data-rep="repetir" data-modo="${rep.repetir}" aria-pressed="${rep.repetir > 0}" title="${MODOS_REPETIR[rep.repetir]}" aria-label="${MODOS_REPETIR[rep.repetir]}">${icono('repetir')}<b class="rep-uno" aria-hidden="true">1</b></button>`;
+}
+function ponerRepetir(n, avisar = false) {
+  const antes = rep.repetir;
+  rep.repetir = n;
+  $$('[data-rep="repetir"]').forEach(b => {
+    b.dataset.modo = n; b.setAttribute('aria-pressed', n > 0);
+    b.title = MODOS_REPETIR[n]; b.setAttribute('aria-label', MODOS_REPETIR[n]);
+  });
+  if (rep.sp && (antes > 0) !== (n > 0) && typeof spRepetir === 'function') spRepetir(n > 0);
+  if (avisar) aviso(['Repetir: apagado.', 'Este tema va a sonar una vez más.', 'Este tema se repite hasta que lo apagues.'][n], { ms: 2500 });
+}
+// al terminar un tema con repetir prendido: el mismo, desde el principio. Devuelve true si lo hizo.
+function repetirTema() {
+  if (!rep.repetir || !rep.disco) return false;
+  if (rep.repetir === 1) ponerRepetir(0);
+  if (rep.yt || rep.sp) tocar(rep.disco, rep.formato, rep.i, !!rep.lista);   // se vuelve a pedir: YouTube y Spotify no siempre aceptan el salto al terminar
+  else { saltarA(0); audio.play().catch(() => {}); }
+  return true;
+}
+
 function ponerVolumen(v) {
   audio.volume = v / 100;
   audio.muted = v === 0;
@@ -525,6 +569,7 @@ function controlReproductor(que) {
   if ((que === 'ant' || que === 'sig') && ultimaOrden.que === que && performance.now() - ultimaOrden.t < 250) return;
   ultimaOrden = { que, t: performance.now() };
   if (que !== 'ant') saltoAnt = null;
+  if ((que === 'sig' || que === 'ant' || que === 'cerrar') && rep.repetir === 1) ponerRepetir(0);   // "una vez más" era para ese tema
   // con secciones de YouTube, anterior y siguiente andan de seccion en seccion (en la ultima, siguiente pasa al otro video).
   // Si lo que suena ya es una seccion suelta, como en la lista de fondo, pasan de tema como siempre.
   const c = rep.yt && (que === 'sig' || que === 'ant') && ytActual()?.desde == null ? ytCaps() : null;
@@ -551,6 +596,7 @@ function controlReproductor(que) {
     return tocar(rep.disco, rep.formato, k);
   }
   if (que === 'azar') return ponerAzar(!rep.azar);
+  if (que === 'repetir') return ponerRepetir((rep.repetir + 1) % 3, true);
   if (que === 'fijar') return fijarVideo(!rep.fijo);
   if (que === 'abrir') return abrirMusica(rep.disco);
   if (que === 'mini' || que === 'ocultar') return ponerVista(que === 'mini' ? 'mini' : 'oculto');
@@ -618,6 +664,7 @@ audio.addEventListener('error', quedarQuieto);
 audio.addEventListener('ended', () => {   // al terminar sigue con el proximo; al final del disco (o de todos, al azar) se queda quieto
   const x = discoPorId(rep.disco);
   if (!x) return;
+  if (repetirTema()) return;
   const n = x.formatos[rep.formato].length;
   if (rep.lista) return siguienteLista(false, true);
   if (rep.azar ?rep.sonados.size < n : rep.i + 1 < n) tocar(rep.disco, rep.formato, proximo(1));

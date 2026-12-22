@@ -49,7 +49,7 @@ async function recargarFicha() {
 
 function pintarFicha(completa) {
   const { juego: j, mods, respaldos } = estado.ficha;
-  const tieneMods = j.instalado && mods.length;
+  const tieneMods = j.instalado;   // 22/12: todos los instalados, aunque no se sepa donde van: abajo esta la tienda de Nexus
   const nMods = mods.reduce((s, u) => s + (u.soloVer ? 0 : u.items.filter(i => i.activo).length), 0);
   const pestanas = [
     ['opinion', 'Descripción'],
@@ -72,11 +72,12 @@ function pintarFicha(completa) {
           <h2 class="titulo-juego" id="ficha-titulo">${esc(j.nombre)}</h2>
           <p class="ficha-sub">
             <span>Última vez <b>${esc(haceCuanto(j.ultima_vez))}</b></span>
-            ${h ? `<span title="${{ partidas: 'Sumadas de tus partidas guardadas: la partida más avanzada de cada personaje', logs: 'Sumadas de los registros que deja Minecraft cada vez que lo abrís (los muy viejos ya se borraron: es lo mínimo)', gog: 'Las que cuenta GOG Galaxy', steam: 'Las que cuenta Steam' }[j.origen_horas] || ''}"><b>${h}</b> jugadas${{ partidas: ', según tus partidas', logs: ', según los registros', gog: ', según GOG' }[j.origen_horas] || ''}</span>` : ''}
+            ${h ? `<span title="${ORIGEN_HORAS[j.origen_horas]?.[1] || ''}"><b>${h}</b> jugadas${ORIGEN_HORAS[j.origen_horas] ? `, ${ORIGEN_HORAS[j.origen_horas][0]}` : ''}</span>` : ''}
             ${j.instalado && j.bytes ? `<span>Ocupa <b>${peso(j.bytes)}</b></span>` : ''}
           </p>
           ${j.solo_steam ? `<p class="ficha-origen">No queda nada de este juego en la PC: las horas y la fecha salen de tu historial de Steam${estado.cuentaSteam ? ` (cuenta ${esc(estado.cuentaSteam)})` : ''}.</p>` : ''}
           ${j.solo_biblioteca === 'epic' ? `<p class="ficha-origen">Está en tu biblioteca de Epic Games${j.minutos ? ': las horas y la fecha salen del launcher de Epic' : ', sin jugar todavía'}.</p>` : ''}
+          ${typeof lineaNube === 'function' ? lineaNube(j) : ''}
           <div class="opinion-cabeza" id="opinion-cabeza"></div>
           <div id="estado-elegido">${estadoElegido(j)}</div>
           ${botonJugar(j)}
@@ -99,6 +100,7 @@ function pintarFicha(completa) {
   if (estado.pestana === 'opinion' && estado.editando) prepararEditor();
   if (estado.pestana === 'opinion') cargarDescripcion(j);
   if (estado.pestana === 'mods' && j.id === 'minecraft') cargarMinecraft();
+  if (estado.pestana === 'mods' && j.id !== 'minecraft') pintarNexusTienda(j);
 }
 
 function filaRuta(tipo, ruta, sub = '', { existe = true, crear = null } = {}) {
@@ -158,7 +160,8 @@ function panelPartidas() {
 function panelMods() {
   const { juego: j, mods } = estado.ficha;
   const intro = `<p class="ayuda">Dónde están los mods de ${esc(j.nombre)} y dónde se ponen los nuevos. Al desactivar un mod se mueve a la carpeta de desactivados del mismo juego, y antes se guarda una copia .zip. No se borra nada.</p>`;
-  if (j.id !== 'minecraft') return intro + mods.map(bloqueMods).join('');
+  if (j.id !== 'minecraft') return (mods.length ? intro : `<p class="ayuda">Todavía no sé dónde van los mods de ${esc(j.nombre)}. Abajo están los de Nexus y las herramientas para su motor; lo que bajes se instala siguiendo las instrucciones de cada mod.</p>`)
+    + mods.map(bloqueMods).join('') + '<section class="bloque modrinth nexus-tienda" id="nexus-tienda" data-necesita-red="Sin conexión: Nexus vuelve cuando haya internet. Tus mods se pueden activar y desactivar igual."></section>';
   // Minecraft: arriba se elige que ver (mods, shaders o paquetes de recursos); debajo, lo que tenes y lo que podes bajar de Modrinth
   const sec = estado.mcSeccion || 'mods';
   const tabs = MC_SECCIONES.map(s => {
@@ -398,7 +401,7 @@ async function marcarEstado(b) {
 function botonJugar(j) {
   const act = j.instalado && j.actualizar ? `<button class="boton fantasma" data-steam-descargas data-necesita-red="Sin conexión: Steam actualiza cuando vuelva internet." title="${esc(TEXTO_ACTUALIZAR[j.actualizar])}">${icono('bajar')} ${j.actualizar === 'bajando' ? 'Actualizando…' : 'Actualizar en Steam'}</button>` : '';
   if (j.instalado) return act + `<button class="boton grande" data-jugar="${j.id}"${j.solo_en_linea ? ` data-necesita-red="Sin conexión: ${esc(j.nombre)} solo se juega en línea."` : ''}${j.abrir_directo && j.tienda === 'steam'
-    ? ' title="Se abre directo, sin pasar por Steam, para que no lo actualice y no se rompan los mods. Las horas se leen de tus partidas."' : ''}>${icono('jugar')} Jugar</button>`;
+    ? ' title="Se abre directo, sin pasar por Steam, para que no lo actualice y no se rompan los mods. Las horas se leen de tus partidas."' : ''}>${textoJugar(j)}</button>`;
   const t = j.solo_steam || (j.steam && j.tienda === 'steam') ? 'steam' : (j.tienda !== 'otra' ? j.tienda : '');
   const ayuda = t === 'steam' ? 'Abre la ventana de instalar de Steam' : t === 'epic' && j.epic ? 'Abre la ventana de instalar del launcher de Epic' : t ? `Abre ${{ xbox: 'Microsoft Store', epic: 'la tienda de Epic', gog: 'la tienda de GOG' }[t]} para instalarlo` : 'Te pregunta desde qué tienda instalarlo';
   return `<button class="boton grande azul" data-instalar="${j.id}"${t ? ` data-donde="${t}"` : ''} data-necesita-red="Sin conexión: para instalar hace falta internet." title="${ayuda}">${icono('bajar')} Instalar</button>`;
@@ -830,3 +833,70 @@ document.addEventListener('click', ev => {
   const f = document.createElement('iframe'); f.hidden = true; f.src = a.href; document.body.append(f);
   setTimeout(() => f.remove(), 3000);
 }, true);
+
+/* ---------- Nexus Mods: la tienda de cualquier juego (22/12) ----------
+   Debajo de los mods de la ficha (todos los juegos menos Minecraft, que tiene Modrinth). La API publica de Nexus
+   deja buscar sin cuenta; bajar pide tu cuenta, asi que "Ver en Nexus" abre la pagina del mod y despues se arrastra
+   a la zona de soltar. Arriba, el motor detectado y las herramientas para modearlo. */
+const NX_ORDENES = [['votos', 'Más votados'], ['bajadas', 'Más bajados'], ['actualizados', 'Actualizados hace poco'], ['nuevos', 'Más nuevos']];
+const nx = { juego: null, info: null, pedido: 0, items: [], desde: 0, total: 0, abierto: false, q: '', orden: 'votos' };
+let nxT = 0;
+
+async function pintarNexusTienda(j) {
+  const el = $('#nexus-tienda'); if (!el) return;
+  if (nx.juego !== j.id) Object.assign(nx, { juego: j.id, info: null, items: [], desde: 0, total: 0, abierto: false, q: '' });
+  const d = nx.info?.dominio, m = nx.info?.motor;
+  const sub = !nx.info ? 'Buscando el juego en Nexus…' : d ? `${d.mods ? milesMr(d.mods) + ' mods de ' : 'Mods de '}${esc(d.nombre)}, los más votados primero` : 'Este juego no está en Nexus Mods';
+  el.innerHTML = `<button type="button" class="modrinth-cabeza" data-nx-abrir aria-expanded="${nx.abierto}" ${d ? '' : 'disabled'}>
+      <span class="mr-logo">${icono('bajar')}</span>
+      <span class="mr-titulo"><b>Bajar mods de Nexus</b><small>${sub}</small></span>
+      <span class="mr-flecha">${icono('flecha')}</span></button>
+    ${m?.motor || nx.info?.herramientas?.length ? `<p class="nexus-motor">${m?.nombre ? `<span>Motor: <b>${esc(m.nombre)}</b>${m.bits ? ` · ${m.bits} bits` : ''}</span>` : ''}
+      ${m?.antitrampas ? '<span class="nexus-aviso">Tiene anti-trampas: modearlo en línea te puede costar un baneo.</span>' : ''}
+      ${(nx.info.herramientas || []).map(h => `<button type="button" class="chip" data-nx-url="${esc(h.url)}">${esc(h.t)}</button>`).join('')}</p>` : ''}
+    <div class="modrinth-cuerpo"${nx.abierto ? '' : ' hidden'}>
+      <div class="modrinth-barra">
+        <input id="nexus-q" type="search" placeholder="Buscar por nombre…" value="${esc(nx.q)}" autocomplete="off" aria-label="Buscar en Nexus">
+        <select id="nexus-orden" aria-label="Ordenar">${NX_ORDENES.map(([o, t]) => `<option value="${o}" ${nx.orden === o ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${d ? `<button type="button" class="boton fantasma" data-nx-url="https://www.nexusmods.com/${esc(d.dominio)}/mods/">Abrir en Nexus</button>` : ''}
+      </div>
+      <ul class="nexus-lista" id="nexus-lista"></ul>
+      <div class="modrinth-pie" id="nexus-pie"></div>
+      <p class="nota">Bajar de Nexus pide tu cuenta (es gratis). Lo que bajes, soltalo arriba en la zona punteada o seguí las instrucciones del mod.</p>
+    </div>`;
+  if (!nx.info) {
+    try { nx.info = await api(`/api/nexus?juego=${encodeURIComponent(j.id)}&lista=0`); }
+    catch (e) { nx.info = { dominio: null, herramientas: [], error: e.message }; }
+    if (nx.juego === j.id && $('#nexus-tienda')) pintarNexusTienda(j);
+    return;
+  }
+  if (nx.abierto) buscarNexus(!nx.items.length);
+}
+
+async function buscarNexus(reiniciar = true) {
+  const ul = $('#nexus-lista'); if (!ul || !nx.info?.dominio) return;
+  const n = ++nx.pedido;
+  if (reiniciar) { Object.assign(nx, { items: [], desde: 0, total: Infinity }); ul.innerHTML = `<li class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</li>`; $('#nexus-pie').innerHTML = ''; }
+  try {
+    const r = await api(`/api/nexus?juego=${encodeURIComponent(nx.juego)}&q=${encodeURIComponent(nx.q)}&orden=${nx.orden}&desde=${nx.desde}`);
+    if (n !== nx.pedido) return;
+    nx.total = r.total; nx.desde += r.resultados.length;
+    nx.items.push(...r.resultados.filter(x => !nx.items.some(y => y.id === x.id)));
+    ul.innerHTML = nx.items.length ? nx.items.map(x => tarjetaNexus(x).replace('data-fus-url=', 'data-nx-url=')).join('') : '<li class="vacio-mods">No hay mods con ese nombre.</li>';
+    $('#nexus-pie').innerHTML = nx.desde < nx.total ? `<button class="boton fantasma ver-mas-mods" data-nx-mas>Ver ${DE_A} más</button>` : '';
+  } catch (e) { if (n === nx.pedido) ul.innerHTML = `<li class="vacio-mods">No pude llegar a Nexus: ${esc(e.message)}</li>`; }
+}
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest?.('[data-nx-abrir], [data-nx-mas], [data-nx-url]'); if (!t) return;
+  if ('nxAbrir' in t.dataset) { nx.abierto = !nx.abierto; return pintarNexusTienda(estado.ficha.juego); }
+  if ('nxMas' in t.dataset) return buscarNexus(false);
+  api('/api/fusiones/abrir', { url: t.dataset.nxUrl }).then(() => aviso('Lo abrí en el navegador.')).catch(fallo);
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id !== 'nexus-q') return;
+  nx.q = ev.target.value; clearTimeout(nxT); nxT = setTimeout(buscarNexus, 400);
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'nexus-orden') { nx.orden = ev.target.value; buscarNexus(); }
+});

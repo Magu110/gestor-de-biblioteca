@@ -50,6 +50,32 @@ def _urls(appid, comun):
     }
 
 
+STORE = 'https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds={}&market=AR&languages=es-AR,en-US'
+
+
+def arte_store(store_id):
+    """{portada, fondo} del catalogo publico de la Microsoft Store, por el StoreId de MicrosoftGame.config.
+    Sirve para los juegos de Xbox instalados que todavia no figuran en tu historial (22/12, Age of Empires)."""
+    try:
+        req = urllib.request.Request(STORE.format(store_id), headers={'User-Agent': 'SaveRoom/1.0'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            prod = (json.loads(r.read()).get('Products') or [{}])[0]
+    except Exception:
+        return {}
+    imgs = ((prod.get('LocalizedProperties') or [{}])[0]).get('Images') or []
+    def de(*usos):
+        for u in usos:
+            for i in imgs:
+                if i.get('ImagePurpose') == u and i.get('Uri'):
+                    return ('https:' + i['Uri']) if i['Uri'].startswith('//') else i['Uri']
+    res = {}
+    if de('Poster'):
+        res['portada'] = de('Poster') + '?w=600&h=900&q=90&format=jpg'
+    if de('SuperHeroArt', 'Hero', 'Screenshot'):
+        res['fondo'] = de('SuperHeroArt', 'Hero', 'Screenshot') + '?w=1920&q=90&format=jpg'
+    return res
+
+
 def completar(juegos):
     """Baja el arte que falta. Devuelve cuantos juegos ganaron alguna imagen. Pensado para correr en segundo plano."""
     faltan = [j for j in juegos if 'portada' not in j['arte'] or 'fondo' not in j['arte']]
@@ -60,8 +86,16 @@ def completar(juegos):
     except (OSError, ValueError):
         intentos = {}
     ahora = time.time()
+    # la Store (por StoreId) tiene sus propios intentos: un juego que ya se probo en Steam igual se prueba ahi
+    for j in faltan:
+        if j.get('store_id') and not j.get('arte_epic') and ahora - intentos.get('store:' + j['id'], 0) > REINTENTAR:
+            intentos['store:' + j['id']] = ahora
+            j['arte_epic'] = arte_store(j['store_id'])
+            if j['arte_epic']:
+                intentos.pop(j['id'], None)   # hay de donde bajar: se prueba ya, sin esperar los 30 dias
     faltan = [j for j in faltan if ahora - intentos.get(j['id'], 0) > REINTENTAR]
     if not faltan:
+        _guardar_intentos(intentos)
         return 0
     info = steam.appinfo(completo=True)   # lee appinfo.vdf una vez (unos 4 MB, menos de un segundo)
     por_nombre = {}
@@ -95,7 +129,11 @@ def completar(juegos):
                     bajo = True
                     break
         ganaron += bajo
+    _guardar_intentos(intentos)
+    return ganaron
+
+
+def _guardar_intentos(intentos):
     os.makedirs(CARPETA, exist_ok=True)
     with open(INTENTOS, 'w', encoding='utf-8') as f:
         json.dump(intentos, f, ensure_ascii=False, indent=1)
-    return ganaron

@@ -32,3 +32,6 @@ app/web/pendientes.json
 src-tauri/target/
 src-tauri/gen/
 src-tauri/paquete/
+
+# widget de la Game Bar: lo arma gamebar/armar.ps1 (SDK bajado, encabezados, paquete y certificado)
+gamebar/obra/

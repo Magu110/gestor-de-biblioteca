@@ -317,3 +317,89 @@ if (window.__TAURI__?.event) window.__TAURI__.event.listen('bandeja', ({ payload
   }, { passive: false });
   pintar();
 })();
+
+/* ---------- 22/12: el overlay de la música (Ctrl + Alt + M) ----------
+   Es una ventanita aparte de Tauri (web/overlay.html), encima del juego y sin tomar el foco. No reproduce nada: esta
+   ventana le manda el estado ("musica-estado") cuando algo cambia y atiende sus botones ("overlay-control").
+   Si estás jugando (Save Room ve el juego abierto) y cambia el tema, se muestra sola unos segundos ("overlay-auto"). */
+// lo que suena, para el overlay y el widget de la Game Bar (null si no suena nada)
+function estadoMusica() {
+  const x = rep.disco && discoPorId(rep.disco), t = x?.formatos[rep.formato]?.[rep.i];
+  if (!t) return null;
+  const local = x.tapa && !String(x.id).startsWith('sp:') && !String(x.id).startsWith('yt:');
+  return {
+    tema: (rep.yt && ytCapActual()?.titulo) || t.titulo,
+    quien: x.yt || x.sp ? subAhora(x) : (t.artista || x.corto || ''),
+    desde: rep.sp ? 'Spotify' : rep.yt ? (x.ytm ? 'YouTube Music' : 'YouTube') : 'Tu música',
+    fuente: rep.sp ? 'spotify' : rep.yt ? 'youtube' : 'local',
+    tapa: x.tapa ? new URL(urlTapaDisco(x.id), location.href).href : null,
+    tapa_id: local ? x.id : null,
+    tapa_web: x.tapa && !local ? urlTapaDisco(x.id) : null,
+    pausado: audio.paused, pos: posicionReal(), dura: audio.duration || 0, volumen: +$('#rep-volumen').value,
+  };
+}
+// una orden que llega de afuera (overlay o widget): play/pausa, siguiente, anterior o volumen
+function ordenMusica(p) {
+  if (p?.que === 'ir') { const s = +p.v; if (rep.disco && audio.duration && s >= 0) saltarA(Math.min(s, audio.duration - 0.5)); return; }
+  if (p?.que === 'volumen') return ponerVolumen(Math.max(0, Math.min(100, Math.round(+p.v || 0))));
+  if (p?.que === 'play' && !rep.disco) return typeof playFondo === 'function' && playFondo();
+  if (['play', 'sig', 'ant'].includes(p?.que) && rep.disco) controlReproductor(p.que);
+}
+
+if (window.__TAURI__?.event) (() => {
+  const ev = window.__TAURI__.event;
+  let ultimo = null, ultimoTema = null;
+  function mandar() {
+    const e = estadoMusica();
+    ultimo = JSON.stringify([e?.tema, e?.pausado, Math.round(e?.dura || 0)]);
+    ev.emit('musica-estado', e);
+    // cambió el tema mientras jugás (el juego al frente): el overlay aparece solo
+    if (e && !e.pausado && ultimoTema && e.tema !== ultimoTema && estado.jugando?.length && !document.hasFocus()) ev.emit('overlay-auto');
+    if (e) ultimoTema = e.tema;
+  }
+  ev.listen('overlay-pedir', mandar);
+  ev.listen('overlay-control', ({ payload: p }) => ordenMusica(p));
+  ['play', 'pause', 'seeked', 'loadedmetadata', 'ended'].forEach(t => audio.addEventListener(t, () => setTimeout(mandar, 60)));
+  // YouTube y Spotify no siempre avisan el cambio de tema con un evento propio: se mira en el avance
+  audio.addEventListener('timeupdate', () => {
+    const e = estadoMusica();
+    if (JSON.stringify([e?.tema, e?.pausado, Math.round(e?.dura || 0)]) !== ultimo) mandar();
+  });
+})();
+
+/* ---------- 22/12: el widget de la Xbox Game Bar (gamebar/) ----------
+   El widget le pregunta al servidor; el servidor sabe lo que suena porque esta pagina se lo cuenta. Sin el widget
+   abierto: un aviso cuando cambia algo y otro cada 4 s (asi se entera enseguida si alguien lo abre). Con el widget
+   abierto (el servidor lo dice en la respuesta): cada segundo, para que la barra avance y sus ordenes lleguen rapido. */
+(() => {
+  let activo = false, ultimo = '', mandando = false;
+  const clave = e => JSON.stringify([e?.tema, e?.pausado, Math.round(e?.dura || 0), e?.volumen]);
+  async function contar() {
+    if (mandando) return;
+    const e = estadoMusica();
+    mandando = true; ultimo = clave(e);
+    try {
+      const r = await api('/api/widget/estado', { estado: e });
+      activo = !!r.widget;
+      if (r.ordenes?.length) { r.ordenes.forEach(ordenMusica); setTimeout(contar, 200); }
+    } catch { } finally { mandando = false; }
+  }
+  // un cambio de tema, pausa o volumen se cuenta en el momento
+  ['play', 'pause', 'seeked', 'loadedmetadata', 'ended', 'volumechange', 'timeupdate'].forEach(t => audio.addEventListener(t, () => { if (clave(estadoMusica()) !== ultimo) contar(); }));
+  (function vuelta() { contar(); setTimeout(vuelta, activo ? 1000 : 4000); })();
+  // con el widget abierto queda una pregunta esperando sus ordenes: el servidor la contesta apenas tocás un boton
+  let esperando = false;
+  (async function escuchar() {
+    if (activo && !esperando) {
+      esperando = true;
+      try {
+        const r = await api('/api/widget/ordenes', { esperar: 20 });
+        activo = !!r.widget;
+        if (r.ordenes?.length) { r.ordenes.forEach(ordenMusica); setTimeout(contar, 120); }
+      } catch { await new Promise(h => setTimeout(h, 2000)); }
+      esperando = false;
+      return escuchar();
+    }
+    setTimeout(escuchar, 500);
+  })();
+})();

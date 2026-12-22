@@ -1,7 +1,7 @@
 {
   "identifier": "default",
   "description": "La pagina del Gestor (servida por Python en 127.0.0.1) puede manejar su propia ventana",
-  "windows": ["main"],
+  "windows": ["main", "overlay"],
   "remote": { "urls": ["http://127.0.0.1:47820/*", "http://localhost:47820/*"] },
   "permissions": ["core:default", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-close", "core:window:allow-start-dragging", "core:event:default", "notification:default"]
 }

@@ -10,6 +10,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import sesiones, espacio, datos_personales, ytmusica, xboxlive
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
+import fusiones, nexus, motores
 
 PUERTO = 47820
 WEB = os.path.join(AQUI, 'web')
@@ -272,6 +273,89 @@ def buscar(jid):
         if j['id'] == jid:
             return j
     raise LookupError('No encontré ese juego. Tocá Actualizar.')
+
+
+# ---------- el widget de la Xbox Game Bar (22/12) ----------
+# El widget (proyecto gamebar/) no tiene el token: usa /widget/*, que piden el encabezado X-Save-Room-Widget (una pagina
+# web no puede mandarlo sin permiso de CORS, que aca no se da). Lo que suena lo sabe la pagina, no el servidor: la
+# pagina manda su estado a /api/widget/estado y en la respuesta recibe las ordenes que dejo el widget.
+_widget = {'estado': None, 'cuando': 0, 'visto': 0, 'ordenes': []}
+_widget_lock = threading.Lock()
+_widget_hay = threading.Condition(_widget_lock)   # despierta a la pagina que espera ordenes (/api/widget/ordenes)
+
+
+def widget_estado_de_la_pagina(e):
+    with _widget_lock:
+        _widget['estado'], _widget['cuando'] = e, time.time()
+        ordenes, _widget['ordenes'] = _widget['ordenes'], []
+        return {'widget': time.time() - _widget['visto'] < 20, 'ordenes': ordenes}
+
+
+def widget_estado():
+    with _widget_lock:
+        _widget['visto'] = time.time()
+        e = dict(_widget['estado'] or {})
+        if e:   # la direccion de la tapa lleva el token: al widget solo le llega si hay tapa (la pide a /widget/tapa)
+            e['tapa_local'] = bool(e.pop('tapa_id', None))
+            e.pop('tapa', None)
+            e['edad'] = round(time.time() - _widget['cuando'], 2)   # el widget suma esto a pos si esta sonando
+        return {'estado': e or None, 'viva': time.time() - _widget['cuando'] < 8}
+
+
+def widget_orden(que, v=None):
+    if que not in ('play', 'sig', 'ant', 'volumen', 'ir'):
+        raise ValueError('orden desconocida')
+    with _widget_lock:
+        _widget['visto'] = time.time()
+        _widget['ordenes'] = (_widget['ordenes'] + [{'que': que, 'v': v}])[-10:]
+        _widget_hay.notify_all()
+
+
+def widget_esperar_ordenes(segundos=20):
+    """La pagina pregunta y la respuesta queda abierta hasta que el widget deja una orden (o pasan unos segundos):
+    asi un boton del widget llega al instante, sin esperar la vuelta de cada segundo."""
+    with _widget_lock:
+        if not _widget['ordenes']:
+            _widget_hay.wait(max(1, min(25, segundos)))
+        ordenes, _widget['ordenes'] = _widget['ordenes'], []
+        return {'ordenes': ordenes, 'widget': time.time() - _widget['visto'] < 20}
+
+
+# ---------- NetGaming (22/12): juegos en el navegador, navegador.json ----------
+NAVEGADOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'navegador.json')
+
+
+def juegos_navegador():
+    try:
+        lista = json.load(open(NAVEGADOR, encoding='utf-8')).get('juegos') or []
+    except (OSError, ValueError):
+        return []
+    tuyos = [(detector.normalizar(j['nombre']), j) for j in juegos()]
+    res = []
+    for x in lista:
+        claves = [detector.normalizar(n) for n in x.get('juegos', []) if detector.normalizar(n)]
+        mios = [{'id': j['id'], 'nombre': j['nombre']} for k, j in tuyos if any(k == c or k.startswith(c) for c in claves)]
+        res.append({**x, 'tuyos': mios})
+    return res
+
+
+def abrir_en_navegador(jid):
+    """Abre ese juego en el navegador predeterminado (el panel recomienda Brave, pero no lo impone). En la app de
+    escritorio el boton principal lo abre en una ventana de Save Room y esto queda para 'en tu navegador'."""
+    x = next((x for x in juegos_navegador() if x['id'] == jid), None)
+    if not x or not x['url'].startswith('https://'):
+        raise LookupError('No conozco ese juego.')
+    webbrowser.open(x['url'])
+    return 'tu navegador'
+
+
+def enlace_permitido(url):
+    """Fusiones y la tienda de Nexus solo abren mods de Nexus y las direcciones anotadas en fusiones.json o motores.py."""
+    if url.startswith('https://www.nexusmods.com/') or url == 'steam://url/SteamWorkshop':
+        return True
+    conocidas = {f.get('url') for f in fusiones.leer()} | {u for m in motores.MOTORES.values() for _, u in m['herramientas']}
+    conocidas |= {c.get('enlace') for f in fusiones.leer() for c in f.get('chequeos', []) if c.get('enlace')}
+    return url in conocidas
 
 
 def ubicacion(j, uid):
@@ -598,9 +682,10 @@ def id_microsoft_store(nombre):
 _REPLAY = os.path.join(detector.DATOS, 'steam-replay.json')
 
 
-def steam_replay():
+def steam_replay(forzar=False):
     """{AAAA: {total, meses: {MM: seg}, juegos: {appid: seg}}} de los Steam Replay públicos de tu cuenta.
-    Se guarda en datos/steam-replay.json; los años vacíos y el año en curso se vuelven a pedir una vez por día."""
+    Se guarda en datos/steam-replay.json; los años vacíos y el año en curso se vuelven a pedir una vez por día.
+    forzar: los años vacíos se piden ya (al volver de hacer público un año desde la Historia)."""
     try:
         guardado = json.load(open(_REPLAY, encoding='utf-8'))
     except (OSError, ValueError):
@@ -611,7 +696,7 @@ def steam_replay():
         este = time.localtime().tm_year
         for anio in range(2022, este + 1):
             g = guardado.get(str(anio)) or {}
-            if g.get('total') and anio < este or hoy - g.get('cuando', 0) < 86400:
+            if g.get('total') and anio < este or hoy - g.get('cuando', 0) < (60 if forzar and not g.get('total') else 86400):
                 continue
             try:
                 u = f'https://api.steampowered.com/ISaleFeatureService/GetUserYearInReview/v1/?steamid={sid}&year={anio}'
@@ -633,7 +718,7 @@ def steam_replay():
     return {a: g for a, g in guardado.items() if g.get('total')}
 
 
-def historia_por_anio(meses):
+def historia_por_anio(meses, forzar=False):
     """Lo que se sabe de cada año: {AAAA: {'juegos': {id: {logros, capturas, ultima, minutos}}, 'meses': {MM: {act, min}}}}.
     Logros de Steam con su fecha, capturas con su fecha y la ultima vez que jugaste dicen QUE jugaste y CUANDO;
     las horas por año solo se saben desde que Save Room las anota (16/12/2026)."""
@@ -666,7 +751,7 @@ def historia_por_anio(meses):
         for jid, n in m['juegos'].items():
             a['juegos'].setdefault(jid, {'logros': 0, 'capturas': 0, 'ultima': 0, 'minutos': 0})['minutos'] += n
     # Steam Replay (20/12): los años que tenés públicos traen las horas reales de Steam, por mes y de tus 10 más jugados
-    for anio, rp in steam_replay().items():
+    for anio, rp in steam_replay(forzar).items():
         a = anios.setdefault(anio, {'juegos': {}, 'meses': {}})
         a['replay'] = round(rp['total'] / 60)
         for mm, seg in rp['meses'].items():
@@ -1060,8 +1145,8 @@ class Manejador(BaseHTTPRequestHandler):
         q = dict(urllib.parse.parse_qsl(url.query))
         ruta = url.path
         try:
-            if ruta in ('/', '/index.html'):
-                with open(os.path.join(WEB, 'index.html'), encoding='utf-8') as f:
+            if ruta in ('/', '/index.html', '/overlay'):   # /overlay: la ventanita de la musica encima del juego (Tauri)
+                with open(os.path.join(WEB, 'overlay.html' if ruta == '/overlay' else 'index.html'), encoding='utf-8') as f:
                     html = f.read().replace('__TOKEN__', TOKEN)
                 return self._enviar(200, html, 'text/html; charset=utf-8')
             if ruta.startswith('/web/'):
@@ -1136,6 +1221,16 @@ class Manejador(BaseHTTPRequestHandler):
                     if m != p:
                         return self._enviar_archivo(m, 'image/jpeg', 'private, max-age=600')
                 return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/png', 'private, max-age=600')
+            if ruta in ('/widget/estado', '/widget/tapa'):   # el widget de la Game Bar (sin token, con su encabezado)
+                if self.headers.get('X-Save-Room-Widget') != '1':
+                    return self._enviar(403, {'error': 'widget'})
+                if ruta == '/widget/estado':
+                    return self._enviar(200, widget_estado())
+                tid = (_widget['estado'] or {}).get('tapa_id')
+                if not tid:
+                    return self._enviar(404, {'error': 'sin tapa'})
+                p = musica.ruta_tapa(tid)
+                return self._enviar_archivo(p, mimetypes.guess_type(p)[0] or 'image/jpeg', 'no-cache')
             if self.headers.get('X-Token') != TOKEN:
                 return self._enviar(403, {'error': 'Recargá la página (F5).'})
             if ruta == '/api/replay':   # el paso a paso de Steam Replay se va solo cuando algun año ya es publico
@@ -1225,10 +1320,30 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, {'categorias': modrinth.categorias(q.get('tipo', 'mod'))})
             if ruta == '/api/minecraft':
                 return self._enviar(200, datos_minecraft(q.get('version')))
+            if ruta == '/api/navegador':
+                return self._enviar(200, {'juegos': juegos_navegador()})
+            if ruta == '/api/fusiones':
+                return self._enviar(200, fusiones.panel(juegos()))
+            if ruta == '/api/nexus':   # la tienda de mods de un juego en Nexus (pestana Mods)
+                j = buscar(q.get('juego', ''))
+                dom = nexus.dominio(j['nombre'], j.get('nexus'), j.get('steam'))
+                m = motores.detectar(j.get('instalacion'), j.get('exe'), j['id']) if j.get('instalado') else None
+                info = motores.MOTORES.get((m or {}).get('motor') or '', {})
+                r = {'dominio': dom, 'motor': m, 'herramientas': [{'t': t, 'url': u} for t, u in info.get('herramientas', [])]}
+                if dom and q.get('lista') != '0':
+                    r.update(nexus.mods(dom['dominio'], q.get('q', ''), q.get('orden', 'votos'), int(q.get('desde', 0) or 0)))
+                return self._enviar(200, r)
+            if ruta == '/api/nexus/cruce':   # mods del anfitrion que nombran al invitado (Fusiones)
+                j = buscar(q.get('anfitrion', ''))
+                dom = nexus.dominio(j['nombre'], j.get('nexus'), j.get('steam'))
+                if not dom:
+                    return self._enviar(200, {'dominio': None, 'resultados': [], 'total': 0})
+                return self._enviar(200, {'dominio': dom, **nexus.cruce(dom['dominio'], q.get('invitado', ''))})
             if ruta == '/api/estadisticas':
                 r = {'meses': personal.horas_por_mes()}
                 if q.get('anios'):
-                    r['anios'] = historia_por_anio(r['meses'])
+                    r['anios'] = historia_por_anio(r['meses'], q.get('replay') == '1')
+                    r['replay_desde'] = 2022   # Steam arma un Replay por año desde 2022
                 return self._enviar(200, r)
             if ruta == '/api/registro':
                 return self._enviar(200, respaldos.leer_registro(None, 100))
@@ -1245,6 +1360,13 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta == '/api/adios' and q.get('t') == TOKEN:
             _adios[0] = time.time()
             return self._enviar(200, {})
+        if ruta == '/widget/control' and self.headers.get('X-Save-Room-Widget') == '1':
+            try:
+                d = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 4096)) or b'{}')
+                widget_orden(str(d.get('que', '')), d.get('v'))
+                return self._enviar(200, {'ok': True})
+            except (ValueError, TypeError) as e:
+                return self._enviar(400, {'error': str(e)})
         if self.headers.get('X-Token') != TOKEN:
             return self._enviar(403, {'error': 'Recargá la página (F5).'})
         largo = int(self.headers.get('Content-Length') or 0)
@@ -1335,6 +1457,13 @@ class Manejador(BaseHTTPRequestHandler):
                 r = datos_personales.exportar()
                 plataforma.mostrar_en_carpeta(r['ruta'], True)
                 return self._enviar(200, r)
+            if ruta == '/api/replay/abrir':   # el Steam Replay de un año, en Steam: ahi se hace publico con un toque
+                anio, cuenta = int(d.get('anio') or 0), steam.cuenta_principal()
+                if not cuenta or not 2022 <= anio <= time.localtime().tm_year:
+                    raise ValueError('No hay Steam Replay de ese año.')
+                sid = 76561197960265728 + int(cuenta)
+                plataforma.abrir(f'steam://openurl/https://store.steampowered.com/replay/{sid}/{anio}')
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/hltb':   # cuanto dura: la busqueda del juego en HowLongToBeat, en tu navegador
                 j = buscar(d['id'])
                 webbrowser.open('https://howlongtobeat.com/?q=' + urllib.parse.quote(j['nombre']))
@@ -1470,6 +1599,18 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/modrinth/abrir':   # la pagina de Modrinth (o CurseForge) en tu navegador
                 url = str(d.get('url', ''))
                 if not url.startswith('https://') or (urllib.parse.urlparse(url).hostname or '') not in ('modrinth.com', 'www.curseforge.com'):
+                    raise ValueError('Esa dirección no la abro.')
+                webbrowser.open(url)
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/widget/ordenes':   # espera abierta: vuelve apenas el widget deja una orden
+                return self._enviar(200, widget_esperar_ordenes(float(d.get('esperar') or 20)))
+            if ruta == '/api/widget/estado':   # la pagina cuenta que suena; se lleva las ordenes del widget
+                return self._enviar(200, widget_estado_de_la_pagina(d.get('estado')))
+            if ruta == '/api/navegador/abrir':
+                return self._enviar(200, {'en': abrir_en_navegador(str(d.get('id', '')))})
+            if ruta == '/api/fusiones/abrir':   # un proyecto, una herramienta o un mod de Nexus, en el navegador
+                url = str(d.get('url', ''))
+                if not enlace_permitido(url):
                     raise ValueError('Esa dirección no la abro.')
                 webbrowser.open(url)
                 return self._enviar(200, {'ok': True})

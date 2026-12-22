@@ -3,6 +3,7 @@
 // de carga hasta que responde y lo apaga al salir. Si ya habia un servidor prendido, lo usa.
 // Ademas: icono junto al reloj (la ventana se esconde ahi al cerrarla y la musica sigue), atajo global
 // Ctrl+Alt+J para traerla, avisos de Windows y arranque con Windows (opcional, desde el menu del icono).
+// Ctrl+Alt+M (22/12): el overlay de la musica, una ventanita encima del juego (ver overlay()).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::{Path, PathBuf};
@@ -11,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Listener, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Listener, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -132,6 +133,86 @@ fn alternar(app: &AppHandle) {
     }
 }
 
+/// El overlay de la musica (Ctrl+Alt+M): una ventanita transparente arriba a la derecha del monitor principal,
+/// siempre encima y sin tomar el foco (el juego sigue al frente y no se minimiza). Anda con juegos en ventana o en
+/// pantalla completa sin bordes; en pantalla completa exclusiva Windows no deja dibujar encima.
+/// La pagina (web/overlay.html, servida por Python) no reproduce nada: habla con la ventana principal por eventos.
+/// `auto`: se abrio solo porque cambio el tema mientras jugas (si ya estaba a la vista, no se esconde).
+const OVERLAY_ANCHO: f64 = 470.0;
+const OVERLAY_ALTO: f64 = 140.0;
+fn overlay(app: &AppHandle, auto: bool) {
+    let v = match app.get_webview_window("overlay") {
+        Some(v) => {
+            if v.is_visible().unwrap_or(false) {
+                if !auto {
+                    let _ = v.hide(); // el atajo otra vez: se va
+                } else {
+                    let _ = app.emit_to("overlay", "overlay-mostrar", auto);
+                }
+                return;
+            }
+            v
+        }
+        None => {
+            let Ok(url) = "http://127.0.0.1:47820/overlay".parse() else { return };
+            match WebviewWindowBuilder::new(app, "overlay", WebviewUrl::External(url))
+                .title("Save Room: música")
+                .inner_size(OVERLAY_ANCHO, OVERLAY_ALTO)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .focusable(false)
+                .focused(false)
+                .visible(false)
+                .build()
+            {
+                Ok(v) => v,
+                Err(_) => return,
+            }
+        }
+    };
+    if let Ok(Some(m)) = v.primary_monitor() {
+        let esc = m.scale_factor();
+        let (p, t) = (m.position(), m.size());
+        let x = p.x + t.width as i32 - ((OVERLAY_ANCHO + 20.0) * esc) as i32;
+        let y = p.y + (20.0 * esc) as i32;
+        let _ = v.set_position(PhysicalPosition::new(x, y));
+    }
+    let _ = v.set_always_on_top(true); // de nuevo: algunos juegos sin bordes tambien se ponen encima de todo
+    let _ = v.show();
+    let _ = app.emit_to("overlay", "overlay-mostrar", auto);
+}
+
+/// NetGaming: un juego web en una ventana propia de Save Room, maximizada. La pagina avisa con el evento
+/// "netgaming-abrir" y {url, titulo}; solo se aceptan direcciones https. La ventana no figura en capabilities, asi que
+/// la pagina del juego no puede llamar a nada de Tauri. Si ya estaba abierta, cambia de juego en la misma.
+fn netgaming(app: &AppHandle, url: &str, titulo: &str) {
+    let Ok(url) = url.parse::<tauri::Url>() else { return };
+    if url.scheme() != "https" {
+        return;
+    }
+    let titulo = format!("NetGaming · {}", titulo.chars().take(80).collect::<String>());
+    if let Some(v) = app.get_webview_window("netgaming") {
+        let _ = v.navigate(url);
+        let _ = v.set_title(&titulo);
+        let _ = v.show();
+        let _ = v.unminimize();
+        let _ = v.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "netgaming", WebviewUrl::External(url))
+        .title(&titulo)
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(640.0, 400.0)
+        .center()
+        .maximized(true)
+        .focused(true)
+        .build();
+}
+
 fn main() {
     #[cfg(windows)]
     unsafe {
@@ -146,9 +227,14 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimizado"])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _atajo, ev| {
+                .with_handler(|app, atajo, ev| {
                     if ev.state() == ShortcutState::Pressed {
-                        alternar(app);
+                        if atajo.key == Code::KeyM {
+                            let h = app.clone();
+                            let _ = app.run_on_main_thread(move || overlay(&h, false));
+                        } else {
+                            alternar(app);
+                        }
                     }
                 })
                 .build(),
@@ -163,6 +249,29 @@ fn main() {
             let h = app.handle().clone();
             app.listen_any("salir", move |_| h.exit(0));
             let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ));
+            // Ctrl+Alt+M: el overlay de la musica. La pagina del overlay pide esconderse sola; la principal lo abre
+            // sola un momento cuando cambia el tema mientras jugas
+            let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM));
+            let h = app.handle().clone();
+            app.listen_any("overlay-esconder", move |_| {
+                if let Some(v) = h.get_webview_window("overlay") {
+                    let _ = v.hide();
+                }
+            });
+            let h = app.handle().clone();
+            app.listen_any("overlay-auto", move |_| {
+                let h2 = h.clone();
+                let _ = h.run_on_main_thread(move || overlay(&h2, true)); // las ventanas se crean en el hilo principal
+            });
+
+            let h = app.handle().clone();
+            app.listen_any("netgaming-abrir", move |ev| {
+                let Ok(d) = serde_json::from_str::<serde_json::Value>(ev.payload()) else { return };
+                let url = d["url"].as_str().unwrap_or("").to_string();
+                let titulo = d["titulo"].as_str().unwrap_or("").to_string();
+                let h2 = h.clone();
+                let _ = h.run_on_main_thread(move || netgaming(&h2, &url, &titulo));
+            });
 
             // el icono junto al reloj, con su menu
             let auto = app.autolaunch().is_enabled().unwrap_or(false);

@@ -100,8 +100,38 @@ async function elegirPuerto() {
 }
 
 let servidor = null, edge = null, perfil = null, ws = null;
+const PREFIJO_PERFIL = 'gestor-pruebas-edge-';
+
+// Si una corrida anterior murio de golpe (timeout, ventana cerrada, TerminateProcess), su Edge headless
+// y su servidor quedaron vivos. Se barren aca: solo los Edge con NUESTRO prefijo de perfil cuyo proceso
+// padre (el node que los lanzo) ya no existe, y despues sus perfiles temporales.
+function barrerHuerfanos() {
+  if (process.platform !== 'win32') return;
+  try {
+    execSync(`powershell -NoProfile -Command "$vivos = @{}; Get-Process | ForEach-Object { $vivos[$_.Id] = 1 }; Get-CimInstance Win32_Process -Filter \\"Name='msedge.exe'\\" | Where-Object { $_.CommandLine -like '*${PREFIJO_PERFIL}*' -and $_.CommandLine -notlike '*--type=*' -and -not $vivos[[int]$_.ParentProcessId] } | ForEach-Object { taskkill /PID $_.ProcessId /T /F | Out-Null }"`, { stdio: 'ignore' });
+  } catch { }
+  for (const n of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith(PREFIJO_PERFIL))) {
+    try { fs.rmSync(path.join(os.tmpdir(), n), { recursive: true, force: true }); } catch { }   // si esta en uso por otra corrida viva, falla y se deja
+  }
+}
+
+// Vigia aparte: si este node muere sin pasar por limpiarTodo (en Windows matar al padre NO mata a los hijos),
+// cierra el arbol de Edge y el servidor de prueba, y borra el perfil.
+function vigiaDeHuerfanos() {
+  if (process.platform !== 'win32' || !edge?.pid) return;
+  // solo si el PID sigue siendo un msedge/python (por si Windows ya reuso el numero para otro programa)
+  const pids = [[edge.pid, 'msedge'], [servidor?.pid, 'python']].filter(([p]) => p)
+    .map(([p, n]) => `if ((Get-Process -Id ${p} -ErrorAction SilentlyContinue).ProcessName -like '${n}*') { taskkill /PID ${p} /T /F | Out-Null }`).join('; ');
+  const cmd = `try { Wait-Process -Id ${process.pid} -ErrorAction Stop } catch { }; ${pids}; for ($i = 0; $i -lt 10 -and (Test-Path -LiteralPath '${perfil}'); $i++) { Start-Sleep -Milliseconds 700; Remove-Item -LiteralPath '${perfil}' -Recurse -Force -ErrorAction SilentlyContinue }`;
+  const v = spawn('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', cmd], { detached: true, stdio: 'ignore', windowsHide: true });
+  v.unref();
+}
+
 function limpiarTodo() {
   try { ws?.close(); } catch { }
+  if (edge?.pid && process.platform === 'win32') {   // el arbol entero (browser, gpu, red, renderers...), no solo el padre
+    try { execSync(`taskkill /PID ${edge.pid} /T /F`, { stdio: 'ignore' }); } catch { }
+  }
   if (edge && perfil) {   // solo los Edge que usan MI perfil temporal
     const nombre = path.basename(perfil);
     try {
@@ -112,7 +142,8 @@ function limpiarTodo() {
   if (servidor) { try { servidor.kill(); } catch { } servidor = null; }   // solo el proceso que lanzo esta prueba
 }
 process.on('exit', limpiarTodo);
-process.on('SIGINT', () => { limpiarTodo(); process.exit(130); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, () => { limpiarTodo(); process.exit(130); });
+process.on('uncaughtException', e => { console.error('ERROR:', e.stack || e.message); limpiarTodo(); process.exit(2); });
 
 /* ---------- CDP ---------- */
 let id = 0; const pend = new Map(), oyentes = [];
@@ -509,10 +540,12 @@ async function main() {
   const spo = await (await fetch(base + '/api/spotify', { headers: { 'X-Token': token } })).json();
   spotifyFalso = JSON.stringify({ ...spo, conectado: false, usuario: null, reproducir: false });
 
-  perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'gestor-pruebas-edge-'));
+  barrerHuerfanos();
+  perfil = fs.mkdtempSync(path.join(os.tmpdir(), PREFIJO_PERFIL));
   edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu',
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--disable-features=msEdgeSidebarV2,EdgeCollections',
     `--remote-debugging-port=${puerto + 3}`, `--user-data-dir=${perfil}`, '--window-size=1500,1000', 'about:blank'], { stdio: 'ignore' });
+  vigiaDeHuerfanos();
   let lista;
   for (let i = 0; i < 80; i++) {
     try { lista = await (await fetch(`http://127.0.0.1:${puerto + 3}/json`)).json(); if (lista.find(t => t.type === 'page')) break; } catch { }
@@ -543,14 +576,14 @@ async function main() {
           const r = await cdp('Fetch.getResponseBody', { requestId: p.requestId });
           const d = JSON.parse(r.base64Encoded ? Buffer.from(r.body, 'base64').toString('utf8') : r.body);
           if (d.disco && discoFijo) d.disco = discoFijo;
-          return cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: p.responseStatusCode, responseHeaders: p.responseHeaders, body: Buffer.from(JSON.stringify(d)).toString('base64') });
+          return await cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: p.responseStatusCode, responseHeaders: p.responseHeaders, body: Buffer.from(JSON.stringify(d)).toString('base64') });
         }
-        if (!ruta) { bloqueados.push({ paso: pasoActual, que: 'externo ' + new URL(url).host }); return cdp('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }); }
-        if (p.request.method === 'POST' && !['/api/latido', '/api/adios'].includes(ruta)) { bloqueados.push({ paso: pasoActual, que: 'POST ' + ruta }); return cdp('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }); }
-        if (ruta === '/api/spotify') return cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json; charset=utf-8' }], body: Buffer.from(spotifyFalso).toString('base64') });
-        if (ruta.startsWith('/api/spotify/') || ruta.startsWith('/api/youtube') || ruta.startsWith('/api/modrinth') || ruta.startsWith('/spotify/')) { bloqueados.push({ paso: pasoActual, que: 'GET ' + ruta }); return cdp('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }); }
-        return cdp('Fetch.continueRequest', { requestId: p.requestId });
-      } catch (e) { cdp('Fetch.continueRequest', { requestId: p.requestId }).catch(() => { }); }
+        if (!ruta) { bloqueados.push({ paso: pasoActual, que: 'externo ' + new URL(url).host }); return await cdp('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }); }
+        if (p.request.method === 'POST' && !['/api/latido', '/api/adios'].includes(ruta)) { bloqueados.push({ paso: pasoActual, que: 'POST ' + ruta }); return await cdp('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }); }
+        if (ruta === '/api/spotify') return await cdp('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json; charset=utf-8' }], body: Buffer.from(spotifyFalso).toString('base64') });
+        if (ruta.startsWith('/api/spotify/') || ruta.startsWith('/api/youtube') || ruta.startsWith('/api/modrinth') || ruta.startsWith('/spotify/')) { bloqueados.push({ paso: pasoActual, que: 'GET ' + ruta }); return await cdp('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' }); }
+        return await cdp('Fetch.continueRequest', { requestId: p.requestId });
+      } catch (e) { cdp('Fetch.continueRequest', { requestId: p.requestId }).catch(() => { }); }   // un pedido que la pagina cancelo a mitad de camino: no corta la prueba
     }
   });
   await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Network.enable');

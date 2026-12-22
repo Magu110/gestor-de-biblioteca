@@ -217,6 +217,7 @@ function vistaInicio() {
           <button class="rep-play" data-rep="play" aria-label="${audio.paused ? 'Seguir' : 'Pausar'}" title="${audio.paused ? 'Seguir' : 'Pausar'}">${icono(audio.paused ? 'jugar' : 'pausa')}</button>
           <button class="icono-boton" data-rep="sig" aria-label="Tema siguiente" title="Tema siguiente">${icono('flecha')}</button>
           <button class="icono-boton redondo modo-azar" data-rep="azar" aria-pressed="${rep.azar}" title="${rep.azar ? 'Al azar: prendido' : 'Al azar'}" aria-label="Al azar">${icono('mezclar')}</button>
+          ${botonRepetir()}
           <button class="icono-boton redondo parar-musica" data-rep="cerrar" title="Parar la música" aria-label="Parar la música">${icono('parar')}</button>
           ${x.sp ? `<button class="boton fantasma" data-${x.spTipo ? `spo-abrir="${x.spTipo}/${x.id.slice(3)}"` : 'musica-ir="spotify"'}>${x.spTipo ? 'Ver la lista' : 'Ver en Spotify'}</button>` : x.ytm ? `<button class="boton fantasma" data-ytm-ver>Ver en YouTube Music</button>` : x.yt ? `<button class="boton fantasma" data-musica-ir="youtube">Ver la búsqueda</button>` : `<button class="boton fantasma" data-disco="${x.id}">Ver el disco</button>`}
           ${ytConVideo() ? `<label class="ahora-vol-h" title="Volumen: ${volumenActual()}%">${icono('volumen')}<input type="range" id="ahora-volumen" min="0" max="100" value="${volumenActual()}" style="--v:${volumenActual()}%" aria-label="Volumen"></label>` : ''}

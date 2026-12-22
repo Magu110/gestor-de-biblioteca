@@ -1,80 +1,266 @@
 {
-  "_leeme": "Borrador para el panel Fusiones (todavia no lo usa la pagina). Crossovers que ya existen entre juegos de la biblioteca. Las filas salen de la tabla mashup-cases.md de universal-modder (https://github.com/rehan-remade/universal-modder, licencia MIT, revisada el 18/12/2026). Lo que dice cada fila es lo que cuenta su autor: verificado=false hasta probarlo. nivel: 1 contenido portado, 2 los dos juegos a la vez (passthrough), 3 una mecanica reconstruida o un decomp como libreria, 4 las reglas del otro juego reimplementadas, 5 el motor entero reimplementado.",
+  "_leeme": "Lo usa el panel Fusiones (fusiones.py). Crossovers que ya existen entre juegos de la biblioteca. Las filas salen de la tabla mashup-cases.md de universal-modder (https://github.com/rehan-remade/universal-modder, licencia MIT, revisada el 18/12/2026). Lo que dice cada fila es lo que cuenta su autor: verificado=false hasta probarlo. nivel: 1 contenido portado, 2 los dos juegos a la vez (passthrough), 3 una mecanica reconstruida o un decomp como libreria, 4 las reglas del otro juego reimplementadas, 5 el motor entero reimplementado. chequeos: lo que Save Room comprueba solo (instalado, tienda, archivo en la carpeta del anfitrion, fabric) o 'manual' (lo hacés vos). video: lo que se busca en YouTube.",
   "fusiones": [
     {
       "id": "skycraft",
       "titulo": "SkyCraft: Minecraft dentro de Skyrim",
       "url": "https://github.com/chasmlol/SkyCraft",
-      "anfitrion": { "nombre": "Skyrim Special Edition", "steam": "489830" },
-      "invitado": { "nombre": "Minecraft" },
+      "anfitrion": {
+        "nombre": "Skyrim Special Edition",
+        "steam": "489830"
+      },
+      "invitado": {
+        "nombre": "Minecraft"
+      },
       "nivel": 2,
       "como": "Corren los dos a la vez. Un mod de Fabric manda las mallas de Minecraft y un plugin de SKSE las dibuja dentro de Skyrim, con su luz, niebla y sombras. La colision de Skyrim vuelve a Minecraft.",
-      "requisitos": ["Skyrim SE/AE de Steam con SKSE (la version de Microsoft Store no sirve)", "Minecraft Java con Fabric"],
-      "plataforma": ["windows"],
-      "verificado": false
+      "requisitos": [
+        "Skyrim SE/AE de Steam con SKSE (la version de Microsoft Store no sirve)",
+        "Minecraft Java con Fabric"
+      ],
+      "plataforma": [
+        "windows"
+      ],
+      "verificado": false,
+      "chequeos": [
+        {
+          "t": "Skyrim Special Edition instalado desde Steam",
+          "tipo": "tienda",
+          "juego": "anfitrion",
+          "tienda": "steam"
+        },
+        {
+          "t": "SKSE instalado en Skyrim",
+          "tipo": "archivo",
+          "juego": "anfitrion",
+          "archivos": [
+            "skse64_loader.exe"
+          ],
+          "enlace": "https://skse.silverlock.org/"
+        },
+        {
+          "t": "Minecraft Java con Fabric",
+          "tipo": "fabric",
+          "enlace": "https://fabricmc.net/use/installer/"
+        }
+      ],
+      "video": "SkyCraft mod"
     },
     {
       "id": "faith-runner",
       "titulo": "Faith Runner: el movimiento de Mirror's Edge en Skyrim y Minecraft",
       "url": "https://github.com/tnrjns/faith-runner",
-      "anfitrion": { "nombre": "Skyrim Special Edition", "steam": "489830" },
-      "invitado": { "nombre": "Mirror's Edge (mecanica reescrita, no hace falta tenerlo)" },
-      "tambien": [{ "nombre": "Minecraft" }],
+      "anfitrion": {
+        "nombre": "Skyrim Special Edition",
+        "steam": "489830"
+      },
+      "invitado": {
+        "nombre": "Mirror's Edge (mecanica reescrita, no hace falta tenerlo)"
+      },
+      "tambien": [
+        {
+          "nombre": "Minecraft"
+        }
+      ],
       "nivel": 3,
       "como": "El parkour de Mirror's Edge reescrito en Rust y metido en Skyrim (SKSE) y en Minecraft (Java FFI).",
-      "requisitos": ["Skyrim SE/AE de Steam con SKSE, o Minecraft Java"],
-      "plataforma": ["windows"],
-      "verificado": false
+      "requisitos": [
+        "Skyrim SE/AE de Steam con SKSE, o Minecraft Java"
+      ],
+      "plataforma": [
+        "windows"
+      ],
+      "verificado": false,
+      "chequeos": [
+        {
+          "t": "Skyrim Special Edition instalado desde Steam",
+          "tipo": "tienda",
+          "juego": "anfitrion",
+          "tienda": "steam"
+        },
+        {
+          "t": "SKSE instalado en Skyrim",
+          "tipo": "archivo",
+          "juego": "anfitrion",
+          "archivos": [
+            "skse64_loader.exe"
+          ],
+          "enlace": "https://skse.silverlock.org/"
+        }
+      ],
+      "video": "Faith Runner mod"
     },
     {
       "id": "libertycraft",
       "titulo": "LibertyCraft: Minecraft dentro de GTA IV",
       "url": "https://github.com/mrborghini/libertycraft",
-      "anfitrion": { "nombre": "Grand Theft Auto IV: The Complete Edition", "steam": "12210" },
-      "invitado": { "nombre": "Minecraft" },
+      "anfitrion": {
+        "nombre": "Grand Theft Auto IV: The Complete Edition",
+        "steam": "12210"
+      },
+      "invitado": {
+        "nombre": "Minecraft"
+      },
       "nivel": 2,
       "como": "Un fork de SkyCraft para GTA IV: Minecraft maneja al jugador y GTA se queda con misiones, escenas y autos.",
-      "requisitos": ["GTA IV Complete Edition con su SDK de scripts", "Minecraft Java con el mod de Fabric del proyecto"],
-      "plataforma": ["linux"],
+      "requisitos": [
+        "GTA IV Complete Edition con su SDK de scripts",
+        "Minecraft Java con el mod de Fabric del proyecto"
+      ],
+      "plataforma": [
+        "linux"
+      ],
       "nota": "El autor lo probo bajo Wine en Linux; en Windows no esta dicho que ande.",
-      "verificado": false
+      "verificado": false,
+      "chequeos": [
+        {
+          "t": "GTA IV instalado",
+          "tipo": "instalado",
+          "juego": "anfitrion"
+        },
+        {
+          "t": "Cargador de scripts (ASI Loader) en GTA IV",
+          "tipo": "archivo",
+          "juego": "anfitrion",
+          "archivos": [
+            "dinput8.dll",
+            "ScriptHookIV.dll"
+          ]
+        },
+        {
+          "t": "Minecraft Java con Fabric",
+          "tipo": "fabric",
+          "enlace": "https://fabricmc.net/use/installer/"
+        }
+      ],
+      "video": "LibertyCraft mod"
     },
     {
       "id": "newvegascraft",
       "titulo": "NewVegasCraft: Minecraft dentro de Fallout: New Vegas",
       "url": "https://github.com/Davozh/new-vegascraft",
-      "anfitrion": { "nombre": "Fallout: New Vegas", "steam": "22380" },
-      "invitado": { "nombre": "Minecraft" },
+      "anfitrion": {
+        "nombre": "Fallout: New Vegas",
+        "steam": "22380"
+      },
+      "invitado": {
+        "nombre": "Minecraft"
+      },
       "nivel": 2,
       "como": "Minecraft se dibuja encima de New Vegas respetando la profundidad (xNVSE + ReShade), y comparten el estado por WebSocket.",
-      "requisitos": ["Fallout: New Vegas de Steam 1.4.0.525 con xNVSE", "ReShade", "Minecraft Java"],
-      "plataforma": ["windows", "linux"],
-      "verificado": false
+      "requisitos": [
+        "Fallout: New Vegas de Steam 1.4.0.525 con xNVSE",
+        "ReShade",
+        "Minecraft Java"
+      ],
+      "plataforma": [
+        "windows",
+        "linux"
+      ],
+      "verificado": false,
+      "chequeos": [
+        {
+          "t": "Fallout: New Vegas instalado desde Steam",
+          "tipo": "tienda",
+          "juego": "anfitrion",
+          "tienda": "steam"
+        },
+        {
+          "t": "xNVSE instalado",
+          "tipo": "archivo",
+          "juego": "anfitrion",
+          "archivos": [
+            "nvse_loader.exe"
+          ],
+          "enlace": "https://github.com/xNVSE/NVSE/releases"
+        },
+        {
+          "t": "ReShade en New Vegas",
+          "tipo": "archivo",
+          "juego": "anfitrion",
+          "archivos": [
+            "d3d9.dll",
+            "dxgi.dll"
+          ],
+          "enlace": "https://reshade.me/"
+        },
+        {
+          "t": "Minecraft Java con Fabric",
+          "tipo": "fabric",
+          "enlace": "https://fabricmc.net/use/installer/"
+        }
+      ],
+      "video": "NewVegasCraft mod"
     },
     {
       "id": "mhw-crossover",
       "titulo": "Minecraft dentro de Monster Hunter: World",
       "url": "https://github.com/justbustin/minecraft-crossover-bridge",
-      "anfitrion": { "nombre": "Monster Hunter World", "steam": "582010" },
-      "invitado": { "nombre": "Minecraft" },
+      "anfitrion": {
+        "nombre": "Monster Hunter World",
+        "steam": "582010"
+      },
+      "invitado": {
+        "nombre": "Minecraft"
+      },
       "nivel": 2,
       "como": "Minecraft maneja el movimiento y la camara; el dano se pasa a la vida real de los monstruos.",
-      "requisitos": ["MHW 15.23.00", "Minecraft 1.21.1 con Fabric"],
-      "plataforma": ["macos"],
+      "requisitos": [
+        "MHW 15.23.00",
+        "Minecraft 1.21.1 con Fabric"
+      ],
+      "plataforma": [
+        "macos"
+      ],
       "nota": "Solo macOS con CrossOver: en esta PC quedaria en gris.",
-      "verificado": false
+      "verificado": false,
+      "chequeos": [
+        {
+          "t": "Monster Hunter: World instalado",
+          "tipo": "instalado",
+          "juego": "anfitrion"
+        },
+        {
+          "t": "Minecraft Java con Fabric",
+          "tipo": "fabric",
+          "enlace": "https://fabricmc.net/use/installer/"
+        }
+      ],
+      "video": "Minecraft dentro de Monster Hunter mod"
     },
     {
       "id": "g64",
       "titulo": "G64: Mario 64 dentro de Garry's Mod",
       "url": "https://github.com/ckosmic/g64",
-      "anfitrion": { "nombre": "Garry's Mod", "steam": "4000" },
-      "invitado": { "nombre": "Super Mario 64 (tu propia ROM)" },
+      "anfitrion": {
+        "nombre": "Garry's Mod",
+        "steam": "4000"
+      },
+      "invitado": {
+        "nombre": "Super Mario 64 (tu propia ROM)"
+      },
       "nivel": 3,
       "como": "libsm64 convierte el decomp de Mario 64 en una libreria: Garry's Mod le pasa la colision y los controles, y Mario se mueve igual que en el original.",
-      "requisitos": ["Garry's Mod", "Una ROM de Super Mario 64 (US) tuya"],
-      "plataforma": ["windows"],
-      "verificado": false
+      "requisitos": [
+        "Garry's Mod",
+        "Una ROM de Super Mario 64 (US) tuya"
+      ],
+      "plataforma": [
+        "windows"
+      ],
+      "verificado": false,
+      "chequeos": [
+        {
+          "t": "Garry's Mod instalado",
+          "tipo": "instalado",
+          "juego": "anfitrion"
+        },
+        {
+          "t": "Una ROM de Super Mario 64 (US) tuya",
+          "tipo": "manual"
+        }
+      ],
+      "video": "G64 mod"
     }
   ]
 }

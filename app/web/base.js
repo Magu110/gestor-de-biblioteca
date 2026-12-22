@@ -127,8 +127,13 @@ function estrellas(n, { clase = '', todas = true, editable = false } = {}) {
 /* ---------- avisos y confirmaciones ---------- */
 function aviso(texto, { error = false, accion = null, ms = 4500 } = {}) {
   const el = document.createElement('div');
-  el.className = 'aviso' + (error ? ' error' : '');
-  el.innerHTML = `<span>${esc(texto)}</span>`;
+  // el icono dice de que se trata: error, algo que esta pasando (termina en "…") o listo
+  const tipo = error ? 'error' : /…$/.test(texto) ? 'curso' : 'ok';
+  const ico = tipo === 'error' ? icono('aviso') : tipo === 'curso' ? icono('recargar').replace('<svg', '<svg class="girar"') : icono('ok');
+  el.className = 'aviso ' + tipo;
+  el.setAttribute('role', error ? 'alert' : 'status');
+  el.style.setProperty('--dura', (error ? 8000 : ms) + 'ms');
+  el.innerHTML = `<i class="aviso-ico" aria-hidden="true">${ico}</i><span>${esc(texto)}</span>`;
   if (accion) {
     const b = document.createElement('button');
     b.textContent = accion.texto;
