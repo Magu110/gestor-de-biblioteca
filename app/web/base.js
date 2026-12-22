@@ -4,6 +4,17 @@
 
 const TOKEN = document.querySelector('meta[name=token]').content;
 const MENOS_MOVIMIENTO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// modo liviano (23/12): para PCs con poca memoria o pocos nucleos. El panel grande cambia de juego cada 15 s (no 9) y
+// con un fundido simple (sin escalas, rebotes, sombras con filtro, desenfoques ni neblina); el logo sin el brillo
+// periodico y, en el historico, el neon cada 7,8 s. Se prende solo con 4 GB o
+// menos o 4 hilos o menos; la llave de Configuracion (localStorage.modoLiviano '1' o '0') manda sobre eso
+const LIVIANO_SOLO = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
+let LIVIANO = localStorage.modoLiviano ? localStorage.modoLiviano === '1' : LIVIANO_SOLO;
+document.documentElement.classList.toggle('liviano', LIVIANO);
+function ponerLiviano(si) {
+  LIVIANO = si; localStorage.modoLiviano = si ? '1' : '0';
+  document.documentElement.classList.toggle('liviano', si);
+}
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 

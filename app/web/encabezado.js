@@ -25,7 +25,7 @@ function armarMarca() {
   // calor: el brillo que recorre las letras se prende solo mientras pasa (1,7 s de cada 9 s), en el mismo momento que antes
   const quieto = matchMedia('(prefers-reduced-motion: reduce)');
   const brillar = () => {
-    if (document.hidden || quieto.matches || !m.classList.contains('lista') || m.classList.contains('historico')) return;
+    if (document.hidden || quieto.matches || LIVIANO || !m.classList.contains('lista') || m.classList.contains('historico')) return;   // liviano: sin brillo (se repinta en cada cuadro)
     $$('.tinta', m).forEach((t, k) => t.animate(
       [{ backgroundPosition: '100% 0, 0 0' }, { backgroundPosition: '0% 0, 0 0' }],
       { duration: 1260, delay: k * 70, easing: 'ease-in-out' }));
@@ -34,10 +34,11 @@ function armarMarca() {
   // historico en neon: cada 2,6 s un haz de otro color recorre el cartel y prende las letras de a una (con un
   // titileo al arrancar) y se vuelven a apagar al tono de tubo apagado. Fuera del historico no hace nada.
   const NEON = ['#ff3fa4', '#3ee6ff', '#a6ff4d', '#ffb23e', '#b56bff', '#ff5b4d'];
-  let tanda = 0;
+  let tanda = 0, vueltas = 0;
   m.insertAdjacentHTML('beforeend', '<span class="marca-haz" aria-hidden="true"></span>');
   const neon = () => {
     if (document.hidden || quieto.matches || !m.classList.contains('historico') || document.documentElement.classList.contains('reactor')) return;
+    if (LIVIANO && vueltas++ % 3) return;   // liviano: una tanda cada 7,8 s en vez de cada 2,6
     const c = NEON[tanda++ % NEON.length], off = getComputedStyle(m).getPropertyValue('--neon-off').trim() || '#4f4a6b';
     const vivo = `color-mix(in oklab, ${c} 72%, #fff)`, paso = 85;
     const piezas = $$('.letra', m);
@@ -443,6 +444,7 @@ function despedirse(deVerdad) {
   const h = document.documentElement;
   if (!deVerdad) {
     h.classList.add('chau-suave');
+    sonidoChau();
     return new Promise(r => setTimeout(r, 210));
   }
   // 22/12 (noche): salir del todo es el reactor al reves. Se apaga el resto, el panel (la linea de luz sube), la
@@ -473,7 +475,26 @@ function tapasOscuras(caja) {
 // el apagado de la despedida corta se saca ni bien la ventana queda escondida (y de nuevo al volver, por las dudas):
 // antes quedaba puesto y al traer la ventana se veia vacia
 const reencender = () => { document.documentElement.classList.remove('chau-suave'); if (!$('#despedida')) document.documentElement.classList.remove('rx-sale'); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) reencender(); });
+// la entrada corta (23/12): el par de la despedida corta. Cuando la ventana vuelve de estar escondida (la X, el icono
+// junto al reloj o Ctrl+Alt+J; no al volver de minimizada) se prende en 0,35 s con un destello del logo. Si en
+// Configuracion esta "Repetir la intro al volver", la intro entera la reemplaza (Tauri avisa "mostrada" antes de mostrar)
+let estabaEscondida = false;
+function holaSuave() {
+  const h = document.documentElement;
+  if (MENOS_MOVIMIENTO || $('#intro') || $('#despedida')) return;
+  h.classList.remove('hola-suave'); void h.offsetWidth; h.classList.add('hola-suave');
+  sonidoHola();
+  setTimeout(() => h.classList.remove('hola-suave'), 800);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    const v = window.__TAURI__?.window?.getCurrentWindow?.();
+    if (v) v.isMinimized().then(m => { estabaEscondida = !m; }).catch(() => { });
+    return;
+  }
+  reencender();
+  if (estabaEscondida) { estabaEscondida = false; setTimeout(holaSuave, 60); }   // un instante: si llego la intro entera, gana ella
+});
 addEventListener('focus', reencender);
 if (window.__TAURI__?.event) {
   window.__TAURI__.event.listen('mostrada', reencender);

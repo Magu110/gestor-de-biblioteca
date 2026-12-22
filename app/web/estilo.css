@@ -3454,3 +3454,22 @@ html.rx-espera .marca-caja .marca .slot { animation: rx-slot .8s calc(.3s + var(
 @keyframes rx-tapa-prende { 0% { opacity: .13; } 8% { opacity: .7; filter: grayscale(0) brightness(1.15); } 12% { opacity: .3; } 18%, 45% { opacity: .62; filter: grayscale(0) brightness(1);
   box-shadow: 0 0 26px color-mix(in oklab, var(--rx-c, #6f8fe0) 45%, transparent); } 100% { opacity: .13; filter: grayscale(1) brightness(.8); } }
 @keyframes rx-carga-sale-pared { to { opacity: 0; } }
+
+/* ---------- la entrada corta (23/12): el par de chau-suave, al volver de estar escondida ---------- */
+html.hola-suave body { animation: hola-suave .35s cubic-bezier(.2, .7, .2, 1) both; }
+html.hola-suave .marca-caja .marca > button { animation: hola-logo .6s .12s linear both; }
+@keyframes hola-suave { from { opacity: 0; transform: scale(.985); } }
+@keyframes hola-logo { 0% { filter: brightness(1); } 18% { filter: brightness(1.6) drop-shadow(0 0 12px color-mix(in oklab, var(--m1) 60%, transparent)); }
+  30% { filter: brightness(.85); } 48% { filter: brightness(1.35) drop-shadow(0 0 8px color-mix(in oklab, var(--m1) 45%, transparent)); } 100% { filter: none; } }
+
+/* ---------- modo liviano (23/12): el panel grande cambia con un fundido simple ----------
+   Lo que mas gastaba con la app quieta era el cambio de juego: el fondo a pantalla completa entrando con escala, el
+   logo con rebote y sombra con filtro, y en el historico desenfoques, sepia y la neblina con mascara. */
+html.liviano .portada-juego .fondo { transform: none; animation: liviano-fundido .5s linear both; }
+html.liviano .portada-juego .fondo.entra, html.liviano #destacado.hist .fondo.entra { animation: liviano-fundido .8s linear both; filter: none; -webkit-mask: none; mask: none; }
+html.liviano #destacado > :not(.fondo):not(.rotacion), html.liviano #destacado.hist > :not(.fondo):not(.rotacion) { transition: opacity .25s linear; filter: none; }
+html.liviano .cambiando > :not(.fondo):not(.rotacion), html.liviano #destacado.hist.cambiando > :not(.fondo):not(.rotacion) { opacity: 0; transform: none; filter: none; }
+html.liviano #destacado.entrando :is(.motivo, .logo, .titulo-juego, .dato, .acciones, .opinion-destacada) { animation: liviano-fundido .35s linear both; }
+html.liviano .portada-juego .logo { filter: none; }
+html.liviano .neblina { display: none; }
+@keyframes liviano-fundido { from { opacity: 0; } }

@@ -190,3 +190,18 @@ function sonidoOutro() {
   }
   golpe(c, t + 1.38, .3, 55, 30);               // el ultimo click
 }
+
+/* la despedida corta (esconder la ventana) y la entrada corta (volver): un suspiro de dos notas, para abajo y para arriba */
+function sonidoChau() {
+  prepararSonido();
+  const c = sndListo(); if (!c) return;
+  const t = c.currentTime + .01;
+  brillo(c, t, 784, .3, .35); brillo(c, t + .08, 523, .25, .5);
+}
+function sonidoHola() {
+  prepararSonido();
+  const c = sndListo(); if (!c) return;
+  const t = c.currentTime + .02;
+  chispa(c, t, .35, 3000);
+  brillo(c, t + .02, 523, .22, .4); brillo(c, t + .11, 784, .32, .7);
+}

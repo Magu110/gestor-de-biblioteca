@@ -336,7 +336,7 @@ function pintarDestacado() {
   if (viejos.length) {
     rotacion.previousElementSibling.classList.add('entra');   // el fondo nuevo entra fundiendose sobre el anterior
     // 22/12: en el historico una neblina cruza desde la izquierda y deja el juego nuevo a su paso
-    if (rot.modo === 'historico' && !MENOS_MOVIMIENTO) {
+    if (rot.modo === 'historico' && !MENOS_MOVIMIENTO && !LIVIANO) {
       el.querySelector(':scope > .neblina')?.remove();
       rotacion.insertAdjacentHTML('beforebegin', '<div class="neblina" aria-hidden="true"><i></i><i></i><i></i><i></i></div>');
       const n = rotacion.previousElementSibling; setTimeout(() => n.remove(), 3200);
@@ -427,7 +427,7 @@ const ROTAR_RAPIDO_MS = 5500;   // modo historico: los que no tienen opinion esc
 function programarRotacion() {
   clearTimeout(rot.t);
   if (rot.ids.length < 2 || MENOS_MOVIMIENTO || (rot.modo !== 'historico' && estaJugando(rot.ids[rot.i]))) return;   // jugando: se queda en ese
-  const ms = rot.modo === 'historico' && !opinionDe(rot.ids[rot.i])?.texto ? ROTAR_RAPIDO_MS : ROTAR_MS;
+  const ms = (rot.modo === 'historico' && !opinionDe(rot.ids[rot.i])?.texto ? ROTAR_RAPIDO_MS : ROTAR_MS) * (LIVIANO ? 15 / 9 : 1);   // liviano: cada 15 s
   rot.t = setTimeout(() => rotar(rot.i + 1), ms);
 }
 
