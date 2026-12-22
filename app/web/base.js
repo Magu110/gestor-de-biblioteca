@@ -11,6 +11,12 @@ const MENOS_MOVIMIENTO = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LIVIANO_SOLO = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
 let LIVIANO = localStorage.modoLiviano ? localStorage.modoLiviano === '1' : LIVIANO_SOLO;
 document.documentElement.classList.toggle('liviano', LIVIANO);
+// Fusión y NetGaming (beta) se pueden esconder de la barra desde Configuración
+document.documentElement.classList.toggle('sin-beta', localStorage.ocultarBeta === '1');
+function ponerSinBeta(si) {
+  localStorage.ocultarBeta = si ? '1' : '0';
+  document.documentElement.classList.toggle('sin-beta', si);
+}
 function ponerLiviano(si) {
   LIVIANO = si; localStorage.modoLiviano = si ? '1' : '0';
   document.documentElement.classList.toggle('liviano', si);

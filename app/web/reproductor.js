@@ -669,16 +669,20 @@ audio.addEventListener('ended', () => {   // al terminar sigue con el proximo; a
   if (rep.lista) return siguienteLista(false, true);
   if (rep.azar ?rep.sonados.size < n : rep.i + 1 < n) tocar(rep.disco, rep.formato, proximo(1));
 });
+// la barra se deja quieta solo mientras la arrastrás (antes miraba el foco, y despues de un toque quedaba trabada hasta hacer clic en otro lado)
+let barraArrastrada = null;
+document.addEventListener('pointerdown', ev => { if (ev.target.matches?.('#rep-barra, #ahora-barra')) barraArrastrada = ev.target; }, true);
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { barraArrastrada = null; }, true);
 audio.addEventListener('timeupdate', () => {
   if (!audio.duration) return;
-  if (document.activeElement !== $('#rep-barra')) $('#rep-barra').value = Math.round(audio.currentTime / audio.duration * 1000);
+  if (barraArrastrada !== $('#rep-barra')) $('#rep-barra').value = Math.round(audio.currentTime / audio.duration * 1000);
   $('#rep-tiempo').textContent = `${mmss(audio.currentTime)} / ${mmss(audio.duration)}`;
   const avance = audio.currentTime / audio.duration;
   $('#reproductor').style.setProperty('--p', avance);
   $('.avance-anillo').style.strokeDashoffset = 295.3 * (1 - avance);
   const ab = $('#ahora-barra');   // la barra de la tarjeta "sonando ahora", si esta a la vista
   if (ab) {
-    if (document.activeElement !== ab) { ab.value = Math.round(avance * 1000); ab.style.setProperty('--p', avance * 100 + '%'); }
+    if (barraArrastrada !== ab) { ab.value = Math.round(avance * 1000); ab.style.setProperty('--p', avance * 100 + '%'); }
     $('#ahora-va').textContent = mmss(audio.currentTime);
     $('#ahora-dura').textContent = mmss(audio.duration);
   }

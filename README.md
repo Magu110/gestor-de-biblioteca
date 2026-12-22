@@ -299,7 +299,7 @@ Con todo lo que se junta desde la versión anterior se decide qué número sube:
 
 | Sube | Cuándo | Ejemplo |
 |---|---|---|
-| **A** | muchas funciones nuevas juntas (3 o más líneas `nuevo:`) | 1.4.2 → **2**.0.0 |
+| **A** | solo a mano, para un salto grande (*Actions → instalador → Run workflow* → A) | 1.4.2 → **2**.0.0 |
 | **B** | alguna función nueva, o algo sumado a lo que ya había | 1.4.2 → 1.**5**.0 |
 | **C** | solo arreglos o retoques de diseño | 1.4.2 → 1.4.**3** |
 

@@ -231,7 +231,9 @@ function spEstado(s) {
   const antesPos = spPos();
   // "una vez más": Spotify volvio a empezar el mismo tema (estaba cerca del final y ahora esta al principio): se apaga
   if (rep.repetir === 1 && !s.paused && sp.dur && antesPos > sp.dur - 6000 && s.position < 4000) ponerRepetir(0);
-  sp.pausado = s.paused; sp.pos = s.position; sp.t0 = performance.now(); if (s.duration) sp.dur = s.duration;
+  // justo despues de un salto en la barra, Spotify a veces avisa todavia la posicion vieja: se ignora 1,5 s para que no rebote
+  const vieja = sp.saltoHasta > performance.now() && Math.abs(s.position - antesPos) > 2500;
+  sp.pausado = s.paused; sp.pos = vieja ? antesPos : s.position; sp.t0 = performance.now(); if (s.duration) sp.dur = s.duration;
   if (!s.paused) {
     sp.yaSono = true;
     if (sp.emitido !== 'play') { sp.emitido = 'play'; emitir('play'); }
@@ -283,7 +285,7 @@ for (const prop of ['paused', 'currentTime', 'duration', 'volume', 'muted']) {
     },
     set(v) {
       if (!rep.sp) return previo.set.call(audio, v);
-      if (prop === 'currentTime') { if (sp.listo) { sp.player.seek(Math.round(v * 1000)); sp.pos = v * 1000; sp.t0 = performance.now(); } return; }
+      if (prop === 'currentTime') { if (sp.listo) { sp.player.seek(Math.round(v * 1000)); sp.pos = v * 1000; sp.t0 = performance.now(); sp.saltoHasta = sp.t0 + 1500; } return; }
       if (nativo.set) nativo.set.call(audio, v);
       if (prop === 'volume' || prop === 'muted') spVolumen();
     },

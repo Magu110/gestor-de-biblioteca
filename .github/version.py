@@ -5,8 +5,8 @@ La version es A.B.C. Cada commit (en su titulo o en cualquier linea del cuerpo) 
   mejora: <algo sumado a lo que ya habia>
   arreglo: <un arreglo, o un retoque de diseño>
 y con todo lo juntado desde la ultima version:
-  A (1.4.2 -> 2.0.0): muchas funciones nuevas, MUCHAS_NUEVAS o mas lineas nuevo:
-  B (1.4.2 -> 1.5.0): alguna funcion nueva (menos de MUCHAS_NUEVAS) o alguna mejora
+  A (1.4.2 -> 2.0.0): solo a mano (Actions -> instalador -> Run workflow -> A), para un salto grande de verdad
+  B (1.4.2 -> 1.5.0): alguna funcion nueva o alguna mejora (las haya juntas o no)
   C (1.4.2 -> 1.4.3): solo arreglos o retoques de diseño
 Sin ninguna linea (documentacion, pruebas...), no se publica nada.
 
@@ -15,7 +15,6 @@ Escribe version=X.Y.Z y publicar=true|false en $GITHUB_OUTPUT (o en pantalla) y 
 import os, re, subprocess, sys
 
 TIPOS = ('nuevo', 'mejora', 'arreglo')
-MUCHAS_NUEVAS = 3   # desde cuantas funciones nuevas juntas se sube la A
 TITULOS = {'nuevo': 'Funciones nuevas', 'mejora': 'Mejoras', 'arreglo': 'Arreglos'}
 PATRON = re.compile(r'^\s*[-*]?\s*(nuevo|nueva|mejora|arreglo)\s*:\s*(.+)$', re.I)
 
@@ -43,8 +42,6 @@ def main():
 
     if forzado in ('a', 'b', 'c'):
         salto = forzado
-    elif len(items['nuevo']) >= MUCHAS_NUEVAS:
-        salto = 'a'
     elif items['nuevo'] or items['mejora']:
         salto = 'b'
     elif items['arreglo']:

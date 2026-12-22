@@ -33,6 +33,7 @@ function pintarConfig() {
         <div class="cf-tema" role="group" aria-label="Tema"><button type="button" data-aspecto="oscuro" aria-pressed="${!claro}">Oscuro</button><button type="button" data-aspecto="claro" aria-pressed="${claro}">Claro</button></div></div>
       <div class="cf-fila"><span><b>Modo liviano</b><small>Para PCs con pocos recursos: el panel grande cambia de juego cada 15 s y con un fundido simple, y el logo brilla menos.${LIVIANO_SOLO ? ' Esta PC lo prende sola.' : ''}</small></span>${llave('data-liviano', LIVIANO)}</div>
       <div class="cf-fila"><span><b>Sonidos de la intro</b><small>Muy bajitos, al prenderse y al apagarse Save Room.</small></span>${llave('data-sonidos', localStorage.sonidosIntro !== '0')}</div>
+      <div class="cf-fila"><span><b>Ocultar las funciones beta</b><small>Saca Fusión y NetGaming de la barra de arriba. Siguen ahí para cuando quieras volver a verlas.</small></span>${llave('data-sin-beta', localStorage.ocultarBeta === '1')}</div>
       ${ev ? `<div class="cf-fila"><span><b>Repetir la intro al volver</b><small>La intro entera cada vez que traés la ventana. Apagado, vuelve con una entrada corta.</small></span>${llave('data-app="intro"', app?.intro, !app)}</div>` : ''}
     </section>
     <section class="cf-seccion"><h3>Al prender la compu</h3>
@@ -101,6 +102,8 @@ $('#config').addEventListener('click', async e => {
   }
   const li = e.target.closest('[data-liviano]');
   if (li) { const si = li.getAttribute('aria-checked') !== 'true'; li.setAttribute('aria-checked', si); ponerLiviano(si); programarRotacion(); return; }
+  const sb = e.target.closest('[data-sin-beta]');
+  if (sb) { const si = sb.getAttribute('aria-checked') !== 'true'; sb.setAttribute('aria-checked', si); ponerSinBeta(si); return; }
   const so = e.target.closest('[data-sonidos]');
   if (so) {
     const si = so.getAttribute('aria-checked') !== 'true'; so.setAttribute('aria-checked', si);
