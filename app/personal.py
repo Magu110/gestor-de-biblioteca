@@ -22,6 +22,10 @@ AJUSTES_BASE = {
                                    'Un numero muy grande (por ejemplo 9999) lo apaga.',
         'respaldosAutomaticos': 'Cuantos respaldos automaticos (antes de jugar y al cerrar) se guardan por juego. Los mas viejos van '
                                 'a la Papelera. Los que hiciste a mano no se borran nunca.',
+        'respaldoModo': 'Cuando se respaldan solas las partidas. 4 = uno solo: cada vez que cerras un juego se pisa el mismo '
+                        'respaldo (ocupa lo minimo). 1 = moderado: al cerrar, como mucho uno por dia y por juego. '
+                        '2 = cada vez que cerras un juego. 3 = apagado (solo a mano). Salvo apagado, no se respalda si la partida '
+                        'no cambio desde el ultimo respaldo, ni si las partidas pesan mas de 500 MB (te avisa una vez).',
         'copiaDrive': '1 = cada respaldo de partidas se copia tambien a Google Drive (Mi unidad\\Save Room\\Respaldos). '
                       '0 = no. Necesita Google Drive para computadoras instalado.',
     },
@@ -31,8 +35,9 @@ AJUSTES_BASE = {
     'cuentaSteam': 0,
     'respaldoAntesDeJugarDias': 7,
     'respaldoAlCerrarMinutos': 5,
-    'respaldosAutomaticos': 10,
+    'respaldosAutomaticos': 5,
     'copiaDrive': 0,
+    'respaldoModo': 1,
 }
 IMAGENES = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')
 VIDEOS = ('.mp4', '.webm', '.mkv', '.mov')
@@ -60,6 +65,16 @@ def ajustes():
     if not isinstance(a, dict):
         _escribir(ARCH_AJUSTES, AJUSTES_BASE)   # la primera vez lo crea, para que se pueda editar a mano
         a = {}
+    elif 'respaldoModo' not in a:
+        # 22/12: ajustes.json de antes del modo de respaldos. Si los automaticos seguian en el 10 de antes (nunca los
+        # cambiaste), pasan a los 5 nuevos; se agrega el modo moderado. Una sola vez
+        with _lock:
+            if a.get('respaldosAutomaticos') == 10:
+                a['respaldosAutomaticos'] = 5
+            a['respaldoModo'] = 1
+            if isinstance(a.get('_ayuda'), dict):
+                a['_ayuda'] = AJUSTES_BASE['_ayuda']
+            _escribir(ARCH_AJUSTES, a)
     r = {k: v for k, v in AJUSTES_BASE.items() if k != '_ayuda'}
     for k in r:
         if isinstance(a.get(k), int) and a[k] > 0:

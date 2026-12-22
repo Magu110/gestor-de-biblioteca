@@ -31,15 +31,24 @@ audio.pause = () => {
 audio.play = () => { if (fundido) { clearTimeout(fundido); fundido = null; audio.volume = volAntes; } return playSeco(); };
 const musicaAbierta = () => !$('#musica').hidden;
 
-async function cargarMusica() {
+// rapido (22/12): al abrir, antes de que terminen de detectarse los juegos (10 s en frio), asi la musica arranca
+// durante la intro. Despues de los juegos se pide completa (con cada disco unido a su juego) y esa manda.
+let musicaCompleta = false;
+// la intro espera esto (como mucho unos segundos): se cumple cuando el primer tema ya suena, o cuando se sabe que no
+// va a sonar nada (no hay temas marcados, fallo, o falta un toque para poder sonar). Trae {titulo} si suena algo
+let avisarMusica;
+const musicaLista = new Promise(r => { avisarMusica = x => { r(x || {}); avisarMusica = () => { }; }; });
+async function cargarMusica(rapido = false) {
   try {
-    const d = await api('/api/musica');
+    const d = await api('/api/musica' + (rapido ? '?rapido=1' : ''));
+    if (rapido && musicaCompleta) return;
+    if (!rapido) musicaCompleta = true;
     estado.musica = d.discos;
     estado.carpetaMusica = d.carpeta; estado.spotifyApp = d.spotify_app; estado.paraBajar = d.para_bajar || [];
     if (musicaAbierta() && $('#musica').dataset.vista === 'local') pintarMusica('local');
     ponerVista(rep.vista);
     arrancarMusica();
-  } catch (e) { /* sin musica no pasa nada */ }
+  } catch (e) { avisarMusica(); /* sin musica no pasa nada */ }
 }
 
 function formatoDe(x) {
@@ -325,8 +334,11 @@ function vistaFondo() {
         <button type="button" class="fondo-llave" role="switch" aria-checked="${!off}" data-fuente-fondo="${clave}" title="${off ? `Volver a sumar ${nombre} a la lista` : `Que ${nombre} no suene en la lista`}" aria-label="${nombre} en la lista de fondo"><i></i></button></h3>
       <ol class="temas temas-fondo" aria-label="${nombre}">${g.map(([e, k]) => {
       const d = discoPorId(e.id), t = d.formatos[e.f][e.i];
+      // 22/12: la foto de cada tema (en Spotify cada uno tiene la suya); sin foto, el numero en vez de una imagen rota
+      const tapa = d.tapa ? (t.img || (d.sp ? d.img : urlTapaDisco(d.id))) : '';
+      const num = `<span class="num">${k >= 0 ? k + 1 : ''}</span>`;
       return `<li><button class="tema${rep.disco === e.id && rep.formato === e.f && rep.i === e.i ? ' sonando' : ''}" ${k >= 0 ? `data-tema-fondo="${k}"` : 'disabled'} data-disco-id="${e.id}" data-tema-formato="${e.f}" data-tema="${e.i}" style="--k:${k}">
-        <span class="tema-n">${d.tapa ? `<img class="tema-tapa" src="${urlTapaDisco(d.id)}" alt="">` : `<span class="num">${k >= 0 ? k + 1 : ''}</span>`}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tema-t">${esc(t.titulo)}<small>${esc(d.corto)}</small></span><span class="tema-alba${estaMarcado(marcas, e.id, t.titulo) ? ' si' : ''}" role="button" tabindex="0" data-arranque="${esc(t.titulo)}" data-disco-id="${e.id}" aria-pressed="true" aria-label="Sacar de la lista de fondo" title="Sacar de la lista de fondo">${icono('alba')}</span><span class="tema-d">${t.seg ? mmss(t.seg) : ''}</span><span class="tema-p">${t.bytes ? peso(t.bytes) : ''}</span>
+        <span class="tema-n">${tapa ? `<img class="tema-tapa" src="${esc(tapa)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='${num.replace(/"/g, '&quot;')}'">` : num}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tema-t">${esc(t.titulo)}<small>${esc(d.corto)}</small></span><span class="tema-alba${estaMarcado(marcas, e.id, t.titulo) ? ' si' : ''}" role="button" tabindex="0" data-arranque="${esc(t.titulo)}" data-disco-id="${e.id}" aria-pressed="true" aria-label="Sacar de la lista de fondo" title="Sacar de la lista de fondo">${icono('alba')}</span><span class="tema-d">${t.seg ? mmss(t.seg) : ''}</span><span class="tema-p">${t.bytes ? peso(t.bytes) : ''}</span>
       </button></li>`;
     }).join('')}</ol></section>` : '';
     }).join('') : `<div class="musica-vacio"><p>Todavía no marcaste temas. Abrí un disco de <button class="enlace" data-musica-ir="local">Música local</button> y tocá el amanecer al lado de los que quieras que suenen de fondo.</p></div>`}`;
@@ -502,11 +514,40 @@ function marcarArranque(id, titulo) {
 }
 var musicaArrancada = false;
 function arrancarMusica() {
-  if (musicaArrancada || rep.disco) return;   // una vez por carga de la pagina (abrir o F5)
+  if (musicaArrancada || rep.disco) return avisarMusica();   // una vez por carga de la pagina (abrir o F5)
   musicaArrancada = true;
   const l = listaArranque();
-  if (!l.length) return;
-  empezarLista(l, true, null);
+  if (!l.length) return avisarMusica();
+  // el primero, de lo que suena al toque: un tema de la compu (YouTube y Spotify tardan en conectarse)
+  const locales = l.map((e, k) => k).filter(k => !esOnline(l[k].id));
+  empezarLista(l, true, null, locales.length ? locales[Math.floor(Math.random() * locales.length)] : undefined);
+  const titulo = discoPorId(rep.disco)?.formatos[rep.formato]?.[rep.i]?.titulo;
+  if (rep.yt || rep.sp) avisarMusica({ titulo });   // YouTube y Spotify avisan a su manera: alcanza con que se pidio
+  else {
+    entrarDeAPoco();
+    audio.addEventListener('playing', () => avisarMusica({ titulo }), { once: true });
+    audio.addEventListener('error', () => avisarMusica(), { once: true });
+  }
+}
+// la primera vez que suena, sube de a poco (~2,5 s), a la par de la intro. Si movés el volumen o pausás, se corta
+function entrarDeAPoco() {
+  const meta = audio.volume; if (!meta) return;
+  let puesto = 0; audio.volume = 0;
+  const cortar = () => { audio.removeEventListener('pause', alPausar); if (Math.abs(audio.volume - puesto) <= .002) audio.volume = meta; puesto = -1; };
+  const alPausar = () => { if (puesto >= 0) { puesto = -1; audio.volume = meta; } };
+  audio.addEventListener('pause', alPausar);
+  audio.addEventListener('playing', () => {
+    const t0 = performance.now();
+    const paso = () => {
+      if (puesto < 0) return;
+      if (Math.abs(audio.volume - puesto) > .002) return cortar();   // lo movio la persona
+      const k = Math.min(1, (performance.now() - t0) / 2500);
+      audio.volume = puesto = meta * k * k;
+      if (k < 1) setTimeout(paso, 40); else cortar();
+    };
+    paso();
+  }, { once: true });
+  setTimeout(() => { if (puesto === 0 && audio.paused) cortar(); }, 8000);   // si nunca arranco (sin permiso), queda como estaba
 }
 // la lista que suena se pone al dia cuando marcas o desmarcas (la de fondo, o la del amanecer de un disco)
 function refrescarListaSonando() {
@@ -556,6 +597,7 @@ function anteriorLista() {
 }
 // si el navegador no deja sonar sin un toque, arranca con el primer toque o tecla
 function esperarGesto() {
+  avisarMusica();   // sin un toque no va a sonar: la intro no lo espera
   const seguir = () => { removeEventListener('pointerdown', seguir, true); removeEventListener('keydown', seguir, true); if (rep.disco && audio.paused) audio.play().catch(() => { }); };
   addEventListener('pointerdown', seguir, true); addEventListener('keydown', seguir, true);
 }

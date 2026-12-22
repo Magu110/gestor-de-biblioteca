@@ -201,6 +201,42 @@ def respaldar_partidas(juego, rutas, nota='manual'):
 
 
 AUTOMATICOS = (' antes de jugar.zip', ' al cerrar.zip')
+GRANDE = 500 * 1024 * 1024   # partidas de mas de 500 MB no se respaldan solas (te avisa una vez)
+
+
+def partidas_info(rutas, tope=50000):
+    """(fecha del archivo mas nuevo, bytes en total) de las carpetas (o archivos) de partidas. Para decidir si hace falta
+    un respaldo automatico: si nada cambio desde el ultimo, no. Corta a los `tope` archivos."""
+    nuevo, peso, n = 0, 0, 0
+    for r in rutas or []:
+        if os.path.isfile(r):
+            st = os.stat(r); nuevo = max(nuevo, st.st_mtime); peso += st.st_size; continue
+        for base, _, archivos in os.walk(r):
+            for a in archivos:
+                try:
+                    st = os.stat(os.path.join(base, a))
+                except OSError:
+                    continue
+                nuevo = max(nuevo, st.st_mtime); peso += st.st_size; n += 1
+                if n >= tope:
+                    return int(nuevo), peso
+    return int(nuevo), peso
+
+
+def dejar_solo(juego, nuevo):
+    """Modo "uno solo": borra (del todo, sin Papelera) los otros respaldos automaticos del juego, y su copia en Drive,
+    para que quede solo `nuevo`. Es como pisar siempre el mismo. Los que hiciste a mano no se tocan nunca."""
+    otros = [r for r in listar(juego) if r['archivo'].lower().endswith(AUTOMATICOS)
+             and os.path.normcase(r['ruta']) != os.path.normcase(nuevo)]
+    dest = drive_destino() if otros and _copia_drive_activa() else None
+    for r in otros:
+        for ruta in [r['ruta']] + ([os.path.join(dest, os.path.relpath(r['ruta'], RAIZ))] if dest else []):
+            try:
+                if os.path.isfile(ruta):
+                    os.remove(ruta)
+            except (OSError, ValueError):
+                pass
+    return len(otros)
 
 
 def limpiar_automaticos(juego, quedarse=10):

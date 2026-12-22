@@ -6,7 +6,14 @@ function armarMarca() {
   const m = $('#btn-historico');
   const t = m.textContent.trim();
   m.setAttribute('aria-label', t + ': modo histórico');
-  m.innerHTML = [...t].map((c, k) => `<span class="letra" aria-hidden="true" style="--k:${k}"><span class="tinta">${c === ' ' ? '&nbsp;' : c}</span></span>`).join('');
+  // 22/12, logo B (cartel gastado): SAVE en tinta, la R y la M del color del juego y las dos O de ROOM como casilleros
+  // de partida. Las rayas dobles de arriba y abajo son ::before y ::after del boton
+  const [a, b = ''] = t.toUpperCase().split(' ');
+  const letra = (c, k, cls = '') => `<span class="letra${cls}" aria-hidden="true" style="--k:${k}"><span class="tinta">${c}</span></span>`;
+  let k = 0;
+  const fila = [...a].map(c => letra(c, k++)).join('') + '<span class="marca-hueco" aria-hidden="true"></span>'
+    + [...b].map(c => c === 'O' ? `<span class="letra casillero" aria-hidden="true" style="--k:${k++}"><span class="slot"></span></span>` : letra(c, k++, ' acento')).join('');
+  m.innerHTML = `<span class="marca-fila">${fila}</span>`;
   m.classList.add('partida');
   const ajustar = () => $$('.letra', m).forEach(l => {   // un solo degradado repartido entre todas las letras
     l.style.setProperty('--ancho', m.scrollWidth + 'px');
@@ -24,6 +31,30 @@ function armarMarca() {
       { duration: 1260, delay: k * 70, easing: 'ease-in-out' }));
   };
   setTimeout(() => { brillar(); setInterval(brillar, 9000); }, 1300 + 1500 + 6480);
+  // historico en neon: cada 2,6 s un haz de otro color recorre el cartel y prende las letras de a una (con un
+  // titileo al arrancar) y se vuelven a apagar al tono de tubo apagado. Fuera del historico no hace nada.
+  const NEON = ['#ff3fa4', '#3ee6ff', '#a6ff4d', '#ffb23e', '#b56bff', '#ff5b4d'];
+  let tanda = 0;
+  m.insertAdjacentHTML('beforeend', '<span class="marca-haz" aria-hidden="true"></span>');
+  const neon = () => {
+    if (document.hidden || quieto.matches || !m.classList.contains('historico') || document.documentElement.classList.contains('reactor')) return;
+    const c = NEON[tanda++ % NEON.length], off = getComputedStyle(m).getPropertyValue('--neon-off').trim() || '#4f4a6b';
+    const vivo = `color-mix(in oklab, ${c} 72%, #fff)`, paso = 85;
+    const piezas = $$('.letra', m);
+    m.style.setProperty('--neon', c);
+    piezas.forEach((l, k) => {
+      const slot = l.querySelector('.slot'), el = slot || l.querySelector('.tinta');
+      const prendido = slot ? { color: vivo, boxShadow: `0 0 6px ${c}, 0 0 14px ${c}` } : { color: vivo, textShadow: `0 0 2px ${c}, 0 0 3px ${c}` };
+      const apagado = slot ? { color: off, boxShadow: `0 0 0 transparent, 0 0 0 transparent` } : { color: off, textShadow: `0 0 0 transparent, 0 0 0 transparent` };
+      el.animate([apagado, { ...prendido, offset: .14 }, { ...apagado, offset: .2 }, { ...prendido, offset: .28 }, { ...prendido, offset: .6 }, apagado],
+        { duration: 950, delay: k * paso, easing: 'linear' });
+    });
+    const ancho = m.offsetWidth, n = piezas.length * paso + 600;
+    m.querySelector('.marca-haz').animate([{ transform: 'translateX(-3.4em)', opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { transform: `translateX(${ancho}px)`, opacity: 0 }],
+      { duration: n, easing: 'cubic-bezier(.45, 0, .55, 1)' });
+    m.animate([{ '--neon-riel': off }, { '--neon-riel': c, offset: .45 }, { '--neon-riel': off }], { duration: n, easing: 'ease-in-out' });
+  };
+  setInterval(neon, 2600);
   m.addEventListener('mouseenter', () => {
     if (!m.classList.contains('lista') || m.classList.contains('ola')) return;
     m.classList.add('ola');
@@ -90,9 +121,9 @@ function coincide(nombre, q) {
 
 /* ---------- modo claro (rojos, rosados y naranjas) ---------- */
 // el modo nuevo se abre como un circulo desde el boton del sol
-function ponerClaro(si) {
+function ponerClaro(si, desde = $('#btn-config')) {
   if (!document.startViewTransition || quieto.matches) return aplicarClaro(si);
-  const r = $('#btn-claro').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const r = desde.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   const radio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   const h = document.documentElement;
   h.classList.add('vt-tema');
@@ -105,11 +136,10 @@ function aplicarClaro(si) {
   const h = document.documentElement;
   h.classList.add('cambiando-tema'); h.classList.toggle('claro', si);
   localStorage.modoClaro = si ? '1' : '0';
-  const b = $('#btn-claro'); b.setAttribute('aria-pressed', si); b.title = b.ariaLabel = si ? 'Modo oscuro' : 'Modo claro';
+  document.querySelectorAll('[data-aspecto]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.aspecto === 'claro') === si));   // los de Configuracion
   setTimeout(() => h.classList.remove('cambiando-tema'), 500);
-  $('meta[name="theme-color"]')?.setAttribute('content', si ? '#fff7f2' : '#0d1630');   // la barra de la ventana, del mismo color
+  $('meta[name="theme-color"]')?.setAttribute('content', si ? '#f6f3ee' : '#0d1630');   // la barra de la ventana, del mismo color
 }
-$('#btn-claro').addEventListener('click', () => ponerClaro(!document.documentElement.classList.contains('claro')));
 if (document.documentElement.classList.contains('claro')) aplicarClaro(true);   // al abrir, sin el circulo
 
 /* =====================================================================================
@@ -198,7 +228,7 @@ if (window.__TAURI__) (() => {
     <button type="button" data-ventana="max" title="Maximizar" aria-label="Maximizar">${svg('<rect x="1" y="1" width="9" height="9" rx="2"/>')}</button>
     <button type="button" data-ventana="cerrar" title="Cerrar (queda junto al reloj). Dos toques: salir del todo" aria-label="Cerrar">${svg('<path d="M0 0l11 11M11 0L0 11"/>')}</button></div>`);
   // la ayuda y el modo claro van en la misma pastilla, primero y separados por una rayita (17/12; la ayuda, 18/12)
-  const pastilla = document.querySelector('.ventana-botones'), claro = $('#btn-claro'), ayuda = $('#btn-ayuda');
+  const pastilla = document.querySelector('.ventana-botones'), claro = $('#btn-config'), ayuda = $('#btn-ayuda');
   if (claro) { pastilla.prepend(claro, Object.assign(document.createElement('span'), { className: 'ventana-sep' })); }
   if (ayuda) pastilla.prepend(ayuda);
   const versiones = $('#btn-versiones');   // Actualizaciones (19/12), antes de la ayuda
@@ -210,8 +240,8 @@ if (window.__TAURI__) (() => {
     const q = e.target.closest('[data-ventana]')?.dataset.ventana;
     if (q === 'min') v.minimize(); else if (q === 'max') v.toggleMaximize();
     else if (q === 'cerrar') {
-      if (toqueCerrar) { clearTimeout(toqueCerrar); toqueCerrar = null; window.__TAURI__.event.emit('salir'); }
-      else toqueCerrar = setTimeout(() => { toqueCerrar = null; v.close(); }, 280);
+      if (toqueCerrar) { clearTimeout(toqueCerrar); toqueCerrar = null; despedirse(true).then(() => window.__TAURI__.event.emit('salir')); }
+      else toqueCerrar = setTimeout(() => { toqueCerrar = null; despedirse(false).then(() => { v.close(); setTimeout(reencender, 350); }); }, 280);
     }
   });
   // arrastrar desde lo libre del encabezado (no desde botones, buscador ni menus); doble clic maximiza
@@ -403,3 +433,50 @@ if (window.__TAURI__?.event) (() => {
     setTimeout(escuchar, 500);
   })();
 })();
+
+/* ---------- despedidas (22/12) ----------
+   Cerrar la ventana (queda junto al reloj): 0,2 s. Salir del todo (doble toque en la X o "Salir" del icono): 1,2 s
+   con la neblina y el logo. Solo CSS y solo en ese momento: no gasta nada mientras la app esta abierta.
+   Con menos movimiento no hay animacion. */
+function despedirse(deVerdad) {
+  if (MENOS_MOVIMIENTO || document.hidden) return Promise.resolve();
+  const h = document.documentElement;
+  if (!deVerdad) {
+    h.classList.add('chau-suave');
+    return new Promise(r => setTimeout(r, 210));
+  }
+  // 22/12 (noche): salir del todo es el reactor al reves. Se apaga el resto, el panel (la linea de luz sube), la
+  // barra y el icono; el logo pierde el color y sus letras se apagan titilando de derecha a izquierda. 1,6 s
+  if ($('#despedida')) return new Promise(r => setTimeout(r, 1600));
+  const d = Object.assign(document.createElement('div'), { id: 'despedida', className: 'apagar' });
+  d.setAttribute('aria-hidden', 'true');
+  scrollTo(0, 0);
+  document.body.append(d);
+  tapasOscuras(d);
+  h.classList.add('rx-sale');
+  sonidoOutro();   // sonidos.js
+  return new Promise(r => setTimeout(r, 1600));
+}
+// las tapas oscuras de la intro y de la salida: el panel del juego y todo lo demas (un recorte con agujero), que se
+// prenden o apagan por separado. Van debajo de la barra (z 19): el encabezado se apaga solo, con sus clases
+function tapasOscuras(caja) {
+  const W = caja.clientWidth || innerWidth, H = caja.clientHeight || innerHeight;
+  const p = $('#destacado')?.getBoundingClientRect();
+  const l = Math.floor(Math.max(0, p?.left || 0)), t = Math.floor(Math.max(0, p?.top || 0));
+  const r = Math.ceil(Math.min(W, p?.right || 0)), b = Math.ceil(Math.min(H, p?.bottom || 0));
+  const hayPanel = r - l > 40 && b - t > 40;
+  caja.style.setProperty('--rx-c', getComputedStyle($('.marca') || document.documentElement).getPropertyValue('--m1').trim() || '#6f8fe0');
+  caja.innerHTML = (hayPanel ? `<div class="rx-pieza rx-panel" style="left:${l}px;top:${t}px;width:${r - l}px;height:${b - t}px"></div>`
+    + `<div class="rx-linea" style="left:${l}px;top:${t}px;width:${r - l}px;--h:${b - t}px"></div>` : '')
+    + `<div class="rx-pieza rx-resto" style="inset:0${hayPanel ? `;clip-path:path(evenodd,'M0 0H${W}V${H}H0Z M${l + 1} ${t + 1}H${r - 1}V${b - 1}H${l + 1}Z')` : ''}"></div>`;
+}
+// el apagado de la despedida corta se saca ni bien la ventana queda escondida (y de nuevo al volver, por las dudas):
+// antes quedaba puesto y al traer la ventana se veia vacia
+const reencender = () => { document.documentElement.classList.remove('chau-suave'); if (!$('#despedida')) document.documentElement.classList.remove('rx-sale'); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reencender(); });
+addEventListener('focus', reencender);
+if (window.__TAURI__?.event) {
+  window.__TAURI__.event.listen('mostrada', reencender);
+  // "Salir" del icono junto al reloj: la despedida larga y despues se sale (si la pagina no contesta, sale igual)
+  window.__TAURI__.event.listen('despedir', () => despedirse(true).then(() => window.__TAURI__.event.emit('salir')));
+}

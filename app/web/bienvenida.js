@@ -48,17 +48,13 @@ async function abrirBienvenida(completa = false) {
         ${carpeta('Tu música', d.musica, 'Cada carpeta con audios es un disco.')}
         ${carpeta('Tus datos', d.datos, 'Estrellas, opiniones, horas y ajustes.')}
       </ul>
-      <h3>Copia en Google Drive</h3>
-      ${d.drive?.carpeta ? `<label class="bv-drive"><input type="checkbox" data-drive ${d.drive.activo ? 'checked' : ''}>
-          <span><b>Copiar cada respaldo de partidas a Google Drive</b><small>Van a ${esc(d.drive.carpeta)} y Drive los sube solo. Si se te rompe la compu, tus partidas siguen en la nube.</small></span></label>`
-        : `<p class="nota">Si instalás Google Drive para computadoras, Save Room puede copiar ahí cada respaldo de partidas, y Drive los sube solo.
-          <button type="button" class="enlace" data-drive-bajar>Bajar Google Drive</button></p>`}
       <h3>También</h3>
       <ul class="bv-solo">
         ${d.fondos ? '<li>Mientras jugás pausa también el fondo animado de Wallpaper Engine.</li>' : ''}
         ${d.nvidia ? '<li>Lee de la app de NVIDIA la última vez que jugaste y tus capturas.</li>' : ''}
         <li>Mide cuánto ocupa cada juego de a poco, sin calentar la compu. <em>Liberar espacio</em>, debajo de la barra del disco, encuentra lo que sobra.</li>
         <li>Sin internet, lo que lo necesita queda en gris y te explica cómo jugar sin conexión.</li>
+        <li>En la tuerca de arriba (<b>Configuración</b>) están el tema, abrir con Windows, los respaldos y la copia en Google Drive.</li>
       </ul>
       <h3>Atajos</h3>
       <dl class="bv-atajos">${ATAJOS.map(([k, t]) => `<div><dt>${k.split(' + ').map(x => `<kbd>${esc(x)}</kbd>`).join(' + ')}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>
@@ -101,17 +97,3 @@ addEventListener('keydown', ev => {
   if (ev.key === '?' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !$('#bienvenida').open) { ev.preventDefault(); abrirBienvenida(true); }
 });
 
-// la copia en Google Drive (respaldos.py): prenderla copia tambien los respaldos que ya habia
-document.addEventListener('change', async ev => {
-  const c = ev.target.closest?.('#bienvenida [data-drive]'); if (!c) return;
-  c.disabled = true;
-  try {
-    const r = await api('/api/drive', { activar: c.checked });
-    aviso(r.activo ? (r.copiando ? `Copia en Drive prendida. Copiando ${r.copiando} respaldos que ya tenías…` : 'Copia en Drive prendida.') : 'Copia en Drive apagada. Lo que ya estaba en Drive queda ahí.');
-  } catch (e) { c.checked = !c.checked; fallo(e); }
-  c.disabled = false;
-});
-document.addEventListener('click', ev => {
-  if (!ev.target.closest('#bienvenida [data-drive-bajar]')) return;
-  api('/api/fusiones/abrir', { url: 'https://www.google.com/drive/download/' }).then(() => aviso('Lo abrí en el navegador.')).catch(fallo);
-});

@@ -133,10 +133,15 @@ window.onSpotifyWebPlaybackSDKReady = () => {
   const v = HTMLMediaElement.prototype;
   sp.player = new Spotify.Player({ name: 'Save Room', volume: Object.getOwnPropertyDescriptor(v, 'volume').get.call(audio),
     getOAuthToken: cb => spToken().then(cb).catch(e => fallo(e)) });
-  sp.player.addListener('ready', ({ device_id }) => { sp.device = device_id; sp.listo = true; if (sp.pedido) { const t = sp.pedido; sp.pedido = null; spTocar(t); } });
+  sp.player.addListener('ready', ({ device_id }) => { sp.device = device_id; sp.listo = true; sp.falla = null; sp.reintento = 0; if (sp.pedido) { const t = sp.pedido; sp.pedido = null; spTocar(t); } });
   sp.player.addListener('not_ready', () => { sp.listo = false; });
   sp.player.addListener('initialization_error', () => spFalla('Esta ventana no puede reproducir Spotify completo: le falta el componente de video protegido (Widevine). En Brave se prende en brave://settings/extensions → Widevine.'));
-  sp.player.addListener('authentication_error', () => spFalla('Spotify pidió volver a conectar: tocá «Volver a conectar» en la pestaña Spotify.'));
+  // 22/12: un error de permiso suele ser el pase vencido (la PC durmio, se corto internet): se reintenta solo dos veces
+  // con un pase nuevo antes de rendirse. Antes quedaba "desconectado" hasta cerrar Save Room y se veia el reproductor de muestra.
+  sp.player.addListener('authentication_error', () => {
+    if ((sp.reintento || 0) < 2) { sp.reintento = (sp.reintento || 0) + 1; return spReconectar(sp.pedido || spSonando(), spPos()); }
+    spFalla('Spotify pidió volver a conectar: tocá «Volver a conectar» en la pestaña Spotify.');
+  });
   sp.player.addListener('account_error', () => spFalla('Para escuchar completo desde acá, Spotify pide una cuenta Premium.'));
   sp.player.addListener('playback_error', e => {
     if (!rep.sp || /no list was loaded/i.test(e?.message || '')) return;   // de un tema que ya no suena
@@ -145,6 +150,13 @@ window.onSpotifyWebPlaybackSDKReady = () => {
   sp.player.addListener('player_state_changed', spEstado);
   sp.player.connect();
 };
+// al volver internet, lo que fallo por la conexion se vuelve a intentar
+addEventListener('online', () => {
+  if (!sp.falla) return;
+  sp.falla = null; sp.reintento = 0;
+  if (!sp.player) { $('#sp-sdk')?.remove(); return; }   // el SDK no habia cargado: el proximo tema lo vuelve a pedir
+  spReconectar(sp.pedido || spSonando(), spPos());
+});
 function spFalla(texto) {
   sp.falla = texto; aviso(texto, { error: true, ms: 12000 });
   if (rep.sp) { sp.pausado = true; emitir('pause'); }
@@ -207,6 +219,10 @@ function spEstado(s) {
     if (nueva !== sp.img) { sp.img = nueva; if (typeof refrescarTapas === 'function') refrescarTapas(); }
   }
   if (uriAhora && uriAhora !== sp.uri && actual.uri !== sp.uri) {
+    // 22/12: en la lista de fondo manda la lista. Si Spotify paso de tema por su cuenta (la tecla de siguiente, su
+    // propio salto o su reproduccion automatica), antes se tocaba ese tema como disco y la lista de fondo se perdia:
+    // ahora se sigue con el proximo de la lista (y si no es de Spotify, soltarlo calla el que Spotify eligio).
+    if (rep.lista) { sp.uri = uriAhora; return siguienteLista(false, true); }
     const temas = discoPorId(rep.disco)?.formatos.SP || [];
     let k = (sp.cola || []).find(j => temas[j]?.uri === uriAhora || temas[j]?.uri === actual.uri);
     if (k === undefined) k = temas.findIndex(t => t.uri === uriAhora || t.uri === actual.uri);
@@ -455,6 +471,8 @@ function albaTemaSp(t) {
 }
 
 // Spotify sin reproductor (se desconecto): se vuelve a conectar y retoma el tema donde estaba
+// el tema de Spotify que estaba sonando (para retomarlo al reconectar); en pausa no se retoma nada
+const spSonando = () => rep.sp && !sp.pausado ? discoPorId(rep.disco)?.formatos.SP?.[rep.i] || null : null;
 function spReconectar(t, pos) {
   if (sp.reconectando) return; sp.reconectando = true;
   sp.listo = false; sp.pedido = t; sp.pedidoPos = pos || 0;

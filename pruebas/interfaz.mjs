@@ -169,7 +169,7 @@ const inyectado = fijo => `
   // azar con semilla (mulberry32)
   let s = 20261216;
   Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  // la intro se saca sola a los 3,3 s de respaldo: en la prueba se congela, asi que ese respaldo se apaga (queda el de animationend)
+  // la intro se saca sola a los 3,3 s de respaldo (contados desde que arranca a prenderse): en la prueba se congela, asi que ese respaldo se apaga (queda el de animationend)
   { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => ms === 3300 ? 0 : st(f, ms, ...a); }
   // sin cursor titilando en los campos de texto
   document.addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = '*{caret-color:transparent!important}'; document.head.append(e); });
@@ -294,26 +294,28 @@ const tecla = async (key, code = key, kc = 27) => { for (const type of ['keyDown
 
 async function recorrido(base) {
   // ---- la intro, con movimiento: se congela en momentos fijos ----
+  // 23/12: la intro tiene dos tiempos (rx-va el logo, rx-abre lo demas, que arranca a los 1,35 s si no hay espera):
+  // las de la apertura se corren 1350 ms, asi cada momento congelado es el mismo cuadro de siempre
   const congelarIntro = async t => {
-    await ev(`(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if (el && el.closest && el.closest('#intro')) { a.pause(); a.currentTime = ${t}; } } return true; })()`);
+    await ev(`(() => { const abre = new Set(['rx-barra', 'rx-prende', 'rx-apaga', 'rx-scan', 'rx-apaga-suave']); for (const a of document.getAnimations()) { const el = a.effect?.target; if ((a.animationName || '').startsWith('rx-') || (el && el.closest && el.closest('#intro'))) { a.pause(); a.currentTime = abre.has(a.animationName) ? ${t} - 1350 : ${t}; } } return true; })()`);
     await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   };
-  const pararIntro = `(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if (el && el.closest && el.closest('#intro')) a.pause(); } return true; })()`;
-  const fuera = `(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if (!(el && el.closest && el.closest('#intro'))) { try { const t = a.effect.getComputedTiming(); if (isFinite(t.endTime)) a.finish(); else { a.pause(); a.currentTime = 0; } } catch { } } } return true; })()`;
+  const pararIntro = `(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if ((a.animationName || '').startsWith('rx-') || (el && el.closest && el.closest('#intro'))) a.pause(); } return true; })()`;
+  const fuera = `(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if (!(a.animationName || '').startsWith('rx-') && !(el && el.closest && el.closest('#intro'))) { try { const t = a.effect.getComputedTiming(); if (isFinite(t.endTime)) a.finish(); else { a.pause(); a.currentTime = 0; } } catch { } } } return true; })()`;
   for (const claro of [false, true]) {
     if (SOLO && !'intro'.includes(SOLO) && !SOLO.includes('intro')) break;
     pasoActual = claro ? 'intro-claro' : 'intro';
     await cargarPagina(base, { menosMovimiento: false, intro: true, claro });
-    await esperar(`!!document.querySelector('#intro.con-svg svg')`, 20000, 'intro');
+    await esperar(`document.documentElement.classList.contains('rx-abre')`, 30000, 'intro');   // 23/12: despues de la espera (si hubo), con todo cargado
     await ev(pararIntro);
     console.log('  musica:', await esperarApp());
     await esperarQuieto();
-    for (const t of claro ? [2690] : [600, 1500, 2690]) {
+    for (const t of claro ? [2150] : [700, 1250, 2150]) {
       await ev(pararIntro); await ev(fuera); await congelarIntro(t);
       await paso(`intro${claro ? '-claro' : ''}-${t}`, { sinCongelar: true });
     }
     // sigue sola y se tiene que sacar cuando termina el fundido del fondo
-    await ev(`(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if (el && el.closest && el.closest('#intro')) a.play(); } return true; })()`);
+    await ev(`(() => { for (const a of document.getAnimations()) { const el = a.effect?.target; if ((a.animationName || '').startsWith('rx-') || (el && el.closest && el.closest('#intro'))) a.play(); } return true; })()`);
     const seFue = await esperar(`!document.querySelector('#intro')`, 6000).then(() => true, () => false);
     resultados.push({ nombre: `intro${claro ? '-claro' : ''}-se-saca-sola`, huella: { seSaca: seFue }, png: null, errores: 0 });
     if (!claro) await paso('inicio-despues-de-la-intro');
@@ -483,8 +485,13 @@ async function recorrido(base) {
   await paso('filtro-tienda-steam');
   await ev(`(() => { const s = document.querySelector('#tienda-estante'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); scrollTo(0, 0); return true; })()`); await dormir(300);
 
-  // modo claro: inicio, ficha y musica
-  await clic('#btn-claro'); await dormir(800);
+  // Configuracion (la tuerca, 22/12) y desde ahi el modo claro: inicio, ficha y musica
+  await clic('#btn-config');
+  await esperar(`!!document.querySelector('#config [data-aspecto]')`, 15000, 'configuracion');
+  await dormir(500);
+  await paso('configuracion');
+  await clic('#config [data-aspecto="claro"]'); await dormir(900);
+  await clic('#config [data-cerrar]'); await dormir(400);
   await paso('claro-inicio');
   await clic('#destacado .acciones [data-ficha]');
   await esperar(`!document.querySelector('#ficha').hidden`, 15000, 'ficha claro');
@@ -497,7 +504,7 @@ async function recorrido(base) {
   await esperar(`!!document.querySelector('#fondos[open]') && !document.querySelector('#fondos .fondos-grilla').textContent.includes('Cargando')`, 30000, 'fondos claro');
   await paso('claro-fondos');
   await clic('#fondos [data-cerrar]'); await dormir(300);
-  await clic('#btn-claro'); await dormir(800);
+  await ev(`(ponerClaro(false), true)`); await dormir(900);
   await paso('oscuro-de-nuevo');
 }
 

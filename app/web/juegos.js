@@ -284,6 +284,9 @@ async function teñirMarca(j) {
   // las cajas del icono toman el mismo color
   const m1 = $('.marca')?.style.getPropertyValue('--m1');
   m1 ? marcaIcono().style.setProperty('--m1', m1) : marcaIcono().style.removeProperty('--m1');
+  // y el titulo de texto del panel (los juegos sin logo): su raya doble va del color del juego
+  const d = $('#destacado');
+  if (d) m1 ? d.style.setProperty('--m1', m1) : d.style.removeProperty('--m1');
 }
 
 function pintarDestacado() {
@@ -332,7 +335,13 @@ function pintarDestacado() {
   rotacion.insertAdjacentHTML('beforebegin', fondo);
   if (viejos.length) {
     rotacion.previousElementSibling.classList.add('entra');   // el fondo nuevo entra fundiendose sobre el anterior
-    setTimeout(() => viejos.forEach(v => v.remove()), rot.modo === 'historico' ? 2600 : 1300);
+    // 22/12: en el historico una neblina cruza desde la izquierda y deja el juego nuevo a su paso
+    if (rot.modo === 'historico' && !MENOS_MOVIMIENTO) {
+      el.querySelector(':scope > .neblina')?.remove();
+      rotacion.insertAdjacentHTML('beforebegin', '<div class="neblina" aria-hidden="true"><i></i><i></i><i></i><i></i></div>');
+      const n = rotacion.previousElementSibling; setTimeout(() => n.remove(), 3200);
+    }
+    setTimeout(() => viejos.forEach(v => v.remove()), rot.modo === 'historico' ? 3200 : 1300);
   }
   rotacion.insertAdjacentHTML('afterend', `${cita}${titulo}
     <div class="datos">${datos}</div>
@@ -341,7 +350,7 @@ function pintarDestacado() {
       <button class="boton fantasma grande" data-ficha="${j.id}">Ver ficha</button>
     </div>`);
   el.classList.remove('entrando'); void el.offsetWidth; el.classList.add('entrando');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('entrando'), rot.modo === 'historico' ? 2600 : 1400);
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('entrando'), rot.modo === 'historico' ? 3200 : 1400);
 }
 
 function ponerDestacados(inst) {

@@ -235,7 +235,8 @@ En esta carpeta está `ajustes.json`. Lo podés abrir con el Bloc de notas y cam
 | `cuentaSteam` | De qué cuenta de Steam salen las horas y las fechas. Así no se mezclan los juegos de otras personas de la familia de Steam que usaron esta PC. Con 0, usa la que tiene la sesión iniciada | 0 |
 | `respaldoAntesDeJugarDias` | Al tocar **Jugar**, si el último respaldo de las partidas tiene más de estos días, se hace uno antes de abrir. 9999 lo apaga | 7 |
 | `respaldoAlCerrarMinutos` | Al cerrar un juego después de jugar al menos estos minutos, se hace un respaldo de sus partidas. 9999 lo apaga | 5 |
-| `respaldosAutomaticos` | Cuántos respaldos automáticos (antes de jugar y al cerrar) se guardan por juego; los más viejos van a la Papelera. Los que hacés a mano no se borran nunca | 10 |
+| `respaldosAutomaticos` | Cuántos respaldos automáticos (antes de jugar y al cerrar) se guardan por juego; los más viejos van a la Papelera. Los que hacés a mano no se borran nunca | 5 |
+| `respaldoModo` | Cuándo se respaldan solas las partidas. 4 = uno solo: cada vez que cerrás un juego se pisa el mismo respaldo. 1 = moderado: al cerrar, como mucho uno por día y por juego. 2 = cada vez que cerrás un juego. 3 = apagado (solo a mano). Salvo apagado, no se respalda si la partida no cambió desde el último respaldo, ni si pesa más de 500 MB (te avisa una vez). También se elige en Configuración | 1 |
 
 Guardá el archivo y recargá la página con F5. Si el archivo se rompe, borralo: se vuelve a crear con los valores iniciales.
 

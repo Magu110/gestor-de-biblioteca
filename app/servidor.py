@@ -390,19 +390,73 @@ def permitida(ruta):
 
 
 # ---------- acciones ----------
+ARCH_AVISOS_RESPALDO = os.path.join(detector.DATOS, 'respaldos-grandes.json')
+
+
+def motivo_sin_respaldo(j, cuando, minutos=0):
+    """None si toca un respaldo automatico de las partidas de `j` ('antes de jugar' o 'al cerrar'); si no, por que no.
+    22/12: respaldoModo 1 (moderado, el de fabrica): al cerrar, como mucho uno por dia y por juego. 2: cada vez que
+    cerras. 4: uno solo (cada vez que cerras, pisando el anterior: ver despues_de_respaldar). 3: apagado, solo a mano.
+    Salvo apagado, nunca si la partida no cambio desde el ultimo respaldo ni si pesa mas de 500 MB."""
+    a = personal.ajustes()
+    modo = a.get('respaldoModo', 1)
+    if modo == 3:
+        return 'a mano'
+    lista = respaldos.listar(j['nombre'])
+    ultimo = lista[0]['fecha'] if lista else 0
+    if cuando == 'antes de jugar' and ultimo and time.time() - ultimo < a.get('respaldoAntesDeJugarDias', 7) * 86400:
+        return 'reciente'
+    if cuando == 'al cerrar':
+        if minutos < a.get('respaldoAlCerrarMinutos', 5):
+            return 'corta'
+        auto = [r for r in lista if r['archivo'].lower().endswith(respaldos.AUTOMATICOS)]
+        if modo == 1 and auto and time.strftime('%Y-%m-%d', time.localtime(auto[0]['fecha'])) == time.strftime('%Y-%m-%d'):
+            return 'hoy'
+    nuevo, peso = respaldos.partidas_info(j['partidas'])
+    if ultimo and nuevo and nuevo <= ultimo:
+        return 'sin cambios'
+    if peso > respaldos.GRANDE:
+        return 'grande'
+    return None
+
+
+def avisar_grande(j):
+    """True la primera vez que un juego queda sin respaldo automatico por pesado (para avisarte una sola vez)."""
+    vistos = personal._leer(ARCH_AVISOS_RESPALDO, [])
+    if not isinstance(vistos, list) or j['id'] in vistos:
+        return False
+    personal._escribir(ARCH_AVISOS_RESPALDO, vistos + [j['id']])
+    respaldos.anotar(j['nombre'], 'respaldo automático', 'no se hizo: las partidas pesan más de 500 MB (respaldalas a mano)')
+    return True
+
+
+def despues_de_respaldar(j, nuevo):
+    """Despues de un respaldo automatico: en "uno solo" queda solo ese; si no, los ultimos `respaldosAutomaticos`."""
+    a = personal.ajustes()
+    if a.get('respaldoModo', 1) == 4:
+        respaldos.dejar_solo(j['nombre'], nuevo)
+    else:
+        respaldos.limpiar_automaticos(j['nombre'], a.get('respaldosAutomaticos', 5))
+
+
 def respaldo_antes_de_jugar(j):
-    """Si el ultimo respaldo de las partidas es mas viejo que ajustes.respaldoAntesDeJugarDias, hace uno antes de abrir.
+    """Si toca (motivo_sin_respaldo), hace un respaldo de las partidas antes de abrir el juego.
     Espera como mucho 8 segundos (con partidas enormes, el juego abre igual y el respaldo termina solo)."""
     if not j.get('partidas'):
         return False
-    dias = personal.ajustes().get('respaldoAntesDeJugarDias', 7)
-    ultimo = respaldos.listar(j['nombre'])
-    if ultimo and time.time() - ultimo[0]['fecha'] < dias * 86400:
+    try:
+        motivo = motivo_sin_respaldo(j, 'antes de jugar')
+    except Exception as e:
+        log(f'respaldo antes de jugar ({j["nombre"]}): {e}')
+        return False
+    if motivo:
+        if motivo == 'grande':
+            avisar_grande(j)
         return False
     hecho = threading.Event()
     def hacer():
         try:
-            respaldos.respaldar_partidas(j['nombre'], j['partidas'], 'antes de jugar')
+            despues_de_respaldar(j, respaldos.respaldar_partidas(j['nombre'], j['partidas'], 'antes de jugar'))
         except Exception as e:
             log(f'respaldo antes de jugar ({j["nombre"]}): {e}')
         finally:
@@ -455,11 +509,11 @@ def terminadas_desde(n):
     return [x for x in _terminadas['lista'] if x['n'] > n]
 
 
-def _anotar_terminada(j, minutos, respaldo):
+def _anotar_terminada(j, minutos, respaldo, grande=False):
     _terminadas['n'] += 1
     total = (sesiones.totales().get(j['id']) or {}).get('minutos')
     _terminadas['lista'] = (_terminadas['lista'] + [{'n': _terminadas['n'], 'id': j['id'], 'nombre': j['nombre'], 'minutos': minutos,
-                                                    'respaldo': respaldo, 'total': total, 'cuando': int(time.time())}])[-10:]
+                                                    'respaldo': respaldo, 'grande': grande, 'total': total, 'cuando': int(time.time())}])[-10:]
 
 
 def _al_terminar(j, minutos):
@@ -469,19 +523,23 @@ def _al_terminar(j, minutos):
         return _anotar_terminada(j, 0, False)
     if minutos >= 10 and (personal.estados().get(j['id']) or {}).get('estado') == 'pendiente':
         personal.guardar_estado(j['id'], 'en-curso')
-    respaldo = False
+    respaldo = grande = False
     respaldos.anotar(j['nombre'], 'sesión de juego', f'{minutos} min')
     _estado['t'] = 0   # la proxima vez que la pagina pide la lista, salen las horas nuevas
     juego = next((x for x in _estado['juegos'] if x['id'] == j['id']), None)
     a = personal.ajustes()
-    if juego and juego.get('partidas') and minutos >= a.get('respaldoAlCerrarMinutos', 5):
+    if juego and juego.get('partidas'):
         try:
-            respaldos.respaldar_partidas(juego['nombre'], juego['partidas'], 'al cerrar')
-            respaldo = True
-            respaldos.limpiar_automaticos(juego['nombre'], a.get('respaldosAutomaticos', 10))
+            motivo = motivo_sin_respaldo(juego, 'al cerrar', minutos)
+            if not motivo:
+                nuevo = respaldos.respaldar_partidas(juego['nombre'], juego['partidas'], 'al cerrar')
+                respaldo = True
+                despues_de_respaldar(juego, nuevo)
+            elif motivo == 'grande':
+                grande = avisar_grande(juego)
         except Exception as e:
             log(f'respaldo al cerrar ({juego["nombre"]}): {e}')
-    _anotar_terminada(j, minutos, respaldo)
+    _anotar_terminada(j, minutos, respaldo, grande)
 
 
 def _cada_vuelta():
@@ -498,6 +556,35 @@ def cuentas_steam():
                       for k, v in sorted(steam.cuentas().items(), key=lambda kv: -(kv[1].get('uso') or 0))]}
 
 
+def carpeta_instalada():
+    """La carpeta donde esta instalada Save Room (la del desinstalador), o None si corre la copia del proyecto.
+    (22/12: se llamaba instalada(), como la de mas abajo, que la pisaba: Desinstalar fallaba en la instalada)"""
+    if not os.environ.get('SAVE_ROOM_DATOS'):
+        return None
+    raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # <instalacion>\paquete\app
+    return raiz if os.path.isfile(os.path.join(raiz, 'uninstall.exe')) else None
+
+
+def desinstalar(con_datos):
+    """Abre el desinstalador de Windows. Con con_datos, cuando Save Room se cierra manda tambien sus datos
+    (estrellas, opiniones, horas, ajustes) a la Papelera, de donde se recuperan. Los respaldos de partidas no se tocan."""
+    raiz = carpeta_instalada()
+    if not raiz:
+        raise ValueError('Esta es la copia del proyecto, no la instalada: no hay nada que desinstalar.')
+    if con_datos:
+        lit = lambda x: "'" + str(x).replace("'", "''") + "'"
+        plataforma.powershell_suelto('-WindowStyle', 'Hidden', '-Command',
+            'while (Get-Process save-room -ErrorAction SilentlyContinue) { Start-Sleep 2 }; Start-Sleep 2; '
+            'Add-Type -AssemblyName Microsoft.VisualBasic; '
+            f'if (Test-Path {lit(detector.ADMIN)}) {{ [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory({lit(detector.ADMIN)}, '
+            "'OnlyErrorDialogs', 'SendToRecycleBin') }")
+    subprocess.Popen([os.path.join(raiz, 'uninstall.exe')], cwd=raiz)
+    return {'ok': True}
+
+
+AJUSTES_EDITABLES = ('respaldoAntesDeJugarDias', 'respaldoAlCerrarMinutos', 'respaldosAutomaticos', 'respaldoModo')
+
+
 def bienvenida():
     """Lo que muestra el primer arranque: las carpetas que usa Save Room y los programas que encontro."""
     def carpeta(r):
@@ -511,6 +598,8 @@ def bienvenida():
         'fondos': fondos.hay(),
         'nvidia': bool(detector.nvidia.juegos()),
         'drive': {'carpeta': respaldos.drive_destino(), 'activo': personal.ajustes().get('copiaDrive') == 1},
+        'instalada': bool(instalada()),
+        'ajustes': personal.ajustes(),
         'discos': [u.rstrip(os.sep) for u in plataforma.unidades_locales()],
     }
 
@@ -1249,8 +1338,11 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/conexion':   # navigator.onLine solo mira la placa de red: esto prueba internet de verdad
                 return self._enviar(200, {'en_linea': en_linea(q.get('forzar') == '1')})
             if ruta == '/api/musica':
-                return self._enviar(200, {'discos': musica.para_pagina(juegos()), 'carpeta': musica.MUSICA,
-                                          'para_bajar': musica.para_bajar_pagina(juegos()),
+                # rapido=1 (22/12, al abrir): con la lista de juegos que ya haya, sin esperar la deteccion (10 s en frio),
+                # asi la musica arranca durante la intro. La pagina la vuelve a pedir completa despues de los juegos.
+                js = (_estado['juegos'] or None) if q.get('rapido') == '1' else juegos()
+                return self._enviar(200, {'discos': musica.para_pagina(js), 'carpeta': musica.MUSICA,
+                                          'para_bajar': musica.para_bajar_pagina(js or []),
                                           'spotify_app': spotify_instalado()})
             if ruta == '/api/juegos':
                 lista = juegos(q.get('refrescar') == '1')
@@ -1453,6 +1545,14 @@ class Manejador(BaseHTTPRequestHandler):
                 personal.guardar_ajuste('cuentaSteam', c)
                 juegos(refrescar=True)
                 return self._enviar(200, cuentas_steam())
+            if ruta == '/api/ajustes':   # la Configuracion: los numeros de los respaldos
+                clave, valor = d.get('clave'), int(d.get('valor') or 0)
+                if clave not in AJUSTES_EDITABLES or not 1 <= valor <= (4 if clave == 'respaldoModo' else 9999):
+                    raise ValueError('Ese valor no se puede guardar.')
+                personal.guardar_ajuste(clave, valor)
+                return self._enviar(200, {'ajustes': personal.ajustes()})
+            if ruta == '/api/app/desinstalar':
+                return self._enviar(200, desinstalar(bool(d.get('datos'))))
             if ruta == '/api/drive':   # prender o apagar la copia de los respaldos en Google Drive
                 activar = bool(d.get('activar'))
                 if activar and not respaldos.drive_destino():

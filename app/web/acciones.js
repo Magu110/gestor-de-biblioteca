@@ -57,7 +57,7 @@ document.addEventListener('click', async ev => {
   if (!t) { if (ev.target.id === 'ficha-fondo') cerrarFicha(); return; }
   const j = estado.ficha?.juego;
   if (t.dataset.ficha && musicaAbierta()) cerrarMusica();
-  if (t.dataset.ficha) return abrirFicha(t.dataset.ficha, t.dataset.fichaPestana || 'opinion');
+  if (t.dataset.ficha) return abrirFicha(t.dataset.ficha, t.dataset.fichaPestana || null);
   if (t.dataset.disco) return musicaAbierta() ? irMusica('disco', t.dataset.disco, t.classList.contains('otro-disco')) : abrirDisco(t.dataset.disco);
   if (t.dataset.musicaIr) return irMusica(t.dataset.musicaIr);
   if ('musicaVolver' in t.dataset) return volverMusica();
@@ -335,8 +335,9 @@ const duracion = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h` + 
 function resumenSesion(x) {
   if (!x.minutos) return;
   const texto = `Jugaste ${duracion(x.minutos)} a ${x.nombre}` + (x.respaldo ? ' · partida respaldada' : '')
+    + (x.grande ? ' · sus partidas pesan más de 500 MB: no se respaldan solas, hacelo a mano desde la ficha' : '')
     + (x.total > x.minutos ? ` · ${horas(x.total)} en total` : '');
-  aviso(texto, { ms: 8000 });
+  aviso(texto, { ms: x.grande ? 20000 : 8000 });
   avisoWindows(x.nombre, texto.replace(` a ${x.nombre}`, ''));
 }
 const latido = (mirar = false) => api('/api/latido', { desde: ultimaTerminada || 0, mirar }).then(r => {

@@ -3,62 +3,146 @@
 'use strict';
 
 $('#destacado').innerHTML = `<div class="cargando">Buscando tus juegos…</div>`;
-cargar(false, true).then(() => {
+const primeraCarga = cargar(false, true);
+let avisarFinIntro; const finIntro = new Promise(r => { avisarFinIntro = r; });   // la bienvenida espera a que termine
+cargarMusica(true);   // en paralelo: la musica no espera a que se detecten los juegos (arranca durante la intro)
+primeraCarga.then(() => {
   const [id, pestana] = decodeURIComponent(location.hash.slice(1)).split('/');   // ej. #minecraft/mods
-  if (id) abrirFicha(id, pestana || 'opinion');
-  else if (!localStorage.bienvenidaVista) setTimeout(abrirBienvenida, MENOS_MOVIMIENTO ? 300 : 3400);   // despues de la apertura
+  if (id) abrirFicha(id, pestana || null);
+  else if (!localStorage.bienvenidaVista) finIntro.then(() => setTimeout(abrirBienvenida, MENOS_MOVIMIENTO ? 300 : 400));   // despues de la apertura
 });
 
-// la apertura: una animacion corta (2,2 s) la primera vez que se abre la app en la sesion. Termina con el logo
-// en el lugar del encabezado y se funde con la app. Tocandola se saltea.
+// la apertura, "reactor" (22/12): la app arranca toda apagada en su lugar y se prende de a poco. Dos tiempos (los
+// titileos y demoras estan en estilo.css):
+//  1) html.rx-va: el logo titila como un tubo que cuesta arrancar y agarra el color (1,9 s).
+//  2) html.rx-abre: la barra, el panel (con la linea de luz) y el resto (1,7 s).
+// Entre los dos, si los juegos o la musica todavia no estan, la espera (html.rx-espera, 23/12): un riel de luz con los
+// tres pasos de verdad (musica, biblioteca, portadas), el tema que ya suena, consejos que rotan y el logo respirando.
+// Como mucho ESPERA_MAX; si todo estaba listo, no se ve. Tocandola se saltea.
+const ESPERA_MAX = 14000;
+const CONSEJOS = [
+  'Ctrl+K busca cualquier juego de tu biblioteca.',
+  'Tocá el logo para el modo histórico: lo que más jugaste y lo que mejor puntuaste.',
+  'El amanecer al lado de un tema lo suma a la música que suena al abrir.',
+  'En la ficha de cada juego están sus partidas, respaldos, mods y capturas.',
+  'La tuerca de arriba elige cómo se respaldan tus partidas.',
+  ...(window.__TAURI__ ? ['Ctrl+Alt+M pone la música en una ventanita encima del juego.', 'Ctrl+Alt+J trae Save Room desde cualquier lado.'] : []),
+];
+// la pared de la espera: miniaturas de tus juegos guardadas en el navegador (localStorage.introTapas). Las tapas del
+// servidor no sirven ahi: cada una espera a que se detecten los juegos. Se renuevan una vez por dia, ya abierta la app.
+function guardarTapasIntro() {
+  if (localStorage.introTapasDia === new Date().toDateString()) return;
+  const js = (estado.juegos || []).filter(j => j.arte?.portada).sort((a, b) => (b.ultima_vez || 0) - (a.ultima_vez || 0)).slice(0, 21);
+  if (js.length < 6) return;
+  const lienzo = Object.assign(document.createElement('canvas'), { width: 110, height: 165 }), ctx = lienzo.getContext('2d');
+  Promise.all(js.map(j => new Promise(ok => {
+    const im = new Image();
+    im.onload = () => { try { ctx.drawImage(im, 0, 0, 110, 165); ok(lienzo.toDataURL('image/jpeg', .6)); } catch { ok(null); } };
+    im.onerror = () => ok(null);
+    im.src = urlArte(j, 'portada');
+  }))).then(l => {
+    l = l.filter(Boolean);
+    try { if (l.length >= 6) { localStorage.introTapas = JSON.stringify(l); localStorage.introTapasDia = new Date().toDateString(); } } catch { }
+  });
+}
+finIntro.then(() => primeraCarga).then(() => setTimeout(guardarTapasIntro, 6000));
+function paredDeTapas() {
+  let l; try { l = JSON.parse(localStorage.introTapas || '[]'); } catch { l = []; }
+  if (l.length < 6) return '';
+  const fila = (k, n) => { const t = Array.from({ length: n }, (_, i) => l[(i * 3 + k * 5) % l.length]); const html = t.map(u => `<img src="${u}" alt="">`).join('');
+    return `<div class="rx-fila" style="--v:${[70, 95, 80][k]}s;--dir:${k % 2 ? 'reverse' : 'normal'}"><div>${html}${html}</div></div>`; };
+  return `<div class="rx-pared">${fila(0, 14)}${fila(1, 14)}${fila(2, 14)}</div>`;
+}
+// la portada del panel ya dibujada (o no hay): asi lo que se prende es lo de verdad
+function portadaLista() {
+  const img = $('#destacado img');
+  return img ? Promise.race([img.decode().catch(() => { }), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve();
+}
 async function intro(otraVez) {
-  if (otraVez) {   // la app de Tauri volvio de estar escondida: la caja se arma de nuevo
+  const h = document.documentElement;
+  if (otraVez) {   // la app de Tauri volvio de estar escondida: se apaga y se vuelve a prender
     if ($('#intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    document.documentElement.classList.remove('sin-intro');
+    h.classList.remove('sin-intro', 'rx-abre');
+    h.classList.add('reactor');
     document.body.insertAdjacentHTML('afterbegin', '<div id="intro" aria-hidden="true"></div>');
   }
-  const caja = $('#intro'); if (!caja) return;
-  if (document.documentElement.classList.contains('sin-intro')) return caja.remove();
+  const caja = $('#intro'); if (!caja) return avisarFinIntro();
+  if (h.classList.contains('sin-intro') || MENOS_MOVIMIENTO) { h.classList.remove('reactor'); avisarFinIntro(); return caja.remove(); }
   sessionStorage.introVista = 1;
-  try {
-    const claro = document.documentElement.classList.contains('claro');
-    let svg = await (await fetch(claro ? '/web/intro-claro.svg' : '/web/intro.svg')).text();
-    const W = caja.clientWidth || innerWidth, H = caja.clientHeight || innerHeight, dx = W / 2 - 960, dy = H / 2 - 540;   // sin la barra de desplazamiento (innerWidth la cuenta y el SVG quedaba achicado)
-    // el logo aterriza justo sobre el del encabezado (que cambia con el ancho de la ventana): el marco del logo del SVG mide 951 x 215
-    await Promise.all([document.fonts.load('700 23px Unbounded'), document.fonts.ready]).catch(() => { });   // fonts.ready solo no alcanza si la letra todavia no se pidio
-    // con la letra definitiva: antes la barra mide distinto y el logo caia corrido
-    const m = $('.barra .marca')?.getBoundingClientRect(), b = $('.barra')?.getBoundingClientRect();
-    // el marco del logo del SVG mide 951 x 215 por fuera (941 + el trazo de 10) y su borde izquierdo esta en x = -83
-    const k = m?.width ? m.width / 951 : 0.205;
-    const fin = m?.width ? `translate(${(m.left + 83 * k).toFixed(1)}px,${(m.top + m.height / 2 - 49.5 * k).toFixed(1)}px) scale(${k.toFixed(4)})` : 'translate(73px,34.9px) scale(0.205)';
-    const linea = b ? (b.bottom - .5).toFixed(1) : '90.5';
-    // a tamaño real (asi el logo cae justo sobre el del encabezado) y con el centro en el medio de la ventana
-    svg = svg.replace('viewBox="0 0 1920 1080"', `viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`)
-      .replace('<g transform="translate(160 40) scale(1.25)">', `<g transform="translate(${160 + dx} ${40 + dy}) scale(1.25)">`)
-      .replace('translate(685.2px,505.4px)', `translate(${(685.2 + dx).toFixed(1)}px,${(505.4 + dy).toFixed(1)}px)`)
-      .replace('d="M0 90.5H1920"', `d="M0 ${linea}H${W}"`)
-      .replaceAll('translate(73px,34.9px) scale(0.205)', fin);
-    // las tres cajas de la intro caen justo sobre las del encabezado: se miden las de verdad y se pasan a unidades del logo
-    if (m?.width) {
-      const tx = m.left + 83 * k, ty = m.top + m.height / 2 - 49.5 * k;
-      [['translate(-369px,50px) rotate(-17deg)', '.mi-c'], ['translate(-267px,50px) rotate(15deg)', '.mi-b'], ['translate(-318px,50px) rotate(-2deg)', '.mi-a']].forEach(([viejo, sel]) => {
-        const c = $('#marca-icono ' + sel); if (!c?.offsetWidth) return;
-        const r = c.getBoundingClientRect(), ang = viejo.match(/rotate\(([-\d.]+)deg\)/)[1];
-        const u = (r.left + r.width / 2 - tx) / k, v = (r.top + r.height / 2 - ty) / k, s = c.offsetWidth / (153 * k);
-        svg = svg.replaceAll(viejo, `translate(${u.toFixed(1)}px,${v.toFixed(1)}px) rotate(${ang}deg) scale(${s.toFixed(3)})`);
-      });
+  prepararSonido();   // sonidos.js: el audio se despierta ya, asi los sonidos salen justo con la animacion
+  let hecho = false, reloj = 0, rotar = 0;
+  const sacar = () => { if (hecho) return; hecho = true; clearTimeout(reloj); clearInterval(rotar); callarEspera(); h.classList.remove('reactor', 'rx-va', 'rx-espera', 'rx-abre'); caja.remove(); avisarFinIntro(); };
+  caja.addEventListener('click', () => { if (hecho) return; callarSonido(); clearInterval(rotar); h.classList.remove('reactor', 'rx-va', 'rx-espera', 'rx-abre'); caja.classList.add('fuera'); setTimeout(sacar, 320); });
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  // lo que se espera, cada cosa por su lado (asi la espera marca cada paso cuando se cumple)
+  const juegosListos = primeraCarga.catch(() => { });
+  const pasos = {
+    musica: musicaLista,
+    juegos: juegosListos,
+    portadas: juegosListos.then(portadaLista),
+  };
+  const todo = Promise.all(Object.values(pasos));
+  let listo = false; todo.then(() => { listo = true; });
+
+  await Promise.race([document.fonts.ready, espera(600)]).catch(() => { });
+  await espera(otraVez ? 0 : 150);   // un instante a oscuras antes del primer chispazo
+  if (hecho) return;
+  h.classList.add('rx-va');   // 1) el logo
+  sonidoLogo();
+  await espera(1350);
+  if (hecho) return;
+
+  if (!listo) {   // 2) la espera
+    caja.insertAdjacentHTML('beforeend', paredDeTapas() + `<div class="rx-carga">
+      <div class="rx-riel"><i></i></div>
+      <ol class="rx-pasos"><li data-paso="musica">Música</li><li data-paso="juegos">Biblioteca</li><li data-paso="portadas">Portadas</li></ol>
+      <p class="rx-dato" aria-live="polite"></p>
+      <p class="rx-consejo"></p></div>`);
+    const carga = caja.querySelector('.rx-carga');
+    caja.style.setProperty('--rx-c', getComputedStyle($('.marca') || h).getPropertyValue('--m1').trim() || '#6f8fe0');
+    h.classList.add('rx-espera');
+    sonidoEspera();
+    let hechos = 0;
+    const dato = t => { const p = carga.querySelector('.rx-dato'); p.classList.remove('rx-entra'); void p.offsetWidth; p.textContent = t; p.classList.add('rx-entra'); };
+    for (const [k, pr] of Object.entries(pasos)) pr.then(x => {
+      if (hecho) return;
+      const li = carga.querySelector(`[data-paso="${k}"]`); if (li.classList.contains('si')) return;
+      li.classList.add('si'); hechos++;
+      carga.style.setProperty('--p', hechos / 3);
+      sonidoPaso(hechos);
+      if (k === 'musica' && x?.titulo) dato('♪ ' + x.titulo);
+      if (k === 'juegos' && estado.juegos?.length) dato(`${estado.juegos.length} juegos en tu biblioteca`);
+    });
+    // consejos que rotan (arranca por uno al azar)
+    let c = Math.floor(Math.random() * CONSEJOS.length);
+    const consejo = () => { const p = carga.querySelector('.rx-consejo'); p.classList.remove('rx-entra'); void p.offsetWidth; p.textContent = CONSEJOS[c++ % CONSEJOS.length]; p.classList.add('rx-entra'); };
+    const t0 = Date.now();
+    // en la pared, cada tanto se prende una tapa (con el pulso del logo)
+    const pared = caja.querySelector('.rx-pared');
+    if (pared) {
+      const prender = () => { if (hecho || !h.classList.contains('rx-espera')) return; const ims = [...pared.querySelectorAll('img')].filter(i => { const r = i.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; });
+        const im = ims[Math.floor(Math.random() * ims.length)]; if (im) { im.classList.remove('prende'); void im.offsetWidth; im.classList.add('prende'); } setTimeout(prender, 550 + Math.random() * 500); };
+      setTimeout(prender, 500);
     }
-    // al final el logo y las cajas de la intro se desvanecen junto con el fondo: debajo ya estan los del encabezado
-    // (con el color del juego y sus portadas), asi el cambio es un fundido y no un salto
-    svg = svg.replace('</style>', '.jg .w{animation-name:w,jgsale}@keyframes jgsale{0%,87%{opacity:1}to{opacity:0}}</style>');
-    caja.innerHTML = svg; caja.classList.add('con-svg');
-  } catch { return caja.remove(); }
-  // se saca cuando termina el fundido del fondo (3,1 s); de respaldo, a los 3,3 s. Tocandola se saltea.
-  let hecho = false;
-  const sacar = () => { if (hecho) return; hecho = true; clearTimeout(reloj); caja.remove(); };
-  const reloj = setTimeout(sacar, MENOS_MOVIMIENTO ? 250 : 3300);
-  caja.querySelector('.bg')?.addEventListener('animationend', sacar);
-  caja.addEventListener('click', () => { clearTimeout(reloj); caja.classList.add('fuera'); setTimeout(sacar, 320); });
+    setTimeout(() => { if (!hecho && !listo) { consejo(); rotar = setInterval(consejo, 3600); } }, 1200);   // si tarda, que haya algo para leer
+    await Promise.race([todo, espera(ESPERA_MAX)]);
+    await espera(Math.max(0, 900 - (Date.now() - t0)));   // que no sea un parpadeo
+    if (hecho) return;
+    clearInterval(rotar);
+    carga.classList.add('rx-se-va'); pared?.classList.add('rx-se-va');
+    callarEspera();
+    await espera(380);
+    if (hecho) return;
+    h.classList.remove('rx-espera');
+  }
+
+  // 3) la apertura: las tapas se miden ahora, con el panel ya armado
+  tapasOscuras(caja);   // encabezado.js: el panel y el resto, que se apagan por separado
+  caja.querySelector('.rx-resto').addEventListener('animationend', sacar);
+  caja.classList.add('rx-armado');
+  h.classList.add('rx-abre');
+  sonidoAbre();
+  reloj = setTimeout(sacar, 3300);   // de respaldo (dura 1,7 s)
 }
 intro();
 if (window.__TAURI__?.event) window.__TAURI__.event.listen('mostrada', () => intro(true));

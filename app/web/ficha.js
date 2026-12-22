@@ -9,7 +9,7 @@ function transicion(fn, origen) {
 }
 
 // guardada: la ficha que ya se tenia (al volver desde Musica). Se muestra al instante y se refresca por detras.
-async function abrirFicha(id, pestana = 'opinion', guardada) {
+async function abrirFicha(id, pestana = null, guardada) {   // sin pestaña: la primera (ver pintarFicha)
   try {
     const d = guardada?.juego.id === id ? guardada : await api('/api/juego?id=' + encodeURIComponent(id));
     const origen = $(`.estante [data-tapa="${CSS.escape(id)}"]`);
@@ -51,16 +51,19 @@ function pintarFicha(completa) {
   const { juego: j, mods, respaldos } = estado.ficha;
   const tieneMods = j.instalado;   // 22/12: todos los instalados, aunque no se sepa donde van: abajo esta la tienda de Nexus
   const nMods = mods.reduce((s, u) => s + (u.soloVer ? 0 : u.items.filter(i => i.activo).length), 0);
+  // 22/12: Carpetas va junto con Partidas, y los Logs adentro de Configuración (desplegables). Si el juego esta
+  // instalado, la descripcion importa menos: va despues de Mods y la ficha abre en Partidas.
+  const descripcion = ['opinion', 'Descripción'];
   const pestanas = [
-    ['opinion', 'Descripción'],
-    ['resumen', 'Carpetas'],
-    ['partidas', 'Partidas', respaldos.length || null],
+    ...(j.instalado ? [] : [descripcion]),
+    ['partidas', 'Partidas y carpetas', respaldos.length || null],
     ...(tieneMods ? [['mods', 'Mods', nMods || null]] : []),
+    ...(j.instalado ? [descripcion] : []),
     ...(estado.ficha.capturas?.total || estado.ficha.capturas?.videos ? [['capturas', 'Capturas', estado.ficha.capturas.total + estado.ficha.capturas.videos]] : []),
-    ['historial', 'Logs'],
     ['config', 'Configuración'],
   ];
-  if (!pestanas.some(p => p[0] === estado.pestana)) estado.pestana = 'opinion';
+  estado.pestana = { resumen: 'partidas', historial: 'config' }[estado.pestana] || estado.pestana;   // las de antes
+  if (!pestanas.some(p => p[0] === estado.pestana)) estado.pestana = pestanas[0][0];
   const ficha = $('#ficha');
   if (completa || !$('.ficha-cabeza', ficha)) {
     const fondo = j.arte.fondo ? `<div class="fondo" style="background-image:url('${urlArte(j, 'fondo')}')"></div>` : '';
@@ -96,7 +99,7 @@ function pintarFicha(completa) {
   ficha.classList.toggle('viendo-opinion', estado.pestana === 'opinion');
   pintarOpinionCabeza();
   const panel = $('.panel', ficha);
-  panel.innerHTML = { resumen: panelCarpetas, partidas: panelPartidas, mods: panelMods, capturas: panelCapturas, opinion: panelDescripcion, historial: panelHistorial, config: panelConfig }[estado.pestana]();
+  panel.innerHTML = { partidas: panelPartidasYCarpetas, mods: panelMods, capturas: panelCapturas, opinion: panelDescripcion, config: panelConfigYLogs }[estado.pestana]();
   if (estado.pestana === 'opinion' && estado.editando) prepararEditor();
   if (estado.pestana === 'opinion') cargarDescripcion(j);
   if (estado.pestana === 'mods' && j.id === 'minecraft') cargarMinecraft();
@@ -110,6 +113,18 @@ function filaRuta(tipo, ruta, sub = '', { existe = true, crear = null } = {}) {
     : `<button class="icono-boton" data-copiar="${esc(ruta)}" title="Copiar la ruta" aria-label="Copiar la ruta">${icono('copiar')}</button>
        ${crear ? `<button class="boton fantasma" data-crear="${crear}">${icono('mas')} Crear carpeta</button>` : ''}`;
   return `<div class="ruta"><span class="ruta-tipo">${tipo}${sub ? `<small>${sub}</small>` : ''}</span><code>${esc(ruta)}</code><span class="ruta-acciones">${acciones}</span></div>`;
+}
+
+// Partidas y carpetas: los respaldos arriba (lo que mas se usa) y todas las carpetas del juego abajo
+function panelPartidasYCarpetas() {
+  return panelPartidas() + `<section class="bloque"><div class="bloque-cabeza"><h3>Carpetas</h3></div>${panelCarpetas()}</section>`;
+}
+// Configuracion, y al pie los logs plegados
+function panelConfigYLogs() {
+  const n = estado.ficha.registro?.length || 0;
+  return panelConfig() + `<details class="bloque ficha-logs"${estado.logsAbiertos ? ' open' : ''}>
+    <summary><b>Logs</b><small>${n ? `${n} cosas que hizo Save Room con este juego` : 'Todavía no se hizo nada con este juego'}</small></summary>
+    ${panelHistorial()}</details>`;
 }
 
 function panelCarpetas() {
@@ -134,10 +149,6 @@ function panelPartidas() {
   if (!j.partidas.length) return `<p class="ayuda">No sé dónde guarda las partidas ${esc(j.nombre)}. Cuando aparezca una carpeta con su nombre en Documentos, Saved Games o AppData, te la voy a sugerir en la pantalla principal.</p>`;
   const total = j.bytes_partidas ? ` (${peso(j.bytes_partidas)})` : '';
   return `
-    <section class="bloque">
-      <div class="bloque-cabeza"><h3>Dónde están</h3></div>
-      <div class="rutas">${j.partidas.map(p => filaRuta('Partidas', p)).join('')}</div>
-    </section>
     <section class="bloque">
       <div class="bloque-cabeza">
         <h3>Respaldos</h3>
@@ -902,3 +913,5 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   if (ev.target.id === 'nexus-orden') { nx.orden = ev.target.value; buscarNexus(); }
 });
+
+document.addEventListener('toggle', ev => { if (ev.target.matches?.('.ficha-logs')) estado.logsAbiertos = ev.target.open; }, true);

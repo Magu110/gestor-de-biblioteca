@@ -540,7 +540,7 @@ main { padding: 0 clamp(16px, 4vw, 48px) 80px; }
 .aviso.ok .aviso-ico svg { animation: aviso-tilde .5s .15s var(--ease) both; }
 @keyframes aviso-tilde { from { transform: scale(.3) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .aviso.curso { --ac: var(--violeta, #a78bfa); }
-html.claro .aviso { background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 12%, #fff), #fff 60%); color: var(--noche); }
+html.claro .aviso { background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 10%, #fff), #fbfaf7 60%); color: var(--texto); }
 @media (prefers-reduced-motion: reduce) { .aviso, .aviso::after, .aviso-ico svg { animation: none !important; } }
 @keyframes aviso-entra {
   0% { opacity: 0; transform: translateY(18px) scale(.9); }
@@ -1517,28 +1517,25 @@ body:not(.hay-musica) .descartar { display: none; }
 
 /* ---------- modo claro: papel tibio con rojos, rosados y naranjas ---------- */
 html.claro {
-  --noche: #fff7f2; --noche-2: #ffeee6; --noche-3: #ffe0d3; --linea: #f3c3b0;
-  --texto: #3b1714; --tenue: #8b544b;
-  /* 22/12: los tonos mas hondos para que se lean sobre el papel (todos >= 4.5:1 sobre #fff7f2, y el blanco encima tambien) */
-  --acento: #cc3340; --acento-claro: #d9462b; --acento-texto: #ffffff;
-  --violeta: #c42b69; --azul: #c4461a; --menta: #a85a10; --ambar: #9a6206; --rojo: #b8283e;
-  --voz: #b8326b; --voz-tenue: rgba(184, 50, 107, .22);
-  --sombra-tapa: 0 14px 28px -14px rgba(120, 40, 30, .45);
+  /* 22/12 (segunda pasada): papel tibio y neutro en vez del rosado, que cansaba la vista. Los acentos, rojos y
+     naranjas apagados (terracota, ladrillo, ciruela): todos >= 4.5:1 sobre --noche y con blanco encima */
+  --noche: #f6f3ee; --noche-2: #eeeae3; --noche-3: #e5dfd6; --linea: #ddd3c8;
+  --texto: #2f2723; --tenue: #6b5f57;
+  --acento: #b4434b; --acento-claro: #c2603f; --acento-texto: #ffffff;
+  --violeta: #a2457a; --azul: #ae5530; --menta: #86581f; --ambar: #83611a; --rojo: #a5323f;
+  --voz: #963a62; --voz-tenue: rgba(150, 58, 98, .2);
+  --sombra-tapa: 0 14px 28px -16px rgba(60, 40, 30, .35);
   color-scheme: light;
 }
 html.claro body { background: var(--noche); color: var(--texto); }
-html.claro .marca { --m1: #c62f4c; }
+html.claro .marca { --m1: #b4434b; }
 html.claro .buscador input::-webkit-search-cancel-button { filter: none; opacity: .5; }
-html.claro ::backdrop { background: rgba(80, 25, 20, .35); }
-html.claro .fondo-acciones { background: rgba(255, 240, 232, .55); }
+html.claro ::backdrop { background: rgba(45, 35, 28, .28); }
+html.claro .fondo-acciones { background: rgba(238, 234, 227, .6); }
 html.cambiando-tema, html.cambiando-tema * { transition: background-color .4s var(--ease), color .4s var(--ease), border-color .4s var(--ease) !important; }
-#btn-claro .rayos { transition: transform .5s var(--ease), opacity .3s; transform-origin: center; }
-html.claro #btn-claro { color: var(--acento); }
-html.claro #btn-claro .rayos { transform: rotate(90deg); }
-html:not(.claro) #btn-claro .rayos { opacity: .45; transform: scale(.7); }
 @media (prefers-reduced-motion: reduce) { html.cambiando-tema, html.cambiando-tema * { transition: none !important; } }
 
-html.claro .barra { background: rgba(255, 247, 242, .94); border-color: var(--linea); }
+html.claro .barra { background: rgba(246, 243, 238, .94); border-color: var(--linea); }
 /* el destacado va sobre una imagen oscura: adentro sigue con los colores del modo oscuro */
 html.claro #destacado { --texto: #eef3ff; --tenue: #c9d4ee; --voz: #ffe6ef; --voz-tenue: rgba(255, 230, 239, .3); color: var(--texto); }
 
@@ -1677,14 +1674,13 @@ body.sin-conexion .sello-red { display: inline-flex; background: rgb(20 20 30 / 
 
 /* 15/12 (ultima tanda) */
 /* modo claro y oscuro al lado de Actualizar, con el mismo peso: dos botones redondos sin borde */
-#btn-claro { margin-left: auto; flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; }
-#btn-claro + #btn-actualizar { margin-left: 0; }
+#btn-config { margin-left: auto; flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; }
+#btn-config + #btn-actualizar { margin-left: 0; }
 /* la ayuda, discreta al lado del sol */
 #btn-ayuda, #btn-versiones { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 999px; color: var(--tenue); box-shadow: none; border-color: transparent; background: none; }
 #btn-ayuda svg, #btn-versiones svg { width: 18px; height: 18px; }
 .boton-barra:hover, .boton-barra:focus-visible { color: var(--texto); background: rgba(238, 243, 255, .07); }
-#btn-claro svg { width: 19px; height: 19px; }
-#btn-claro:hover .rayos { transform: rotate(45deg); }
+#btn-config svg { width: 19px; height: 19px; }
 /* el boton de fondos: con el mouse encima, el sol sube y las montañas se corren (como mirar por una ventana) */
 #btn-fondos .fondos-ico { width: 20px; height: 20px; overflow: visible; }
 #btn-fondos .f-sol, #btn-fondos .f-lejos, #btn-fondos .f-cerca { transition: transform .6s var(--ease); }
@@ -1742,15 +1738,15 @@ body.sin-conexion .sello-red { display: inline-flex; background: rgb(20 20 30 / 
 /* app instalada: el sol y Actualizar van en la franja de arriba, pegados a los botones de Brave y a su misma altura */
 @media (display-mode: window-controls-overlay) {
   /* a la derecha del todo del espacio libre, justo antes de la flechita de Brave */
-  .barra #btn-claro, .barra #btn-actualizar { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px; }
+  .barra #btn-config, .barra #btn-actualizar { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px; }
   .barra #btn-actualizar { left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 40px); right: auto; }
-  .barra #btn-claro { left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 78px); right: auto; }
+  .barra #btn-config { left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 78px); right: auto; }
   .barra #btn-ayuda { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px;
     left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 116px); right: auto; }
   .barra #btn-versiones { position: fixed !important; z-index: 30; top: env(titlebar-area-y, 0px); height: env(titlebar-area-height, 33px); width: 36px; margin: 0 !important; border-radius: 8px;
     left: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100%) - 154px); right: auto; }
   #btn-ayuda svg, #btn-versiones svg { width: 16px; height: 16px; }
-  #btn-claro svg, #btn-actualizar svg { width: 17px; height: 17px; }
+  #btn-config svg, #btn-actualizar svg { width: 17px; height: 17px; }
   /* las fichas (musica y juegos) arrancan debajo de la franja de Brave: asi sus botones no se chocan con los de Brave */
   .ficha { top: env(titlebar-area-height, 33px); }
   /* y sus botones de cerrar van a la izquierda de la ficha: no quedan dos X apiladas con la de la ventana */
@@ -1811,7 +1807,7 @@ html.vt-tema::view-transition-old(root), html.vt-tema::view-transition-new(root)
 /* la apertura: tapa todo desde el primer momento y al final se funde con la app */
 html { scrollbar-gutter: stable; }   /* la barra de desplazamiento reservada desde el principio: la intro mide siempre igual y nada salta cuando aparece */
 #intro { position: fixed; inset: 0; z-index: 9999; background: #0d1630; overflow: hidden; transition: opacity .55s var(--ease); cursor: pointer; }
-html.claro #intro { background: #fff7f2; }
+html.claro #intro { background: var(--noche); }
 #intro > svg { display: block; width: 100%; height: 100%; }   /* la regla general de svg (18px) no va aca */
 #intro.fuera { opacity: 0; pointer-events: none; }
 html.sin-intro #intro { display: none; }
@@ -2178,7 +2174,7 @@ body:not(.suena-video) .forma-cambia .disquito-vinilo, body:not(.suena-video) .f
 .marca { letter-spacing: 0; }
 .marca-caja .marca > button { padding: 9px 18px; border: 1.5px solid var(--m1); outline: 0; border-radius: 11px;
   background: color-mix(in srgb, var(--m1) 12%, #0d1630); transition: background-color 1.4s var(--ease), border-color 1.4s var(--ease); }
-html.claro .marca-caja .marca > button { background: color-mix(in srgb, var(--m1) 10%, #fff7f2); }
+html.claro .marca-caja .marca > button { background: color-mix(in srgb, var(--m1) 10%, var(--noche)); }
 /* el marco nuevo es mas alto: en historico la barra se estira abajo para que la etiqueta no pise la linea */
 .barra:has(#btn-historico.historico) { padding-bottom: 27px; }
 .marca-caja .marca-modo { top: calc(100% + 6px); }
@@ -2201,7 +2197,7 @@ html.tiron-vuelve #tiron { transition: height .35s var(--ease); }
 .sr-tiron{--bg:#0c1630;--ink:#eef1fb;--sub:#b9c2e0;--repisa:#dfe5f7;--lector:#3ee6a8;--c1:#a78bfa;--c2:#3ee6a8;--c3:#ffa45c;--c4:#5b6fc9;--c5:#2c3d7a;--c6:#7fd3c4;--c7:#c9b8ff;--velo:.42;
  position:relative;height:var(--tiron,0px);overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--f-texto);
  --p:var(--tiron-p,0);--a:clamp(0,calc(var(--p)/.4),1);--h:clamp(0,calc((var(--p) - .45)/.34),1);--hist:var(--h);--top:clamp(0,calc((var(--p) - .55)*4),1)}
-.sr-tiron[data-tema="claro"],html.claro .sr-tiron{--bg:#fff7f2;--ink:#3b1f26;--sub:#7a4f52;--repisa:#3b1f26;--lector:#d9485f;--c1:#d9485f;--c2:#ef7d45;--c3:#f07fa0;--c4:#b8324a;--c5:#f2b39b;--c6:#e8907a;--c7:#f6c1cf;--velo:.55}
+.sr-tiron[data-tema="claro"],html.claro .sr-tiron{--bg:#f6f3ee;--ink:#2f2723;--sub:#6b5f57;--repisa:#2f2723;--lector:#b4434b;--c1:#b4434b;--c2:#c2603f;--c3:#c27a8f;--c4:#a5323f;--c5:#d8b39f;--c6:#c9907a;--c7:#e2c4c8;--velo:.55}
 .sr-tiron[data-historico="si"]{--hist:calc(1 - var(--h))}
 .sr-escena{position:absolute;left:0;right:0;bottom:0;height:190px}
 .sr-pasado{position:absolute;inset:0;background:linear-gradient(100deg,#8fd8ff,#b79cff 52%,#5fe0b0);opacity:calc(var(--hist)*var(--velo))}
@@ -2344,13 +2340,12 @@ html.tiron-vuelve #tiron { transition: height .35s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .num-vista *, .num-cuerpo, .num-anios { transition: none !important; animation: none !important; } }
 
 /* 17/12: en la app, el modo claro vive en la pastilla de la ventana: primero, con su propio estilo, y una rayita antes de minimizar */
-html.tauri .ventana-botones #btn-claro { width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none;
+html.tauri .ventana-botones #btn-config { width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none;
   display: grid; place-items: center; color: #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); transition: background .2s, transform .15s; }
-html.tauri .ventana-botones #btn-claro:hover { background: color-mix(in srgb, #ffd27a 24%, transparent); }
-html.tauri .ventana-botones #btn-claro:active { transform: scale(.9); }
-html.tauri .ventana-botones #btn-claro svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; fill: none; }
-html.tauri .ventana-botones #btn-claro svg .mitad { fill: currentColor; }
-html.tauri.claro .ventana-botones #btn-claro { color: #c62f4c; background: color-mix(in srgb, #c62f4c 12%, transparent); }
+html.tauri .ventana-botones #btn-config:hover { background: color-mix(in srgb, #ffd27a 24%, transparent); }
+html.tauri .ventana-botones #btn-config:active { transform: scale(.9); }
+html.tauri .ventana-botones #btn-config svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; fill: none; }
+html.tauri .ventana-botones #btn-config svg .mitad { fill: currentColor; }
 html.tauri .ventana-sep { width: 1px; height: 16px; align-self: center; margin: 0 5px 0 4px; background: var(--linea); }
 html.tauri .barra { padding-right: calc(clamp(16px, 4vw, 48px) + 212px); }
 html.tauri .ventana-botones :is(#btn-ayuda, #btn-versiones) { width: 28px; height: 28px; min-height: 0; margin: 0 2px 0 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
@@ -2854,7 +2849,7 @@ html.claro .tapa-tienda[data-tienda=ea] { color: #b02a2a; }
 #fusiones::backdrop { background: rgba(5, 9, 22, .6); }
 #fusiones[open] { animation: deslizar .38s var(--ease) both; }
 html.tauri #fusiones { top: var(--tauri-alto, 50px); height: calc(100vh - var(--tauri-alto, 50px)); }
-html.claro #fusiones { --fc: #9a6a00; }
+html.claro #fusiones { --fc: #8a6512; }
 html.claro .fus-tarjeta[data-estado="lista"] .fus-estado, html.claro .fus-chispa { color: #fff; }
 #fusiones .fus-cabeza { position: sticky; top: 0; z-index: 2; display: grid; gap: 6px; padding: 22px 28px 4px; background: var(--noche); border-bottom: 1px solid var(--linea); }
 #fusiones .fondos-fila { display: flex; align-items: center; gap: 12px; }
@@ -2938,7 +2933,7 @@ html.claro .fus-tarjeta[data-estado="lista"] .fus-estado, html.claro .fus-chispa
 #nube::backdrop { background: rgba(5, 9, 22, .6); }
 #nube[open] { animation: deslizar .38s var(--ease) both; }
 html.tauri #nube { top: var(--tauri-alto, 50px); height: calc(100vh - var(--tauri-alto, 50px)); }
-html.claro #nube { --fc: #1a73b8; }
+html.claro #nube { --fc: #2c6aa0; }
 #nube .fondos-fila { display: flex; align-items: center; gap: 12px; }
 #nube .fus-cabeza { padding-bottom: 16px; }
 .nube-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
@@ -3057,14 +3052,14 @@ html.claro #nube { --fc: #1a73b8; }
 .guia-foco::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--acento); opacity: 0; animation: guia-pulso 2s var(--ease) infinite; }
 @keyframes guia-pulso { 0% { opacity: .7; transform: scale(.98); } 100% { opacity: 0; transform: scale(1.08); } }
 .guia-globo { position: fixed; width: min(380px, calc(100vw - 24px)); padding: 16px 18px 14px; border-radius: 16px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 12%, #121b38), #0e1630 70%); color: var(--texto);
-  border: 1px solid color-mix(in srgb, var(--acento) 35%, rgba(255, 255, 255, .08)); box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .8);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 12%, var(--noche-2)), var(--noche) 70%); color: var(--texto);
+  border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--linea)); box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .8);
   transition: left .45s var(--ease), top .45s var(--ease); outline: none; }
 .guia-globo.entra { animation: guia-entra .4s var(--ease) both; }
 @keyframes guia-entra { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 .guia-globo::before { content: ''; position: absolute; left: calc(var(--flecha, 50%) - 7px); width: 14px; height: 14px; background: inherit; border: inherit; transform: rotate(45deg); }
 .guia-globo[data-lado="abajo"]::before { top: -8px; border-right: 0; border-bottom: 0; }
-.guia-globo[data-lado="arriba"]::before { bottom: -8px; border-left: 0; border-top: 0; background: #0e1630; }
+.guia-globo[data-lado="arriba"]::before { bottom: -8px; border-left: 0; border-top: 0; background: var(--noche); }
 .guia-cuenta { margin: 0 0 2px; font: 700 11.5px var(--f-texto); letter-spacing: .08em; text-transform: uppercase; color: var(--acento); }
 .guia-globo h3 { margin: 0 0 6px; font: 800 19px var(--f-titulo); }
 .guia-texto { margin: 0; line-height: 1.5; color: var(--tenue); font-size: 14.5px; }
@@ -3072,18 +3067,18 @@ html.claro #nube { --fc: #1a73b8; }
 .guia-texto kbd { font-size: 11.5px; }
 .guia-pie { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
 .guia-puntos { flex: 1; display: flex; gap: 5px; }
-.guia-puntos i { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .2); transition: width .3s var(--ease), background .3s; }
+.guia-puntos i { width: 6px; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--texto) 20%, transparent); transition: width .3s var(--ease), background .3s; }
 .guia-puntos i.si { width: 18px; background: var(--acento); }
 .guia-pie [data-guia-saltar] { color: var(--tenue); }
 .guia-pie .boton[disabled] { opacity: .35; cursor: default; }
-/* las pistas de una sola vez */
-.pista { position: fixed; z-index: 80; display: grid; gap: 4px; width: min(340px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 14px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 14%, #121b38), #0e1630 70%); color: var(--texto); font-size: 13.5px; line-height: 1.45;
+/* las pistas de una sola vez (.guia-pista: .pista es la barra de avance de la musica) */
+.guia-pista { position: fixed; z-index: 80; display: grid; gap: 4px; width: min(340px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 14%, var(--noche-2)), var(--noche) 70%); color: var(--texto); font-size: 13.5px; line-height: 1.45;
   border: 1px solid color-mix(in srgb, var(--acento) 40%, transparent); box-shadow: 0 18px 44px -16px rgba(0, 0, 0, .8); animation: guia-entra .4s var(--ease) both; }
-.pista b { font: 800 14.5px var(--f-titulo); }
-.pista span { color: var(--tenue); }
-.pista .boton { justify-self: end; margin-top: 4px; }
-.pista.saliendo { animation: fundido .3s reverse both; }
+.guia-pista b { font: 800 14.5px var(--f-titulo); }
+.guia-pista span { color: var(--tenue); }
+.guia-pista .boton { justify-self: end; margin-top: 4px; }
+.guia-pista.saliendo { animation: fundido .3s reverse both; }
 #bienvenida footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { #guia, .guia-globo, .guia-foco, .guia-foco::after, .pista { animation: none !important; transition: none !important; } }
 
@@ -3136,3 +3131,326 @@ html.claro #nube { --fc: #1a73b8; }
 .bv-drive input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--acento); flex: none; }
 .bv-drive span { display: grid; gap: 2px; }
 .bv-drive small { color: var(--tenue); font-size: 12.5px; line-height: 1.4; word-break: break-word; }
+
+/* ficha: los logs plegados al pie de Configuracion (22/12) */
+.ficha-logs { border: 1px solid var(--linea); border-radius: 12px; padding: 0; background: var(--noche-2); }
+.ficha-logs > summary { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.ficha-logs > summary::-webkit-details-marker { display: none; }
+.ficha-logs > summary::before { content: '▸'; color: var(--tenue); transition: transform .2s var(--ease); }
+.ficha-logs[open] > summary::before { transform: rotate(90deg); }
+.ficha-logs > summary small { color: var(--tenue); }
+.ficha-logs[open] { padding-bottom: 12px; }
+.ficha-logs > :not(summary) { margin-left: 16px; margin-right: 16px; }
+@media (prefers-reduced-motion: reduce) { .ficha-logs > summary::before { transition: none; } }
+
+/* la tuerca de Configuracion (22/12): reemplaza al sol; el tema esta adentro */
+#btn-config .tuerca { transform-origin: 12px 12px; transition: transform .6s var(--ease); }
+#btn-config:hover .tuerca, #btn-config:focus-visible .tuerca { transform: rotate(60deg); }
+#config { width: min(620px, calc(100vw - 32px)); max-height: min(86dvh, 820px); padding: 0; border: 1px solid var(--linea); border-radius: 18px; background: var(--noche); color: var(--texto); overflow: auto; }
+#config[open] { animation: bv-entra .4s var(--ease) both; }
+#config::backdrop { background: rgba(5, 9, 22, .6); backdrop-filter: blur(3px); }
+html.claro #config::backdrop { background: rgba(60, 40, 30, .3); }
+#config header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 16px 24px; background: var(--noche); border-bottom: 1px solid var(--linea); }
+#config header h2 { margin: 0 auto 0 0; font: 800 22px var(--f-titulo); }
+#config-cuerpo { padding: 4px 24px 22px; }
+.cf-seccion { padding: 16px 0; border-bottom: 1px solid color-mix(in srgb, var(--linea) 60%, transparent); }
+.cf-seccion:last-child { border-bottom: 0; }
+.cf-seccion > h3 { margin: 0 0 8px; font: 700 12px var(--f-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); }
+.cf-fila { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+.cf-fila > span { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.cf-fila > span small { color: var(--tenue); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.cf-fila input[type=number] { width: 78px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--linea); background: var(--noche-2); color: var(--texto); font: inherit; text-align: right; }
+.cf-llave { position: relative; flex: none; width: 42px; height: 24px; border-radius: 99px; border: 0; padding: 0; background: color-mix(in srgb, var(--tenue) 35%, transparent); cursor: pointer; transition: background .2s; }
+.cf-llave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.cf-llave[aria-checked="true"] { background: var(--acento); }
+.cf-llave[aria-checked="true"]::after { transform: translateX(18px); }
+.cf-llave:disabled { opacity: .45; cursor: default; }
+.cf-tema { display: inline-flex; flex: none; padding: 3px; border-radius: 99px; background: var(--noche-2); border: 1px solid var(--linea); }
+.cf-tema button { border: 0; background: none; color: var(--tenue); font: 600 13px var(--f-texto); padding: 6px 14px; border-radius: 99px; cursor: pointer; }
+.cf-tema button[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); }
+.cf-botones { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.cf-peligro { margin-top: 4px; padding: 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--rojo) 45%, var(--linea)); background: color-mix(in srgb, var(--rojo) 7%, transparent); }
+.cf-peligro p { margin: 0; font-size: 13.5px; color: var(--tenue); }
+.cf-peligro label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--tenue); margin: 10px 0 12px; }
+@media (prefers-reduced-motion: reduce) { #btn-config .tuerca, .cf-llave, .cf-llave::after { transition: none; } #config[open] { animation: none; } }
+
+/* modo claro, segunda pasada (22/12): lo que seguia oscuro */
+html.claro .guia-pista, html.claro .guia-globo { box-shadow: 0 18px 44px -18px rgba(60, 40, 30, .35); }
+html.claro .guia-foco { box-shadow: 0 0 0 200vmax rgba(45, 35, 28, .45), 0 0 0 2px color-mix(in srgb, var(--acento) 80%, transparent), 0 0 28px 4px color-mix(in srgb, var(--acento) 30%, transparent); }
+html.claro .fuente-sonando { background: rgba(255, 255, 255, .85); box-shadow: 0 1px 4px rgba(60, 40, 30, .15); }
+html.claro #ficha .ficha-cabeza .cerrar, html.claro #musica .icono-boton { background: rgba(255, 255, 255, .78); color: var(--texto); border-color: var(--linea); }
+html.claro .ficha-cabeza::after { background: linear-gradient(0deg, var(--noche) 8%, rgba(246, 243, 238, .3)); }
+html.claro .fuente-sonando { color: color-mix(in srgb, var(--c) 65%, #2f2723); }
+
+/* ---------- logo B, "cartel gastado" (22/12) ----------
+   Mayusculas angostas y espaciadas, cortadas por la mitad como una plantilla; rayas dobles arriba y abajo en vez de
+   la caja; la R y la M del color del juego que pasa (--m1) y las dos O de ROOM como casilleros de partida. */
+.marca { font-family: var(--f-titulo); font-weight: 900; font-size: 25px; font-stretch: 70%; letter-spacing: .2em; }
+.marca > button { flex-direction: column; align-items: stretch; gap: 0; padding: 3px 0; border: 0; outline: 0; border-radius: 0; }
+.marca > button::before, .marca > button::after { content: ''; height: 5px; border-top: 2px solid var(--m1); border-bottom: 1px solid color-mix(in oklab, var(--m1) 55%, transparent);
+  transform-origin: center; animation: marca-raya .7s .1s var(--ease) both; }
+.marca > button::after { border-top-width: 1px; border-bottom-width: 2px; border-top-color: color-mix(in oklab, var(--m1) 55%, transparent); border-bottom-color: var(--m1); }
+.marca-fila { display: inline-flex; align-items: center; justify-content: center; padding: 5px 0 3px .2em; }
+.marca-hueco { width: .42em; }
+.marca .letra:not(.casillero) { -webkit-mask: linear-gradient(180deg, #000 47%, transparent 47% 55%, #000 55%); mask: linear-gradient(180deg, #000 47%, transparent 47% 55%, #000 55%); }
+.marca .tinta { padding: 0; margin: 0; background: linear-gradient(to top, color-mix(in oklab, var(--m1) 45%, var(--texto)), var(--texto) 72%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.marca .letra.acento .tinta { background: var(--m1); -webkit-background-clip: text; background-clip: text; }
+.marca .slot { position: relative; display: inline-grid; place-items: center; width: .78em; height: .78em; margin: 0 .2em 0 .02em; border: .14em solid var(--m1); border-radius: 50%;
+  animation: marca-slot .65s calc(var(--k) * 65ms + 260ms) cubic-bezier(.3, 1.5, .5, 1) both; }
+.marca .slot::after { content: ''; width: .22em; height: .22em; border-radius: 50%; background: var(--m1); }
+.marca .lista .slot, .marca .lista > button::before { animation: none; }
+.marca .ola .slot { animation: marca-slot-ola .7s calc(var(--k) * 55ms) var(--ease) both; }
+@keyframes marca-raya { from { transform: scaleX(0); opacity: 0; } }
+@keyframes marca-slot { from { transform: rotate(-200deg) scale(0); } }
+@keyframes marca-slot-ola { 50% { transform: rotate(180deg) scale(1.12); } }
+/* historico: los mismos colores que antes corren por todas las letras, y los casilleros giran despacio */
+.marca button.historico .letra.acento .tinta { background: linear-gradient(to top, #8fd8ff, #6a35d8 30%, #1f9f72 62%, #8fd8ff) 0 0 / 100% 200% repeat-y;
+  -webkit-background-clip: text; background-clip: text; animation: fluir-v 2.6s linear infinite; }
+.marca button.historico > button::before { animation: none; }
+.marca button.historico::before, .marca button.historico::after { border-color: #a78bfa; }
+.marca button.historico .slot { border-color: #8fd8ff; border-style: dashed; animation: marca-slot-gira 6s linear infinite; }
+.marca button.historico .slot::after { background: #3ee6a8; }
+@keyframes marca-slot-gira { to { transform: rotate(360deg); } }
+html.claro .marca-caja .marca > button { background: none; }
+@media (prefers-reduced-motion: reduce) { .marca .slot, .marca > button::before, .marca > button::after { animation: none !important; } }
+
+/* ---------- historico: el humo que cruza (22/12, segunda version) ----------
+   Una franja de humo blanco cruza de izquierda a derecha y deja el juego nuevo a su paso (2,9 s). El humo es una
+   textura (humo.svg, ruido fractal) que se dibuja una sola vez: despues solo se mueve con transform, en cuatro capas a
+   distinta velocidad, tamaño y opacidad para que tenga volumen y se arremoline. */
+#destacado.hist .fondo.entra { animation: niebla-fondo 2.9s cubic-bezier(.42, 0, .32, 1) both;
+  -webkit-mask: linear-gradient(90deg, #000 38%, transparent 62%) 100% 0 / 280% 100% no-repeat; mask: linear-gradient(90deg, #000 38%, transparent 62%) 100% 0 / 280% 100% no-repeat; }
+@keyframes niebla-fondo { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; filter: brightness(1.18) saturate(.7); }
+  75% { filter: none; } to { -webkit-mask-position: 0 0; mask-position: 0 0; filter: none; } }
+#destacado.hist.entrando .motivo, #destacado.hist.entrando > .logo, #destacado.hist.entrando > .titulo-juego, #destacado.hist.entrando .dato, #destacado.hist.entrando .acciones, #destacado.hist.entrando .opinion-destacada { animation-duration: 1.85s; }
+.neblina { position: absolute; inset: -25% auto -25% 0; z-index: 2; width: 62%; pointer-events: none; animation: niebla-cruza 2.9s cubic-bezier(.42, 0, .32, 1) both; }
+.neblina i { position: absolute; background: url("/web/humo.svg") center / 100% 100% no-repeat; will-change: transform; }
+.neblina i:nth-child(1) { left: -10%; top: 0; width: 120%; height: 100%; opacity: .95; animation: humo-a 2.9s ease-in-out both; }
+.neblina i:nth-child(2) { left: 15%; top: 12%; width: 95%; height: 80%; opacity: .8; transform: scaleX(-1); animation: humo-b 2.9s ease-in-out both; }
+.neblina i:nth-child(3) { left: -25%; top: 30%; width: 80%; height: 70%; opacity: .7; animation: humo-c 2.9s ease-in-out both; }
+.neblina i:nth-child(4) { left: 35%; top: -8%; width: 70%; height: 60%; opacity: .6; transform: scaleY(-1); animation: humo-d 2.9s ease-in-out both; }
+@keyframes niebla-cruza { from { transform: translateX(-85%); opacity: 0; } 10% { opacity: 1; } 82% { opacity: 1; } to { transform: translateX(175%); opacity: 0; } }
+/* cada capa se arremolina a su manera mientras la franja avanza */
+@keyframes humo-a { from { transform: translate(-6%, 2%) scale(1); } to { transform: translate(8%, -4%) scale(1.14) rotate(2deg); } }
+@keyframes humo-b { from { transform: scaleX(-1) translate(6%, 3%) scale(.95); } to { transform: scaleX(-1) translate(-12%, -6%) scale(1.12) rotate(-3deg); } }
+@keyframes humo-c { from { transform: translate(-4%, 5%) scale(.9); } to { transform: translate(16%, -8%) scale(1.2) rotate(4deg); } }
+@keyframes humo-d { from { transform: scaleY(-1) translate(4%, -4%); } to { transform: scaleY(-1) translate(-8%, 6%) scale(1.15) rotate(-2deg); } }
+html.claro .neblina i { filter: drop-shadow(0 0 1px rgba(120, 100, 90, .25)); }
+@media (prefers-reduced-motion: reduce) { .neblina { display: none; } #destacado.hist .fondo.entra { -webkit-mask: none; mask: none; animation: none; } }
+
+/* ---------- despedidas (22/12) ----------
+   Cerrar la ventana (queda junto al reloj): la app se hunde un poco y se apaga, 0,2 s.
+   Salir del todo: una neblina cruza, el logo queda solo en el medio, sus rayas se cierran y se apaga, 1,2 s. */
+html.chau-suave body { animation: chau-suave .2s ease-in both; }
+@keyframes chau-suave { to { opacity: 0; transform: scale(.985); } }
+#despedida { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+#despedida .velo { position: absolute; inset: 0; background: var(--noche);
+  -webkit-mask: linear-gradient(270deg, #000 40%, transparent 60%) 0 0 / 260% 100% no-repeat; mask: linear-gradient(270deg, #000 40%, transparent 60%) 0 0 / 260% 100% no-repeat;
+  animation: chau-velo .55s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes chau-velo { to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+#despedida .neblina { left: auto; right: 0; width: 70%; animation: chau-niebla .75s cubic-bezier(.5, 0, .3, 1) both; }
+#despedida .velo { animation-duration: .7s; }
+@keyframes chau-niebla { from { transform: translateX(75%); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } to { transform: translateX(-150%); opacity: 0; } }
+#despedida .marca { position: relative; font-size: 46px; animation: chau-marca 1.2s var(--ease) both; }
+#despedida .marca > button { pointer-events: none; }
+#despedida .marca > button::before, #despedida .marca > button::after { animation: chau-raya 1.2s cubic-bezier(.6, 0, .4, 1) both; }
+#despedida .marca .slot { animation: chau-slot 1.2s ease-in-out both; }
+#despedida .marca .letra { animation: none; }
+@keyframes chau-marca { 0%, 30% { opacity: 0; transform: scale(.92); filter: blur(4px); } 48% { opacity: 1; transform: none; filter: none; } 82% { opacity: 1; } to { opacity: 0; transform: scale(1.03); filter: blur(3px); } }
+@keyframes chau-raya { 0%, 55% { transform: none; } 85%, to { transform: scaleX(0); } }
+@keyframes chau-slot { 0%, 40% { transform: none; } to { transform: rotate(-270deg) scale(.6); } }
+/* logo B sin la pastilla de antes (16/12): solo las rayas dobles */
+.marca-caja .marca > button { padding: 3px 0; border: 0; outline: 0; border-radius: 0; background: none; }
+html.claro .marca-caja .marca > button { background: none; }
+.marca-caja .marca:has(button.historico) > button { animation: latir 1.8s ease-in-out infinite alternate; }
+/* los casilleros se apoyan en la linea de base, con el alto de una mayuscula (Bahnschrift: ~.69 em): antes se
+   centraban en toda la linea, que incluye el lugar de las letras con cola, y quedaban caidos */
+.marca-fila { align-items: baseline; }
+.marca .slot { width: .69em; height: .69em; border-width: .125em; }
+.marca .slot::after { width: .2em; height: .2em; }
+/* el punto del casillero va fuera del flujo: si no, su linea de base empujaba el aro para abajo */
+.marca .casillero { display: inline-block; }
+.marca .slot { display: block; box-sizing: border-box; }
+.marca .slot::after { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+
+/* ---------- intro "reactor" (22/12, tercera version) ----------
+   Ya no hay un SVG encima: la app arranca toda apagada en su lugar y se prende de a poco. Primero el logo, que titila
+   como un tubo que cuesta arrancar, en gris; despues intenta agarrar el color del juego del panel y lo logra; ahi se
+   prenden el icono, la barra, el panel (con una linea de luz que lo barre de arriba abajo) y por ultimo el resto.
+   Todo es CSS con clases (html.rx-va el logo, html.rx-abre lo demas; en el medio, si hace falta, html.rx-espera) y animaciones de opacidad, transform y filtros chicos: el panel y el
+   resto son dos tapas oscuras que se apagan. html.reactor lo pone el script del head (y app.js al volver la ventana). */
+html #intro, html.claro #intro { z-index: 19; background: #03050b; transition: opacity .3s var(--ease); }   /* debajo de la barra (20): el encabezado se prende solo */
+html #intro.rx-armado, html.claro #intro.rx-armado { background: none; }
+:is(#intro, #despedida) .rx-pieza { position: absolute; background: #03050b; }
+:is(#intro, #despedida) .rx-linea { position: absolute; height: 2px; opacity: 0; background: color-mix(in oklab, var(--rx-c, #6f8fe0) 55%, #fff);
+  box-shadow: 0 0 12px 3px var(--rx-c, #6f8fe0), 0 0 46px 12px color-mix(in oklab, var(--rx-c, #6f8fe0) 35%, transparent); }
+/* apagado: antes de la clase rx-va (mientras carga) y durante la espera de cada pieza */
+html.reactor:not(.rx-abre) .barra { background-color: #03050b; border-bottom-color: transparent; }
+html.reactor .barra > :where(:not(.marca-caja, .marca-icono)) { opacity: 0; }
+html.reactor .marca-icono { opacity: 0; }
+html.reactor .marca-caja .marca .letra:not(.casillero), html.reactor .marca-caja .marca .slot { opacity: 0; animation: none; }
+html.reactor .marca-caja .marca > button::before, html.reactor .marca-caja .marca > button::after { opacity: 0; animation: none; }
+html.reactor .marca-caja .marca > button { filter: saturate(0) brightness(.75) drop-shadow(0 0 0 transparent); animation: none; }
+/* el arranque */
+html.rx-va .marca-caja .marca .letra:not(.casillero) { animation: rx-letra .9s calc(.15s + var(--k) * 75ms) linear both; }
+html.rx-va .marca-caja .marca .letra:not(.casillero):nth-child(even) { animation-name: rx-letra-b; }
+html.rx-va .marca-caja .marca .slot { animation: rx-slot .8s calc(.3s + var(--k) * 75ms) linear both; }
+html.rx-va .marca-caja .marca > button::before, html.rx-va .marca-caja .marca > button::after { animation: rx-raya .7s .1s linear both; }
+html.rx-va .marca-caja .marca > button { animation: rx-tono 1.9s linear both; }
+html.rx-va .marca-icono { animation: rx-icono .8s 1s linear both; }
+/* el segundo tiempo (html.rx-abre, 23/12): lo pone app.js a los 1,35 s del logo, o cuando termina la espera */
+html.rx-abre .barra { animation: rx-barra .7s ease-out both; }
+html.rx-abre .barra > :where(:not(.marca-caja, .marca-icono)) { animation: rx-prende .55s .15s linear both; }
+html.rx-abre .barra > .barra-acciones { animation-delay: .27s; }
+html.rx-abre #intro .rx-panel { animation: rx-apaga .95s .35s linear both; }
+html.rx-abre #intro .rx-linea { animation: rx-scan .85s .35s cubic-bezier(.4, 0, .6, 1) both; }
+html.rx-abre #intro .rx-resto { animation: rx-apaga-suave .75s .95s ease-out both; }
+/* cada letra arranca a su manera: dos patrones de titileo, alternados */
+@keyframes rx-letra { 0% { opacity: 0; } 8% { opacity: .9; } 12% { opacity: .05; } 20% { opacity: .6; } 24%, 45% { opacity: 0; } 50% { opacity: 1; } 56% { opacity: .3; } 62%, 100% { opacity: 1; } }
+@keyframes rx-letra-b { 0%, 15% { opacity: 0; } 18% { opacity: .8; } 22%, 40% { opacity: .1; } 44% { opacity: 1; } 47% { opacity: .4; } 52%, 100% { opacity: 1; } }
+@keyframes rx-slot { 0% { transform: rotate(-200deg) scale(0); opacity: 0; } 40% { opacity: .5; } 55% { opacity: .1; } 75%, 100% { opacity: 1; } }
+@keyframes rx-raya { 0% { transform: scaleX(0); opacity: 0; } 30% { transform: scaleX(.6); opacity: .8; } 36% { opacity: .1; } 50% { opacity: .9; } 56% { opacity: .2; } 100% { transform: none; opacity: 1; } }
+/* el tono: gris hasta la mitad, dos intentos de agarrar el color del juego y al final lo agarra (con un destello) */
+@keyframes rx-tono {
+  0%, 46% { filter: saturate(0) brightness(.75) drop-shadow(0 0 0 transparent); }
+  50% { filter: saturate(1.3) brightness(1.35) drop-shadow(0 0 14px color-mix(in oklab, var(--m1) 60%, transparent)); }
+  55% { filter: saturate(.15) brightness(.7) drop-shadow(0 0 2px transparent); }
+  60% { filter: saturate(.2) brightness(.8) drop-shadow(0 0 2px color-mix(in oklab, var(--m1) 10%, transparent)); }
+  66% { filter: saturate(1.4) brightness(1.5) drop-shadow(0 0 18px color-mix(in oklab, var(--m1) 70%, transparent)); }
+  72% { filter: saturate(.6) brightness(1) drop-shadow(0 0 6px color-mix(in oklab, var(--m1) 30%, transparent)); }
+  80% { filter: saturate(1.25) brightness(1.3) drop-shadow(0 0 16px color-mix(in oklab, var(--m1) 60%, transparent)); }
+  100% { filter: saturate(1) brightness(1) drop-shadow(0 0 10px color-mix(in oklab, var(--m1) 30%, transparent)); }
+}
+@keyframes rx-icono { 0% { opacity: 0; filter: saturate(0) brightness(.6); } 20% { opacity: .8; } 28% { opacity: .1; } 45% { opacity: .9; filter: saturate(.3) brightness(.9); }
+  52% { opacity: .3; } 70% { opacity: 1; filter: saturate(1.3) brightness(1.3); } 100% { opacity: 1; filter: saturate(1) brightness(1); } }
+@keyframes rx-barra { 0%, 30% { background-color: #03050b; border-bottom-color: transparent; } }
+@keyframes rx-prende { 0% { opacity: 0; } 25% { opacity: .7; } 32% { opacity: .1; } 55% { opacity: .9; } 62% { opacity: .4; } 100% { opacity: 1; } }
+@keyframes rx-apaga { 0% { opacity: 1; } 10% { opacity: .25; } 16% { opacity: .95; } 30% { opacity: .15; } 36% { opacity: .7; } 52% { opacity: .05; } 58% { opacity: .35; } 100% { opacity: 0; } }
+@keyframes rx-apaga-suave { 0% { opacity: 1; } 20% { opacity: .55; } 26% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes rx-scan { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 85% { opacity: .9; } 100% { transform: translateY(var(--h)); opacity: 0; } }
+
+/* ---------- historico en neon (22/12) ----------
+   Las letras son tubos apagados, todas del mismo tono. Cada tanda (encabezado.js, cada 2,6 s) un haz de luz de otro
+   color recorre el cartel de izquierda a derecha y prende las letras de a una, con su titileo, y se vuelven a apagar. */
+@property --neon-riel { syntax: '<color>'; inherits: true; initial-value: #4f4a6b; }
+.marca button.historico { --neon-off: #4f4a6b; --neon-riel: var(--neon-off); isolation: isolate; filter: none; animation: none; }
+html.claro .marca button.historico { --neon-off: #c4b9ae; }
+.marca-caja .marca:has(button.historico) > button { animation: none; }
+.marca button.historico .tinta, .marca button.historico .letra.acento .tinta { background: none; color: var(--neon-off); animation: none; }
+.marca .lista.historico:not(.ola) .letra { animation: none; }
+.marca button.historico .slot { color: var(--neon-off); border-color: currentColor; border-style: solid; animation: none; }
+.marca button.historico .slot::after { background: currentColor; }
+.marca > button.historico::before { border-top-color: var(--neon-riel); border-bottom-color: color-mix(in oklab, var(--neon-riel) 55%, transparent); animation: none; }
+.marca > button.historico::after { border-top-color: color-mix(in oklab, var(--neon-riel) 55%, transparent); border-bottom-color: var(--neon-riel); animation: none; }
+.marca-haz { position: absolute; z-index: -1; top: -45%; bottom: -45%; left: 0; width: 3.4em; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--neon, #b56bff) 42%, transparent), transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .marca button.historico { --neon-off: #9b86e0; }
+  html.claro .marca button.historico { --neon-off: #8a5bc4; }
+}
+/* el reproductor y el disco minimizado flotan por encima de las tapas: se apagan aparte y prenden con el resto */
+html.reactor .reproductor, html.reactor .rep-mini { opacity: 0; }
+html.rx-abre .reproductor, html.rx-abre .rep-mini { animation: rx-prende .6s 1s linear both; }
+
+/* ---------- tanda del 22/12 (noche) ----------
+   la tuerca: sin el amarillo que le quedo del sol, del mismo gris que los otros botones de la ventana */
+html.tauri .ventana-botones #btn-config { color: var(--tenue); background: none; }
+html.tauri .ventana-botones #btn-config:hover { color: var(--texto); background: color-mix(in oklab, var(--texto) 12%, transparent); }
+html.tauri .ventana-botones #btn-config svg { stroke-width: 1.9; }
+#btn-config .tuerca { transform-origin: 12px 12px; transform-box: view-box; }
+
+/* las O de ROOM tambien llevan el corte de plantilla, a la misma altura que el de las letras (medido: 52-64 % del aro);
+   el punto del centro queda entero (la segunda capa de la mascara) */
+.marca .slot { -webkit-mask: linear-gradient(180deg, #000 52%, transparent 52% 64%, #000 64%), radial-gradient(circle, #000 0 .11em, transparent .12em);
+  mask: linear-gradient(180deg, #000 52%, transparent 52% 64%, #000 64%), radial-gradient(circle, #000 0 .11em, transparent .12em); }
+
+/* el titulo de texto del panel (juegos sin logo en ningun launcher): un cartel en el idioma del logo B. Mayusculas
+   angostas y gruesas, cortadas por la ranura de plantilla en cada renglon, un degradado del blanco al color del juego
+   y la raya doble debajo. text-wrap: balance reparte los renglones (antes quedaba la "V" sola abajo) */
+#destacado { --m1: #6f8fe0; transition: --m1 1.4s var(--ease); }
+.portada-juego .titulo-juego { position: relative; width: fit-content; max-width: min(19ch, 60%); margin: 0; padding-bottom: 14px;
+  font: 900 clamp(40px, 5vw, 66px)/.98 var(--f-titulo); font-stretch: 70%; letter-spacing: .05em; text-transform: uppercase; text-wrap: balance;
+  color: transparent; background: linear-gradient(to top, color-mix(in oklab, var(--m1) 55%, #eef3ff) 0%, #f4f7ff 60%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .55));
+  -webkit-mask: repeating-linear-gradient(180deg, #000 0 .52lh, transparent .52lh .57lh, #000 .57lh 1lh) 0 0 / 100% calc(100% - 14px) no-repeat, linear-gradient(#000 0 0) 0 100% / 100% 14px no-repeat;
+  mask: repeating-linear-gradient(180deg, #000 0 .52lh, transparent .52lh .57lh, #000 .57lh 1lh) 0 0 / 100% calc(100% - 14px) no-repeat, linear-gradient(#000 0 0) 0 100% / 100% 14px no-repeat; }
+.portada-juego .titulo-juego::after { content: ''; position: absolute; left: 0; right: .05em; bottom: 0; height: 5px;
+  border-top: 2px solid var(--m1); border-bottom: 1px solid color-mix(in oklab, var(--m1) 55%, transparent); }
+
+/* ---------- salir del todo: el reactor al reves (22/12, noche) ----------
+   1,6 s: se apaga el resto y el reproductor, el panel (la linea de luz sube), la barra y el icono; el logo da un ultimo
+   destello, pierde el color y sus letras se apagan titilando de derecha a izquierda */
+#despedida.apagar { z-index: 19; display: block; }
+html.rx-sale #despedida .rx-resto { animation: rx-cae .5s linear both; }
+html.rx-sale #despedida .rx-panel { animation: rx-cae .55s .2s linear both; }
+html.rx-sale #despedida .rx-linea { animation: rx-sube .5s .2s cubic-bezier(.4, 0, .6, 1) both; }
+html.rx-sale .reproductor, html.rx-sale .rep-mini { animation: rx-se-apaga .35s linear both; }
+html.rx-sale .barra > :where(:not(.marca-caja, .marca-icono)) { animation: rx-se-apaga .4s .55s linear both; }
+html.rx-sale .barra { animation: rx-barra-sale .4s .65s ease-in both; }
+html.rx-sale .marca-icono { animation: rx-se-apaga .4s .8s linear both; }
+html.rx-sale .marca-caja .marca > button { animation: rx-tono-sale .5s .7s linear both; }
+html.rx-sale .marca-caja .marca > button::before, html.rx-sale .marca-caja .marca > button::after { animation: rx-se-apaga .4s 1.15s linear both; }
+html.rx-sale .marca-caja .marca .letra:not(.casillero), html.rx-sale .marca-caja .marca .slot { animation: rx-letra-sale .42s calc(.9s + (7 - var(--k)) * 38ms) linear both; }
+html.rx-sale .marca-modo { animation: rx-se-apaga .35s .6s linear both; }
+@keyframes rx-cae { 0% { opacity: 0; } 15% { opacity: .6; } 22% { opacity: .1; } 40% { opacity: .8; } 48% { opacity: .4; } 100% { opacity: 1; } }
+@keyframes rx-sube { 0% { transform: translateY(var(--h)); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(0); opacity: 0; } }
+@keyframes rx-se-apaga { 0% { opacity: 1; } 25% { opacity: .3; } 32% { opacity: .9; } 55% { opacity: .1; } 62% { opacity: .5; } 100% { opacity: 0; } }
+@keyframes rx-barra-sale { to { background-color: #03050b; border-bottom-color: transparent; } }
+@keyframes rx-tono-sale {
+  from { filter: saturate(1) brightness(1) drop-shadow(0 0 10px color-mix(in oklab, var(--m1) 30%, transparent)); }
+  35% { filter: saturate(1.3) brightness(1.45) drop-shadow(0 0 16px color-mix(in oklab, var(--m1) 60%, transparent)); }
+  to { filter: saturate(0) brightness(.7) drop-shadow(0 0 0 transparent); }
+}
+@keyframes rx-letra-sale { 0% { opacity: 1; } 20% { opacity: .15; } 30% { opacity: 1; } 45% { opacity: .3; } 52% { opacity: .9; } 70% { opacity: .05; } 78% { opacity: .4; } 100% { opacity: 0; } }
+/* el modo de los respaldos: tres opciones en la misma pastilla que el tema, un poco mas apretadas */
+.cf-modos button { padding: 6px 10px; }
+
+/* ---------- la espera de la intro (23/12) ----------
+   Entre el logo y la apertura, solo si los juegos o la musica no estan: un riel de luz en el centro que se llena con
+   los tres pasos de verdad, el tema que ya suena o cuantos juegos hay, consejos que rotan y el logo que respira. */
+#intro .rx-carga { position: absolute; left: 50%; top: 50%; width: min(440px, 80vw); transform: translate(-50%, -50%); text-align: center;
+  color: #c9d2ea; font-size: 13px; animation: rx-carga-entra .6s var(--ease) both; --p: 0; }
+#intro .rx-carga.rx-se-va { animation: rx-carga-sale .38s ease-in both; }
+#intro .rx-riel { position: relative; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in oklab, var(--rx-c) 14%, #11182a); }
+/* lo cumplido: se llena por tercios, con una cabeza que brilla */
+#intro .rx-riel i { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); transition: width .7s var(--ease);
+  background: color-mix(in oklab, var(--rx-c) 70%, #fff); box-shadow: 0 0 10px 1px var(--rx-c); }
+/* lo que falta: un destello que corre por el riel sin parar */
+#intro .rx-riel::after { content: ''; position: absolute; top: 0; bottom: 0; width: 28%; left: -28%;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--rx-c) 75%, #fff), transparent); opacity: .55;
+  animation: rx-corre 1.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+#intro .rx-pasos { display: flex; justify-content: space-between; margin: 14px 0 0; padding: 0; list-style: none;
+  font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
+#intro .rx-pasos li { color: #4b5470; transition: color .4s, text-shadow .4s; }
+#intro .rx-pasos li::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 8px; border-radius: 50%;
+  vertical-align: 2px; background: currentColor; animation: rx-titila 1.1s steps(2, jump-none) infinite; }
+#intro .rx-pasos li:nth-child(2)::before { animation-delay: .35s; }
+#intro .rx-pasos li:nth-child(3)::before { animation-delay: .7s; }
+#intro .rx-pasos li.si { color: color-mix(in oklab, var(--rx-c) 55%, #fff); text-shadow: 0 0 10px color-mix(in oklab, var(--rx-c) 60%, transparent); }
+#intro .rx-pasos li.si::before { animation: rx-prende .5s linear both; box-shadow: 0 0 8px var(--rx-c); }
+#intro .rx-dato { min-height: 1.4em; margin: 22px 0 0; font-size: 15px; color: #e8ecf8; }
+#intro .rx-consejo { min-height: 2.8em; margin: 8px auto 0; max-width: 36ch; color: #7f89a6; line-height: 1.4; }
+#intro :is(.rx-dato, .rx-consejo).rx-entra { animation: rx-texto .5s var(--ease) both; }
+/* el logo respira mientras espera: un pulso de luz que recorre las letras de izquierda a derecha */
+html.rx-espera .marca-caja .marca .letra .tinta { animation: rx-respira 2.2s calc(var(--k, 0) * 110ms) ease-in-out infinite; }
+html.rx-espera .marca-caja .marca .slot { animation: rx-slot .8s calc(.3s + var(--k) * 75ms) linear both, rx-respira 2.2s calc(var(--k) * 110ms) ease-in-out infinite; }
+@keyframes rx-carga-entra { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
+@keyframes rx-carga-sale { to { opacity: 0; transform: translate(-50%, calc(-50% - 6px)); filter: blur(2px); } }
+@keyframes rx-corre { to { left: 100%; } }
+@keyframes rx-titila { 50% { opacity: .25; } }
+@keyframes rx-texto { from { opacity: 0; transform: translateY(5px); filter: blur(3px); } }
+@keyframes rx-respira { 0%, 100% { filter: none; } 45% { filter: brightness(1.55) drop-shadow(0 0 6px color-mix(in oklab, var(--m1, #6f8fe0) 70%, transparent)); } }
+/* la pared: tres filas de tapas apagadas que se deslizan lento (en sentidos alternados); de a una se prenden */
+#intro .rx-pared { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow: hidden;
+  transform: rotate(-4deg) scale(1.12); animation: rx-texto 1.2s var(--ease) both;
+  -webkit-mask: radial-gradient(ellipse 34% 30% at 50% 50%, transparent 35%, #000 100%); mask: radial-gradient(ellipse 34% 30% at 50% 50%, transparent 35%, #000 100%); }
+#intro .rx-pared.rx-se-va { animation: rx-carga-sale-pared .38s ease-in both; }
+#intro .rx-fila > div { display: flex; gap: 18px; width: max-content; animation: rx-desliza var(--v) linear infinite; animation-direction: var(--dir); }
+#intro .rx-fila img { width: 132px; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; opacity: .13; filter: grayscale(1) brightness(.8);
+  transition: opacity 1.4s, filter 1.4s; }
+#intro .rx-fila img.prende { animation: rx-tapa-prende 2.6s ease-out both; }
+@keyframes rx-desliza { to { transform: translateX(-50%); } }
+@keyframes rx-tapa-prende { 0% { opacity: .13; } 8% { opacity: .7; filter: grayscale(0) brightness(1.15); } 12% { opacity: .3; } 18%, 45% { opacity: .62; filter: grayscale(0) brightness(1);
+  box-shadow: 0 0 26px color-mix(in oklab, var(--rx-c, #6f8fe0) 45%, transparent); } 100% { opacity: .13; filter: grayscale(1) brightness(.8); } }
+@keyframes rx-carga-sale-pared { to { opacity: 0; } }

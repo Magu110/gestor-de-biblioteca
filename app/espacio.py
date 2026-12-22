@@ -61,7 +61,7 @@ def listar(juegos):
                 items.append({'tipo': tipo, 'titulo': ('Shaders de ' if tipo == 'shaders' else 'Temporales de ') + nombre,
                               'ruta': e.path, 'bytes': b, 'nota': nota})
 
-    quedarse = personal.ajustes().get('respaldosAutomaticos', 10)
+    quedarse = personal.ajustes().get('respaldosAutomaticos', 5)
     for j in juegos:
         viejos = [r for r in respaldos.listar(j['nombre']) if r['archivo'].lower().endswith(respaldos.AUTOMATICOS)][quedarse:]
         if viejos:
@@ -98,7 +98,7 @@ def liberar(ruta):
     if not tipo:
         raise ValueError('Eso ya no está en la lista: actualizala.')
     if tipo == 'respaldos':
-        n = respaldos.limpiar_automaticos(ruta, personal.ajustes().get('respaldosAutomaticos', 10))
+        n = respaldos.limpiar_automaticos(ruta, personal.ajustes().get('respaldosAutomaticos', 5))
     else:
         if not os.path.exists(ruta):
             raise ValueError('Ya no existe.')

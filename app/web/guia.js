@@ -145,7 +145,7 @@ const PISTAS = {
     x: 'Tocá una imagen para verla grande o ponerla de fondo de pantalla. Tus capturas de NVIDIA o de Xbox aparecen solas.' },
 };
 const pistasVistas = () => { try { return JSON.parse(localStorage.pistas || '[]'); } catch { return []; } };
-function cerrarPistas() { $$('.pista').forEach(p => p.remove()); }
+function cerrarPistas() { $$('.guia-pista').forEach(p => p.remove()); }
 
 function mostrarPista(clave) {
   const p = PISTAS[clave], vistas = pistasVistas();
@@ -153,7 +153,7 @@ function mostrarPista(clave) {
   const ancla = $(p.ancla); if (!guiaVisible(ancla)) return;
   localStorage.pistas = JSON.stringify([...vistas, clave]);
   const el = document.createElement('div');
-  el.className = 'pista'; el.setAttribute('role', 'status');
+  el.className = 'guia-pista'; el.setAttribute('role', 'status');
   el.innerHTML = `<b>${esc(p.t)}</b><span>${esc(p.x)}</span><button type="button" class="boton chico">Entendido</button>`;
   el.querySelector('button').onclick = () => el.remove();
   document.body.append(el);

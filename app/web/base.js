@@ -125,14 +125,19 @@ function estrellas(n, { clase = '', todas = true, editable = false } = {}) {
 }
 
 /* ---------- avisos y confirmaciones ---------- */
-function aviso(texto, { error = false, accion = null, ms = 4500 } = {}) {
+function aviso(texto, { error = false, accion = null, ms = 0 } = {}) {
+  // 22/12: duran menos. Sin ms, segun el largo (unos 2,5 s uno corto, 5 s como mucho); los largos fijos, un tercio menos.
+  // Los de 20 s o mas son "esto esta pasando" y se cierran solos al terminar: esos no se tocan.
+  const lectura = Math.min(5000, Math.max(2200, 1500 + texto.length * 45));
+  ms = !ms ? lectura : ms >= 20000 ? ms : Math.max(lectura, Math.round(ms * .65));
+  if (error) ms = Math.max(ms, Math.min(7000, 3500 + texto.length * 40));
   const el = document.createElement('div');
   // el icono dice de que se trata: error, algo que esta pasando (termina en "…") o listo
   const tipo = error ? 'error' : /…$/.test(texto) ? 'curso' : 'ok';
   const ico = tipo === 'error' ? icono('aviso') : tipo === 'curso' ? icono('recargar').replace('<svg', '<svg class="girar"') : icono('ok');
   el.className = 'aviso ' + tipo;
   el.setAttribute('role', error ? 'alert' : 'status');
-  el.style.setProperty('--dura', (error ? 8000 : ms) + 'ms');
+  el.style.setProperty('--dura', ms + 'ms');
   el.innerHTML = `<i class="aviso-ico" aria-hidden="true">${ico}</i><span>${esc(texto)}</span>`;
   if (accion) {
     const b = document.createElement('button');
@@ -142,7 +147,7 @@ function aviso(texto, { error = false, accion = null, ms = 4500 } = {}) {
   }
   $('#avisos').append(el);
   const quitar = () => { el.classList.add('saliendo'); setTimeout(() => el.remove(), 250); };
-  setTimeout(quitar, error ? 8000 : ms);
+  setTimeout(quitar, ms);
 }
 const fallo = e => aviso(e.message, { error: true });
 
