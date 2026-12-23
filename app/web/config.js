@@ -39,6 +39,7 @@ function pintarConfig() {
     ${ev ? `<section class="cf-seccion"><h3>Mientras jugás</h3>
       <div class="cf-fila"><span><b>Overlay de la música</b><small>La ventanita encima del juego con lo que suena, que se abre con Ctrl + Alt + M.</small></span>${llave('data-app="overlay"', app?.overlay ?? true, !app)}</div>
       <div class="cf-fila"><span><b>Mostrarlo solo al cambiar de tema</b><small>Si jugás y empieza otro tema, aparece unos segundos y se va.</small></span>${llave('data-overlay-auto', localStorage.overlayAuto !== '0', !app || app.overlay === false)}</div>
+      <div class="cf-fila"><span><b>Pausar la música al jugar</b><small>Al tocar Jugar, la música se pausa sola. Apagado, sigue sonando mientras jugás (y la manejás desde el overlay).</small></span>${llave('data-pausa-jugar', localStorage.pausaAlJugar !== '0')}</div>
     </section>` : ''}
     <section class="cf-seccion"><h3>Al prender la compu</h3>
       ${ev ? `<div class="cf-fila"><span><b>Abrir Save Room con Windows</b><small>Arranca minimizado junto al reloj, así cuenta tus horas desde el principio.</small></span>${llave('data-app="arranque"', app?.arranque, !app)}</div>`
@@ -119,7 +120,13 @@ $('#config').addEventListener('click', async e => {
   const oa = e.target.closest('[data-overlay-auto]');
   if (oa) { const si = oa.getAttribute('aria-checked') !== 'true'; oa.setAttribute('aria-checked', si); localStorage.overlayAuto = si ? '1' : '0'; return; }
   const ap = e.target.closest('[data-app]');
-  if (ap) { const si = ap.getAttribute('aria-checked') !== 'true'; ap.setAttribute('aria-checked', si); tauriEv()?.emit('config-' + ap.dataset.app, si); return; }
+  const pj = e.target.closest('[data-pausa-jugar]');
+  if (pj) { const si = pj.getAttribute('aria-checked') !== 'true'; pj.setAttribute('aria-checked', si); localStorage.pausaAlJugar = si ? '1' : '0'; return; }
+  if (ap) {
+    const si = ap.getAttribute('aria-checked') !== 'true'; ap.setAttribute('aria-checked', si); tauriEv()?.emit('config-' + ap.dataset.app, si);
+    if (ap.dataset.app === 'overlay') { const oa2 = $('[data-overlay-auto]'); if (oa2) oa2.disabled = !si; }   // sin overlay, "solo al cambiar de tema" no tiene sentido
+    return;
+  }
   const dr = e.target.closest('[data-drive]');
   if (dr) {
     const si = dr.getAttribute('aria-checked') !== 'true';

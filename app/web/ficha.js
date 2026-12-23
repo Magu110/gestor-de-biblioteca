@@ -17,7 +17,7 @@ async function abrirFicha(id, pestana = null, guardada) {   // sin pestaña: la 
       estado.ficha = d; estado.pestana = pestana; estado.editando = false; estado.borrador = null;
       pintarFicha(true);
       contarDatos($('#ficha'));
-      $('#ficha').hidden = false; $('#ficha-fondo').hidden = false;
+      $('#ficha').hidden = false; $('#ficha-fondo').hidden = false; $('#ficha').scrollTop = 0;   // cada ficha arranca arriba, aunque la anterior quedara desplazada
       document.body.style.overflow = 'hidden';
       $('#ficha .cerrar').focus({ preventScroll: true });
     }, origen && origen.getBoundingClientRect().width ? origen : null);
@@ -213,7 +213,7 @@ function bloqueMods(u) {
     ${u.nota ? `<p class="nota">${esc(u.nota)}</p>` : ''}
     <div class="rutas">${rutas.join('')}</div>
     ${lista}
-    ${!u.soloVer && u.existe ? `<div class="soltar" data-soltar="${u.id}">Soltá acá un archivo para instalarlo${u.filtro ? ` (${u.filtro.join(', ')})` : ' (un .zip se descomprime en su propia carpeta)'}</div>` : ''}
+    ${!u.soloVer && u.existe ? `<div class="soltar" data-soltar="${u.id}">Soltá acá un archivo para instalarlo${u.filtro ? ` (${u.filtro.join(', ')}, o el .zip, .7z o .rar tal como lo bajaste)` : ' (un .zip, .7z o .rar va en su propia carpeta)'}</div>` : ''}
   </section>`;
 }
 
@@ -875,7 +875,7 @@ async function pintarNexusTienda(j) {
       </div>
       <ul class="nexus-lista" id="nexus-lista"></ul>
       <div class="modrinth-pie" id="nexus-pie"></div>
-      <p class="nota">Bajar de Nexus pide tu cuenta (es gratis). Lo que bajes, soltalo arriba en la zona punteada o seguí las instrucciones del mod.</p>
+      <p class="nota">Bajar de Nexus pide tu cuenta (es gratis). Bajá el mod como siempre: cuando aparezca en tus Descargas, Save Room te ofrece instalarlo y te muestra antes a dónde va cada cosa. También podés soltar el comprimido arriba, en la zona punteada.</p>
     </div>`;
   if (!nx.info) {
     try { nx.info = await api(`/api/nexus?juego=${encodeURIComponent(j.id)}&lista=0`); }
@@ -904,7 +904,13 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest?.('[data-nx-abrir], [data-nx-mas], [data-nx-url]'); if (!t) return;
   if ('nxAbrir' in t.dataset) { nx.abierto = !nx.abierto; return pintarNexusTienda(estado.ficha.juego); }
   if ('nxMas' in t.dataset) return buscarNexus(false);
-  api('/api/fusiones/abrir', { url: t.dataset.nxUrl }).then(() => aviso('Lo abrí en el navegador.')).catch(fallo);
+  const j = estado.ficha?.juego;
+  api('/api/fusiones/abrir', { url: t.dataset.nxUrl }).then(() => {
+    if (j && /nexusmods\.com/.test(t.dataset.nxUrl)) {   // 23/12: lo que bajes de ahi, Save Room lo ve en tus Descargas
+      api('/api/mods/esperar', { id: j.id }).catch(() => { });
+      aviso(`Lo abrí en el navegador. Bajá el mod como siempre: cuando aparezca en tus Descargas, te ofrezco instalarlo en ${j.nombre}.`, { ms: 9000 });
+    } else aviso('Lo abrí en el navegador.');
+  }).catch(fallo);
 });
 document.addEventListener('input', ev => {
   if (ev.target.id !== 'nexus-q') return;

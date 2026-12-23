@@ -10,13 +10,14 @@ const NUBE_ICONO = '<svg viewBox="0 0 32 32" aria-hidden="true" class="nube-ico"
 const NUBE_TIPOS = { gratis: ['Gratis', 'El juego o sus datos son de libre uso'], demo: ['Demo oficial', 'Trae la versión gratis; también acepta tu copia'],
   'tus-archivos': ['Con tu copia', 'Le das tu copia del juego y no se sube nada'], fan: ['Hecho por fans', 'No es el juego original'],
   oficial: ['Oficial y gratis', 'La página oficial; se juega gratis (algunas tienen una versión paga opcional)'],
-  tuyo: ['Tuyo', 'Un juego HTML que agregaste vos: vive solo en esta compu'] };
+  tuyo: ['Tuyo', 'Un juego HTML que agregaste vos: vive solo en esta compu'],
+  sitio: ['Tu sitio', 'Un sitio que sumaste vos: se abre con el mismo candado que el resto'] };
 const NUBE_CATEGORIAS = [
   ['todo', 'Todos', ''],
   ['porteados', 'Porteados', 'Juegos de PC llevados al navegador: algunos con la versión gratis, otros con tu propia copia.'],
   ['mesa', 'De mesa', 'Ajedrez, cartas y juegos de mesa en línea, con amigos o con gente de todo el mundo.'],
   ['familiares', 'Familiares', 'Para jugar en grupo, mejor si es en la tele: cada uno se suma con el enlace de la sala.'],
-  ['tuyos', 'Tuyos', 'Juegos HTML de un solo archivo que agregás vos (por ejemplo, los de preguntas para jugar en pantalla). Quedan solo en esta compu y no se conectan a ningún lado.'],
+  ['tuyos', 'Tuyos', 'Lo que sumás vos: sitios de juegos que te gusten (se abren con el mismo candado: solo ese sitio, sin ventanas emergentes y sin publicidad) y juegos HTML de un solo archivo, que quedan en esta compu y no se conectan a ningún lado.'],
 ];
 const nube = { lista: null, cat: NUBE_CATEGORIAS.some(c => c[0] === localStorage.nubeCat) ? localStorage.nubeCat : 'todo' };
 const enApp = () => !!window.__TAURI__?.event;
@@ -53,7 +54,7 @@ function pintarNube() {
       </div>
       <div class="nube-pie"><small>${x.local ? 'En esta compu' : esc(new URL(x.url).hostname)}</small>
         ${x.local ? `<button type="button" class="icono-boton nube-afuera" data-nube-quitar="${esc(x.id)}" aria-label="Quitar ${esc(x.titulo)}" title="Quitar (va a la Papelera)">${icono('papelera')}</button>`
-          : `<button type="button" class="icono-boton nube-afuera" data-nube-afuera="${esc(x.id)}" data-necesita-red aria-label="Abrir en tu navegador" title="Abrir en tu navegador (te recomendamos Brave: frena publicidad y rastreadores)">${icono('externo')}</button>`}
+          : `${x.propio ? `<button type="button" class="icono-boton nube-afuera" data-nube-quitar="${esc(x.id)}" aria-label="Quitar ${esc(x.titulo)}" title="Quitar de Tuyos">${icono('papelera')}</button>` : ''}<button type="button" class="icono-boton nube-afuera" data-nube-afuera="${esc(x.id)}" data-necesita-red aria-label="Abrir en tu navegador" title="Abrir en tu navegador (te recomendamos Brave: frena publicidad y rastreadores)">${icono('externo')}</button>`}
         <button type="button" class="boton" data-nube-abrir="${esc(x.id)}"${x.local ? '' : ' data-necesita-red'} title="${enApp() ? 'Se abre en una ventana de Save Room' : 'Se abre en tu navegador'}">${icono('jugar')} Jugar</button></div>
     </article>`;
   const cat = nube.cat, ver = nube.lista.filter(x => cat === 'todo' || x.categoria === cat);
@@ -71,7 +72,12 @@ function pintarNube() {
   } else {
     cuerpo = ver.length ? `<div class="nube-grilla">${ver.map(tarjeta).join('')}</div>` : (cat === 'tuyos' ? '' : '<p class="vacio-mods">Nada por acá todavía.</p>');
   }
-  const agregar = cat === 'tuyos' ? `<div class="nube-agregar"><button type="button" class="boton" data-nube-agregar>${icono('mas')} Agregar un juego HTML</button>
+  const agregar = cat === 'tuyos' ? `<form class="nube-agregar nube-sitio" data-nube-sitio>
+      <input type="text" name="url" inputmode="url" placeholder="Dirección del sitio (https://…)" aria-label="Dirección del sitio" required maxlength="500" data-necesita-red>
+      <input type="text" name="titulo" placeholder="Nombre (opcional)" aria-label="Nombre del sitio" maxlength="80">
+      <button type="submit" class="boton">${icono('mas')} Sumar sitio</button>
+      <small>Solo sitios con https. Se abren en la ventana de Save Room, que no deja salir de ese sitio y frena publicidad y rastreadores.</small></form>
+    <div class="nube-agregar"><button type="button" class="boton" data-nube-agregar>${icono('mas')} Agregar un juego HTML</button>
       <small>Un archivo .html con todo adentro. Si el juego carga sus preguntas o imágenes desde un archivo aparte, se lo das adentro del juego.</small>
       <input type="file" accept=".html,.htm,text/html" hidden data-nube-archivo></div>` : '';
   c.innerHTML = `<p class="ayuda">Juegos que corren en el navegador, sin instalar nada. Revisados uno por uno: sin copias de juegos ajenos.${enApp() ? ' La ventana de Save Room solo se mueve por el sitio de cada juego, sin ventanas emergentes, y frena publicidad y rastreadores: no hace falta otro navegador.' : ''}</p>`
@@ -104,12 +110,18 @@ async function agregarJuegoHtml(archivo) {
   await cargarNube(); pintarNube();
   aviso(`Listo: ${r.titulo} quedó en Tuyos.`);
 }
+async function agregarSitio(form) {
+  const r = await api('/api/navegador/sitio', { url: form.url.value, titulo: form.titulo.value });
+  await cargarNube(); pintarNube();
+  aviso(`Listo: ${r.titulo} quedó en Tuyos.`);
+}
 async function quitarJuegoHtml(id) {
   const x = (nube.lista || []).find(x => x.id === id); if (!x) return;
-  if (!await confirmar(`¿Quitar ${x.titulo}?`, 'Va a la Papelera, de donde se recupera.', 'Mandar a la Papelera', true)) return;
+  const sitio = id.startsWith('sitio-');
+  if (!await confirmar(`¿Quitar ${x.titulo}?`, sitio ? 'Sale de Tuyos. Lo podés volver a sumar cuando quieras.' : 'Va a la Papelera, de donde se recupera.', sitio ? 'Quitar' : 'Mandar a la Papelera', true)) return;
   await api('/api/navegador/quitar', { id });
   await cargarNube(); pintarNube();
-  aviso(`${x.titulo} fue a la Papelera.`);
+  aviso(sitio ? `${x.titulo} salió de Tuyos.` : `${x.titulo} fue a la Papelera.`);
 }
 
 $('#btn-nube').addEventListener('click', abrirNube);
@@ -119,6 +131,11 @@ document.addEventListener('click', ev => {
   if (ev.target.closest?.('[data-nube-agregar]')) { $('#nube [data-nube-archivo]')?.click(); return; }
   const q = ev.target.closest?.('[data-nube-quitar]');
   if (q) ocupado(q, () => quitarJuegoHtml(q.dataset.nubeQuitar));
+});
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest?.('[data-nube-sitio]'); if (!f) return;
+  ev.preventDefault();
+  ocupado(f.querySelector('button'), () => agregarSitio(f));
 });
 document.addEventListener('change', ev => {
   const f = ev.target.closest?.('[data-nube-archivo]'); if (!f) return;

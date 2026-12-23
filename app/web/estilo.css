@@ -3482,3 +3482,23 @@ html.liviano .neblina { display: none; }
 .nube-agregar small { flex: 1 1 260px; color: var(--tenue); font-size: 13px; line-height: 1.4; }
 .nube-tarjeta[data-tipo="tuyo"] .nube-sello:first-of-type { background: color-mix(in srgb, #7cf0b0 18%, transparent); color: #7cf0b0; }
 html.claro .nube-tarjeta[data-tipo="tuyo"] .nube-sello:first-of-type { color: #1d7a4c; }
+
+/* partidas sugeridas (23/12): un cartel compacto */
+.sug-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.sugerencias details summary { cursor: pointer; color: var(--tenue); font-size: 14px; margin: 4px 0 6px; }
+.sugerencias details[open] summary { color: var(--texto); }
+
+/* desde donde abrir un juego con mods (23/12) */
+.abrir-con { width: min(480px, calc(100vw - 32px)); }
+.abrir-opciones { display: grid; gap: 8px; margin: 12px 0; }
+.abrir-opcion { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linea); background: var(--noche-2); color: var(--texto); cursor: pointer; font: inherit; }
+.abrir-opcion small { color: var(--tenue); font-size: 13px; }
+.abrir-opcion:hover { border-color: color-mix(in srgb, var(--acento) 50%, var(--linea)); }
+.abrir-opcion[aria-pressed=true] { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.abrir-recordar { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; font-size: 13px; color: var(--tenue); }
+
+/* NetGaming: sumar un sitio tuyo */
+.nube-sitio { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nube-sitio input { flex: 1 1 220px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--linea); background: rgba(255,255,255,.04); color: var(--texto); font: inherit; }
+.nube-sitio input[name=titulo] { flex: 0 1 200px; }
+.nube-sitio small { flex-basis: 100%; }

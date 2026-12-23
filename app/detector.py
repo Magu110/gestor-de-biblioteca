@@ -279,13 +279,14 @@ def mods_por_motor(inst):
     # Bethesda (Skyrim, Fallout, Oblivion, Starfield): carpeta Data con .esm
     data = os.path.join(inst, bajo.get('data', 'Data'))
     if os.path.isdir(data) and glob.glob(os.path.join(data, '*.esm')):
-        base = {n for n in os.listdir(data) if n.lower().endswith('.esm') and (n.lower().startswith(('cc', 'dlc')) or n.lower() in BETHESDA_BASE)}
+        base = {n for n in os.listdir(data) if (n.lower().endswith('.esm') and (n.lower().startswith(('cc', 'dlc')) or n.lower() in BETHESDA_BASE))
+                or (n.lower().endswith('.esl') and n.lower().startswith(('cc', '_resourcepack')))}   # el contenido de Creation Club y el de la Anniversary son del juego
         res = [{'nombre': 'Plugins (.esp, .esm, .esl)', 'ruta': data, 'desactivados': des, 'filtro': ['.esp', '.esm', '.esl'],
                 'protegidos': sorted(base), 'motor': 'Bethesda',
                 'nota': 'Detectado: juego de Bethesda. Los plugins van en Data; los del juego y sus DLC quedan protegidos. '
                         'Si usás Mod Organizer o Vortex, manejalos desde ahí para no desordenar la lista de carga.'}]
         if any(n.startswith(('skse', 'f4se', 'obse', 'nvse', 'sfse')) for n in bajo):
-            res[0]['nota'] += ' Tenés el Script Extender instalado: abrí el juego con su lanzador (*_loader.exe).'
+            res[0]['nota'] += ' Tenés el Script Extender instalado: Jugar abre el juego con su lanzador (*_loader.exe).'
         return res + _gestor_mods()
     if paks:
         return [{'nombre': 'Mods (.pak)', 'ruta': os.path.join(paks[0], '~mods'), 'desactivados': os.path.join(inst, '_mods_desactivados'),
@@ -914,8 +915,36 @@ def sugerencias(lista):
             if any(nc.startswith(k + os.sep) or k.startswith(nc + os.sep) for k in conocidas):
                 continue
             if normalizar(os.path.basename(cand)) in claves:
-                res.append({'juego': j['id'], 'nombre': j['nombre'], 'ruta': cand})
+                res.append({'juego': j['id'], 'nombre': j['nombre'], 'ruta': cand, 'seguro': parece_partida(cand)})
     return res
+
+
+# 23/12: una carpeta "segura" (tiene archivos de partida de verdad y no es enorme) se suma sola; las otras se preguntan
+EXT_PARTIDA = {'.sav', '.save', '.ess', '.sl2', '.savx', '.es3', '.savegame', '.lsv', '.dsv', '.fos', '.skse'}
+CARPETAS_PARTIDA = {'saves', 'save', 'savegames', 'savedgames', 'savegame', 'savedata'}
+
+
+def parece_partida(ruta, max_bytes=1024 ** 3):
+    vistos, total, hay = 0, 0, False
+    for raiz, dirs, archivos in os.walk(ruta):
+        if raiz[len(ruta):].count(os.sep) >= 3:
+            dirs[:] = []
+        if os.path.basename(raiz).lower().replace(' ', '') in CARPETAS_PARTIDA and archivos:
+            hay = True
+        for a in archivos:
+            vistos += 1
+            n = a.lower()
+            if os.path.splitext(n)[1] in EXT_PARTIDA or (n.startswith('save') and not n.endswith(('.exe', '.dll', '.log'))):
+                hay = True
+            try:
+                total += os.path.getsize(os.path.join(raiz, a))
+            except OSError:
+                pass
+            if total > max_bytes:
+                return False
+        if vistos > 2000:
+            break
+    return hay
 
 
 def abreviar(ruta, inst=None):

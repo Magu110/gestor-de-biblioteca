@@ -37,7 +37,7 @@ async function abrirBienvenida(completa = false) {
     ${tiendas ? `<ul class="bv-tiendas">${tiendas}</ul>` : '<p class="nota">Todavía no encontré juegos. Busco en Steam, Microsoft Store/Xbox, Epic, GOG y EA: si instalás alguno, aparece solo.</p>'}
     ${cuentaSteam}
     <ul class="bv-solo">
-      <li>Al tocar <b>Jugar</b> respalda tus partidas y pausa la música; al cerrar el juego te dice cuánto jugaste.</li>
+      <li>Al tocar <b>Jugar</b> respalda tus partidas y pausa la música (eso se cambia en Configuración); al cerrar el juego te dice cuánto jugaste.</li>
       <li>Cuenta tus horas en cualquier tienda, mientras Save Room esté abierto (también junto al reloj).</li>
       <li>Nunca borra nada sin preguntarte: todo va a la Papelera.</li>
     </ul>

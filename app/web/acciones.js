@@ -156,7 +156,7 @@ document.addEventListener('click', async ev => {
     return aviso(`${x.nombre} ya está abierto desde hace ${duracion(minutosDesde(x))}. Buscalo con Alt + Tab.`);
   }
   if (t.dataset.jugar) { abriendo.id = t.dataset.jugar; abriendo.t = Date.now(); marcarJugando(); mirarJuego(); }
-  if (t.dataset.jugar) return ocupado(t, async () => { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); const r = await api('/api/abrir', { id: t.dataset.jugar }).catch(e => { abriendo.id = null; marcarJugando(); throw e; }); const bat = textoBateria(r?.bateria); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))) + bat, { ms: enLinea() && !bat ? 4500 : 9000 }); });
+  if (t.dataset.jugar) return ocupado(t, async () => { const como = await comoAbrir(t.dataset.jugar, ev.shiftKey); if (como === null) return; if (localStorage.pausaAlJugar !== '0') { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); } const r = await api('/api/abrir', { id: t.dataset.jugar, ...como }).catch(e => { abriendo.id = null; marcarJugando(); throw e; }); const bat = textoBateria(r?.bateria); aviso((r?.respaldo ? 'Guardé un respaldo de tus partidas y abro el juego…' : 'Abriendo el juego…') + (enLinea() ? '' : ' ' + ayudaSinConexion(estado.juegos.find(j => j.id === t.dataset.jugar))) + bat, { ms: enLinea() && !bat ? 4500 : 9000 }); });
   if ('cerrar' in t.dataset) return cerrarFicha();
   if (t.dataset.pestana) {
     const cambiar = () => { estado.pestana = t.dataset.pestana; pintarFicha(false); };
@@ -230,6 +230,8 @@ document.addEventListener('click', async ev => {
     return;
   }
   if ('mcNoSirven' in t.dataset) { estado.mcVerNoSirven = !estado.mcVerNoSirven; return pintarMinecraft(); }
+  if (t.dataset.sugTodas) return ocupado(t, async () => { await api('/api/sugerencia', { accion: t.dataset.sugTodas }); await cargar(true); });
+  if ('sugLuego' in t.dataset) { localStorage.sugPospuesto = Date.now(); pintarSugerencias(); return; }
   if (t.dataset.sug) {
     const s = estado.sugerencias[+t.dataset.i];
     return ocupado(t, async () => { await api('/api/sugerencia', { accion: t.dataset.sug, nombre: s.nombre, ruta: s.ruta }); await cargar(true); });
@@ -348,6 +350,7 @@ const latido = (mirar = false) => api('/api/latido', { desde: ultimaTerminada ||
   // abriste o cerraste un juego: la portada grande pasa a ese (o vuelve a rotar)
   if (antesIds !== estado.jugando.map(x => x.id).join() && estado.juegos?.length) ponerDestacados(estado.juegos.filter(j => j.instalado));
   if (ultimaTerminada !== null) (r.terminadas || []).forEach(resumenSesion);
+  if (r.descargaMod) modBajado(r.descargaMod);
   ultimaTerminada = r.ultima || 0;
   if (antes && !estado.jugando.length) retomarMusica();
   return estado.jugando;
@@ -461,3 +464,60 @@ $('#orden-menu').addEventListener('click', ev => {
 });
 document.addEventListener('click', ev => { if (!ev.target.closest('.orden-propio')) { $('#orden-menu').hidden = true; $('#orden-abrir').setAttribute('aria-expanded', 'false'); } });
 
+
+
+/* ---------- desde donde abrir un juego con mods (23/12) ----------
+   Si el juego va con mods (o tiene un Script Extender) y se puede abrir de mas de una forma (el Script Extender, el .exe
+   directo, la tienda), pregunta. "No volver a preguntar" lo recuerda en el catalogo (abrir_con); Mayus + clic en Jugar
+   vuelve a preguntar. Devuelve {} (lo de siempre), {con, recordar} o null si se cancelo. */
+async function comoAbrir(id, forzar) {
+  let o;
+  try { o = await api('/api/abrir/opciones?id=' + encodeURIComponent(id)); } catch { return {}; }
+  if (o.opciones.length < 2 || (!o.conMods && !forzar)) return {};
+  if (o.recordado && !forzar) return { con: o.recordado };
+  const j = estado.juegos.find(x => x.id === id);
+  const d = document.createElement('dialog');
+  d.className = 'confirmar abrir-con';
+  const marcada = o.recordado || o.opciones[0].id;
+  d.innerHTML = `<h3>¿Desde dónde abro ${esc(j?.nombre || 'el juego')}?</h3>
+    <p>${o.conMods ? 'Tiene mods: algunos solo andan si lo abrís de cierta forma.' : 'Se puede abrir de más de una forma.'}</p>
+    <div class="abrir-opciones">${o.opciones.map(x => `<button type="button" class="abrir-opcion" data-con="${esc(x.id)}" aria-pressed="${x.id === marcada}"><b>${esc(x.nombre)}</b><small>${esc(x.detalle)}</small></button>`).join('')}</div>
+    <label class="abrir-recordar"><input type="checkbox"${o.recordado ? ' checked' : ''}> No volver a preguntar (Mayús + clic en Jugar vuelve a preguntar)</label>
+    <div class="confirmar-botones"><button type="button" class="boton fantasma" data-cerrar-abrir>Cancelar</button><button type="button" class="boton" data-abrir-ya>${icono('jugar')} Jugar</button></div>`;
+  document.body.append(d);
+  d.showModal();
+  return new Promise(res => {
+    let elegido = marcada, fin = null;
+    d.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-con]');
+      if (b) { elegido = b.dataset.con; d.querySelectorAll('[data-con]').forEach(x => x.setAttribute('aria-pressed', x === b)); if (ev.detail === 2) d.querySelector('[data-abrir-ya]').click(); return; }
+      if (ev.target.closest('[data-abrir-ya]')) { fin = { con: elegido, recordar: d.querySelector('.abrir-recordar input').checked }; d.close(); }
+      else if (ev.target.closest('[data-cerrar-abrir]')) d.close();
+    });
+    d.addEventListener('close', () => { d.remove(); res(fin); }, { once: true });
+  });
+}
+
+
+/* ---------- un mod recien bajado (23/12) ----------
+   Despues de "Ver en Nexus" en una ficha, el servidor mira tus Descargas una hora; si aparece un mod, el latido lo
+   trae aca. Si la ventana no esta a la vista, avisa con Windows y lo ofrece al volver. Antes de instalar, el plan. */
+const modsPendientes = [];
+function modBajado(m) {
+  if (document.hidden) {
+    modsPendientes.push(m);
+    if (typeof avisoWindows === 'function') avisoWindows('Bajaste un mod', `Volvé a Save Room para instalar ${m.archivo} en ${m.nombre}.`);
+    return;
+  }
+  aviso(`Bajaste ${m.archivo}. ¿Lo instalo en ${m.nombre}?`, { ms: 30000, accion: { texto: 'Instalar', fn: () => instalarModBajado(m).catch(fallo) } });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) modsPendientes.splice(0).forEach(modBajado); });
+async function instalarModBajado(m) {
+  const p = await api('/api/mods/plan', { id: m.id, ruta: m.ruta });
+  if (p.cuantosChoques) throw new Error(`Ya existe ${p.choques[0]}${p.cuantosChoques > 1 ? ` y ${p.cuantosChoques - 1} archivos más` : ''}: no instalé nada. Si es una versión vieja del mod, desactivala primero.`);
+  const donde = p.lugares.map(l => `${l.archivos} ${l.archivos === 1 ? 'archivo' : 'archivos'} a ${l.lugar}`).join(', ');
+  if (!await confirmar(`¿Instalo ${p.archivo} en ${m.nombre}?`, `Van ${donde}. No se pisa nada de lo que ya tenés, y queda anotado en el historial del juego.`, 'Instalar')) return;
+  const r = await api('/api/mods/instalar', { id: m.id, ruta: m.ruta });
+  aviso(`Listo: ${p.archivo} quedó instalado en ${m.nombre} (${r.archivos} archivos).`);
+  if (estado.ficha?.juego?.id === m.id && typeof abrirFicha === 'function') abrirFicha(m.id);
+}

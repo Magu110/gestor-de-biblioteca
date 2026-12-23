@@ -99,13 +99,21 @@ function barraDisco(d, inst, varios) {
 function pintarSugerencias() {
   const s = estado.sugerencias;
   const el = $('#sugerencias');
-  el.hidden = !s.length;
-  if (!s.length) return;
-  el.innerHTML = `<h3>¿Estas carpetas son partidas?</h3>
-    <p>Encontré carpetas con el nombre de un juego que todavía no están anotadas. Si decís que sí, se suman a sus partidas y a sus respaldos.</p>
+  // 23/12: las que tienen archivos de partida se suman solas (servidor.py); aca quedan las dudosas, en un solo cartel
+  // compacto. "Ahora no" lo esconde una semana (localStorage.sugPospuesto)
+  const pospuesto = +localStorage.sugPospuesto || 0;
+  el.hidden = !s.length || Date.now() - pospuesto < 7 * 864e5;
+  if (el.hidden) return;
+  const abierto = el.querySelector('details')?.open;
+  el.innerHTML = `<h3>${s.length === 1 ? '¿Esta carpeta es de partidas?' : `Encontré ${s.length} carpetas que podrían ser partidas`}</h3>
+    <p>Tienen el nombre de un juego tuyo, pero no sé si guardan partidas. Las que sumes entran en sus respaldos.</p>
+    <div class="sug-botones"><button class="boton" data-sug-todas="aceptar-todas">${s.length === 1 ? 'Sí, sumala' : 'Sumar todas'}</button>
+      <button class="boton fantasma" data-sug-todas="descartar-todas">${s.length === 1 ? 'No' : 'Ninguna'}</button>
+      <button class="boton fantasma" data-sug-luego>Ahora no</button></div>
+    ${s.length > 1 ? `<details${abierto ? ' open' : ''}><summary>Revisar una por una</summary>
     ${s.map((x, i) => `<div class="sugerencia"><b>${esc(x.nombre)}</b><code>${esc(x.ruta)}</code>
-      <button class="boton" data-sug="aceptar" data-i="${i}">Sí, son partidas</button>
-      <button class="boton fantasma" data-sug="descartar" data-i="${i}">No</button></div>`).join('')}`;
+      <button class="boton chico" data-sug="aceptar" data-i="${i}">Sí</button>
+      <button class="boton fantasma chico" data-sug="descartar" data-i="${i}">No</button></div>`).join('')}</details>` : `<p><code>${esc(s[0].ruta)}</code> (${esc(s[0].nombre)})</p>`}`;
 }
 
 // tolera siglas ("hk", "gtasa") y letras salteadas ("holow", "silksng") desde 4 letras
@@ -276,8 +284,7 @@ if (window.__TAURI__?.event) window.__TAURI__.event.listen('bandeja', ({ payload
   if (payload === 'jugar') {
     const j = estado.juegos.filter(x => x.instalado).sort((a, b) => (b.ultima_vez || 0) - (a.ultima_vez || 0))[0];
     if (!j) return;
-    if (!audio.paused && rep.disco) pausaJuego = Date.now();
-    audio.pause();
+    if (localStorage.pausaAlJugar !== '0') { if (!audio.paused && rep.disco) pausaJuego = Date.now(); audio.pause(); }
     api('/api/abrir', { id: j.id }).then(r => avisoWindows('Abriendo ' + j.nombre, r?.respaldo ? 'Antes guardé un respaldo de tus partidas.' : '¡A jugar!')).catch(fallo);
   }
 });

@@ -3,14 +3,14 @@ las acciones (abrir juegos y carpetas, respaldar, activar/desactivar mods).
 
 Se abre con "Abrir administrador de juegos" (pythonw, sin ventana negra). Se apaga solo unos
 minutos despues de cerrar la pagina."""
-import os, re, sys, json, time, gzip, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, urllib.request, html, webbrowser, zlib, email.utils
+import os, re, sys, tempfile, json, time, gzip, hashlib, secrets, threading, subprocess, shutil, zipfile, traceback, mimetypes, urllib.parse, urllib.request, html, webbrowser, zlib, email.utils
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import sesiones, espacio, datos_personales, ytmusica, xboxlive
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
-import fusiones, nexus, motores
+import fusiones, nexus, motores, instalar_mods
 
 PUERTO = 47820
 WEB = os.path.join(AQUI, 'web')
@@ -93,7 +93,12 @@ def juegos(refrescar=False):
             except Exception as e:
                 log(f'horas por dia: {e}')
             try:
-                _estado['sugerencias'] = detector.sugerencias(lista)
+                sug = detector.sugerencias(lista)
+                for s in [s for s in sug if s.get('seguro')]:   # con archivos de partida de verdad: se suma sola
+                    detector.agregar_partida(s['nombre'], s['ruta'])
+                    respaldos.anotar(s['nombre'], 'partidas', f"carpeta sumada sola: {s['ruta']}")
+                    _estado.setdefault('partidas_solas', []).append({'nombre': s['nombre'], 'ruta': s['ruta']})
+                _estado['sugerencias'] = [s for s in sug if not s.get('seguro')]
             except Exception:
                 _estado['sugerencias'] = []
             if pendientes and not _estado['midiendo']:
@@ -330,7 +335,7 @@ def juegos_navegador():
         lista = json.load(open(NAVEGADOR, encoding='utf-8')).get('juegos') or []
     except (OSError, ValueError):
         lista = []
-    lista = [{**x, 'categoria': x.get('categoria') or 'porteados'} for x in lista] + juegos_html()
+    lista = [{**x, 'categoria': x.get('categoria') or 'porteados'} for x in lista] + juegos_html() + sitios_tuyos()
     tuyos = [(detector.normalizar(j['nombre']), j) for j in juegos()]
     res = []
     for x in lista:
@@ -378,6 +383,72 @@ def juegos_html():
                     'tipo': 'tuyo', 'categoria': 'tuyos', 'local': True, 'multijugador': False, 'juegos': [],
                     'como': x.get('como') or 'Un juego HTML que agregaste vos. Vive solo en esta compu y no se conecta a ningún lado.'})
     return res
+
+
+# ---------- NetGaming (23/12): sitios tuyos ----------
+# Paginas de juegos que sumas vos (solo https). Se abren en la misma ventana con candado que los de la lista: solo
+# navega por ese sitio, sin ventanas emergentes ni descargas, y con la publicidad y los rastreadores cortados.
+SITIOS = os.path.join(JUEGOS_HTML, 'sitios.json')
+
+
+def _lista_sitios():
+    try:
+        return [x for x in json.load(open(SITIOS, encoding='utf-8')) if isinstance(x, dict) and x.get('id') and x.get('url')]
+    except (OSError, ValueError):
+        return []
+
+
+def _guardar_sitios(lista):
+    os.makedirs(JUEGOS_HTML, exist_ok=True)
+    tmp = SITIOS + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(lista, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, SITIOS)
+
+
+def sitios_tuyos():
+    return [{'id': 'sitio-' + x['id'], 'titulo': x.get('titulo') or x['url'], 'url': x['url'], 'tipo': 'sitio', 'categoria': 'tuyos',
+             'propio': True, 'multijugador': False, 'juegos': [], 'dominios': [],
+             'como': 'Un sitio que sumaste vos. En la ventana de Save Room solo se mueve por ese sitio y frena publicidad y rastreadores.'}
+            for x in _lista_sitios()]
+
+
+def agregar_sitio(url, titulo=''):
+    from urllib.parse import urlsplit
+    import ipaddress
+    url = str(url or '').strip()
+    if url and '://' not in url:
+        url = 'https://' + url
+    p = urlsplit(url)
+    host = (p.hostname or '').lower()
+    if p.scheme != 'https':
+        raise ValueError('Solo se pueden sumar sitios con https (los que tienen candado).')
+    try:
+        ipaddress.ip_address(host.strip('[]'))
+        es_ip = True
+    except ValueError:
+        es_ip = False
+    if es_ip:
+        raise ValueError('Poné la dirección con nombre (por ejemplo, ejemplo.com), no un número de IP.')
+    if '.' not in host or host.endswith(('.local', '.localhost', '.internal')) or p.username or p.password or len(url) > 500:
+        raise ValueError('Esa dirección no parece la de un sitio de internet.')
+    url = p._replace(fragment='').geturl()
+    lista = _lista_sitios()
+    if any(x['url'] == url for x in lista):
+        raise ValueError('Ese sitio ya está en Tuyos.')
+    titulo = re.sub(r'\s+', ' ', str(titulo or '')).strip()[:80] or host.removeprefix('www.')
+    sid = (re.sub(r'[^a-z0-9]+', '-', detector.normalizar(titulo) or 'sitio').strip('-')[:40] or 'sitio') + '-' + secrets.token_hex(3)
+    lista.append({'id': sid, 'titulo': titulo, 'url': url, 'agregado': time.strftime('%Y-%m-%d')})
+    _guardar_sitios(lista)
+    return {'id': 'sitio-' + sid, 'titulo': titulo}
+
+
+def quitar_sitio(sid):
+    sid = str(sid or '').removeprefix('sitio-')
+    lista = _lista_sitios()
+    if not any(x['id'] == sid for x in lista):
+        raise LookupError('No conozco ese sitio.')
+    _guardar_sitios([x for x in lista if x['id'] != sid])
 
 
 def agregar_juego_html(nombre, contenido):
@@ -890,9 +961,107 @@ def bajar_e_instalar():
     threading.Thread(target=trabajo, daemon=True).start()
 
 
-def abrir_juego(j):
+# los lanzadores de los Script Extender de Bethesda (SKSE, F4SE...): si estan al lado del juego, Jugar abre con ellos
+LANZADORES_SE = ('skse64_loader.exe', 'skse_loader.exe', 'f4se_loader.exe', 'sfse_loader.exe', 'obse_loader.exe', 'nvse_loader.exe', 'fose_loader.exe')
+
+
+def lanzador_se(j):
+    inst = j.get('instalacion')
+    if not inst or not os.path.isdir(inst):
+        return None
+    for n in LANZADORES_SE:
+        p = os.path.join(inst, n)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+_NO_ES_EL_JUEGO = re.compile(r'(launcher|unins|setup|crash|redist|loader|helper|report|prereq|dxsetup|vc_?redist|updater|install|config|editor|server|benchmark|cleanup|touchup)', re.I)
+
+
+def exe_del_juego(j):
+    """El .exe del juego en su carpeta (el mismo juego, no un launcher ni un instalador): el que mas se parece al
+    nombre del juego o de la carpeta; si ninguno, el mas pesado."""
+    if j.get('exe') and os.path.isfile(j['exe']):
+        return j['exe']
+    inst = j.get('instalacion')
+    if not inst or not os.path.isdir(inst):
+        return None
+    try:
+        exes = [e for e in os.scandir(inst) if e.is_file() and e.name.lower().endswith('.exe') and not _NO_ES_EL_JUEGO.search(e.name)]
+    except OSError:
+        return None
+    if not exes:
+        return None
+    claves = [detector.normalizar(j['nombre']), detector.normalizar(os.path.basename(inst))]
+    def puntos(e):
+        k = detector.normalizar(os.path.splitext(e.name)[0])
+        parecido = max((len(os.path.commonprefix([k, c])) for c in claves if c), default=0)
+        return (parecido >= 4, parecido, e.stat().st_size)
+    return max(exes, key=puntos).path
+
+
+def tienda_de(j):
+    if j.get('steam') and j.get('tienda') == 'steam':
+        return 'Steam'
+    if j.get('xbox'):
+        return 'la app de Xbox'
+    if j.get('epic'):
+        return 'Epic Games'
+    return None
+
+
+def hay_mods_activos(j):
+    for u in j.get('mods') or []:
+        if u.get('soloVer') or not u.get('existe') or u.get('id') == 'workshop':
+            continue
+        try:
+            if any(i['activo'] and not i.get('protegido') for i in mods.listar(u, j['mods'])):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def opciones_abrir(j):
+    """23/12: desde donde se puede abrir un juego. Si va con mods y hay mas de una forma, la pagina pregunta."""
+    ops, se, exe, tienda = [], lanzador_se(j), exe_del_juego(j), tienda_de(j)
+    if se:
+        ops.append({'id': 'se', 'nombre': 'Con el Script Extender', 'detalle': f'{os.path.basename(se)}: lo necesitan los mods que lo usan'})
+    if exe and tienda:   # sin tienda, el .exe es la unica forma: no hace falta preguntar
+        ops.append({'id': 'exe', 'nombre': 'El juego directo', 'detalle': f'{os.path.basename(exe)}, sin pasar por {tienda}'})
+    if tienda:
+        ops.append({'id': 'tienda', 'nombre': f'Desde {tienda}', 'detalle': 'Como siempre: la tienda lo abre (y lo actualiza si hace falta)'})
+    cat = detector.leer_catalogo()
+    c = detector.entrada_de(cat, j, crear=False) or {}
+    elegido = c.get('abrir_con') if c.get('abrir_con') in {o['id'] for o in ops} else None
+    return {'conMods': bool(se) or hay_mods_activos(j), 'opciones': ops, 'recordado': elegido}
+
+
+def recordar_abrir(j, con):
+    cat = detector.leer_catalogo()
+    c = detector.entrada_de(cat, j, crear=True)
+    if con:
+        c['abrir_con'] = con
+    else:
+        c.pop('abrir_con', None)
+    detector.guardar_catalogo(cat)
+
+
+def abrir_juego(j, con=None):
     directo = j.get('abrir_directo')
-    if directo and os.path.isfile(directo):   # como el acceso directo: sin Steam, asi no lo actualiza
+    se = lanzador_se(j)
+    if con is None:   # sin elegir (el icono junto al reloj, la Game Bar...): lo recordado, o el Script Extender si esta
+        o = opciones_abrir(j)
+        con = o['recordado'] or ('se' if se else None)
+    if con == 'se' and se:   # con el Script Extender instalado, abrir por Steam lo saltearia
+        subprocess.Popen([se], cwd=os.path.dirname(se))
+        return
+    if con == 'exe' and exe_del_juego(j):
+        e = exe_del_juego(j)
+        subprocess.Popen([e], cwd=os.path.dirname(e))
+        return
+    if con != 'tienda' and directo and os.path.isfile(directo):   # como el acceso directo: sin Steam, asi no lo actualiza
         subprocess.Popen([directo], cwd=os.path.dirname(directo))
     elif j.get('steam') and j['tienda'] == 'steam':
         plataforma.abrir(f"steam://rungameid/{j['steam']}")
@@ -1212,6 +1381,53 @@ def datos_minecraft(version=None):
     }
 
 
+# ---------- 23/12: instalar mods tal como se bajan (instalar_mods.py) ----------
+# Tocar "Ver en Nexus" en una ficha deja a Save Room mirando tus Descargas una hora: si aparece un mod, el latido avisa
+# a la pagina, que ofrece instalarlo en ese juego mostrando antes a donde va cada cosa.
+_esperando_mod = {}
+
+
+def ubicacion_principal(j):
+    for u in j.get('mods') or []:
+        if u.get('existe') and not u.get('soloVer') and u.get('id') != 'workshop':
+            return u
+    raise ValueError(f'Todavía no sé dónde van los mods de {j["nombre"]}: seguí las instrucciones de la página del mod.')
+
+
+def descarga_nueva():
+    e = _esperando_mod
+    if not e or time.time() > e['hasta']:
+        return None
+    for ruta in instalar_mods.nuevas_descargas(e['desde']):
+        if ruta not in e['vistos']:
+            e['vistos'].add(ruta)
+            return {'id': e['id'], 'nombre': e['nombre'], 'archivo': os.path.basename(ruta), 'ruta': ruta}
+    return None
+
+
+def _de_descargas(ruta):
+    r, d = os.path.normcase(os.path.realpath(str(ruta or ''))), os.path.normcase(os.path.realpath(instalar_mods.descargas()))
+    if not r.startswith(d + os.sep) or not os.path.isfile(r):
+        raise ValueError('Solo instalo mods que estén en tu carpeta de Descargas.')
+    return os.path.realpath(ruta)
+
+
+def plan_mod(j, ruta):
+    u, inst = ubicacion_principal(j), j.get('instalacion')
+    p = instalar_mods.planear(ruta, u, inst)
+    return {'archivo': os.path.basename(ruta), 'lugares': instalar_mods.resumen(p['plan'], u, inst),
+            'choques': [os.path.basename(c) for c in p['choques'][:5]], 'cuantosChoques': len(p['choques'])}
+
+
+def instalar_mod(j, ruta):
+    u, inst = ubicacion_principal(j), j.get('instalacion')
+    p = instalar_mods.planear(ruta, u, inst)
+    hechos = instalar_mods.instalar(ruta, p['plan'])
+    respaldos.anotar(j['nombre'], 'instalar mod', f'{os.path.basename(ruta)}: {len(hechos)} archivos (' +
+                     ', '.join(f"{x['archivos']} a {x['lugar']}" for x in instalar_mods.resumen(p['plan'], u, inst)) + ')')
+    return len(hechos)
+
+
 def subir_mod(j, u, nombre, datos):
     if u.get('soloVer'):
         raise ValueError('En esta carpeta no se instalan mods desde acá.')
@@ -1219,6 +1435,15 @@ def subir_mod(j, u, nombre, datos):
     if not nombre or nombre.startswith('.'):
         raise ValueError('Nombre de archivo no válido.')
     os.makedirs(u['ruta'], exist_ok=True)
+    if nombre.lower().endswith(instalar_mods.COMPRIMIDOS) and (u.get('filtro') or u.get('motor') == 'Bethesda' or not nombre.lower().endswith('.zip')):
+        with tempfile.TemporaryDirectory(prefix='saveroom-subida-') as tmp:
+            arch = os.path.join(tmp, nombre)
+            with open(arch, 'wb') as f:
+                f.write(datos)
+            p = instalar_mods.planear(arch, u, j.get('instalacion'))
+            hechos = instalar_mods.instalar(arch, p['plan'])
+        respaldos.anotar(j['nombre'], 'instalar mod', f'{nombre}: {len(hechos)} archivos')
+        return f'{len(hechos)} archivos'
     if u.get('filtro') and not any(nombre.lower().endswith(f) for f in u['filtro']):
         raise ValueError('Acá van solo archivos ' + ', '.join(u['filtro']) + '.')
     if nombre.lower().endswith('.zip') and not u.get('filtro'):
@@ -1509,7 +1734,7 @@ class Manejador(BaseHTTPRequestHandler):
                 lista = juegos(q.get('refrescar') == '1')
                 aviso, _super['aviso'] = _super['aviso'], None   # el aviso se muestra una sola vez
                 return self._enviar(200, {'juegos': lista, 'midiendo': _estado['midiendo'], 'disco': disco(), 'discos': discos(lista),
-                                          'sugerencias': _estado['sugerencias'], 'actualizado': _estado['t'],
+                                          'sugerencias': _estado['sugerencias'], 'partidasSolas': _estado.pop('partidas_solas', []), 'actualizado': _estado['t'],
                                           'supercarpeta': {'trabajando': _super['trabajando'], 'aviso': aviso},
                                           'opiniones': personal.opiniones(), 'estados': personal.estados(), 'ajustes': personal.ajustes(),
                                           'cuenta_steam': steam.cuentas().get(detector.CUENTA['id'] or '', {}).get('nombre')})
@@ -1576,6 +1801,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, datos_minecraft(q.get('version')))
             if ruta == '/api/navegador':
                 return self._enviar(200, {'juegos': juegos_navegador()})
+            if ruta == '/api/abrir/opciones':   # desde donde se puede abrir (Script Extender, el .exe, la tienda)
+                return self._enviar(200, opciones_abrir(buscar(q.get('id', ''))))
             if ruta == '/api/fusiones':
                 return self._enviar(200, fusiones.panel(juegos()))
             if ruta == '/api/nexus':   # la tienda de mods de un juego en Nexus (pestana Mods)
@@ -1663,7 +1890,7 @@ class Manejador(BaseHTTPRequestHandler):
                 _ultimo_latido[0] = time.time(); _hubo_pagina[0] = True; _adios[0] = 0
                 if d.get('mirar'):
                     sesiones.despertar()
-                return self._enviar(200, {'jugando': sesiones.jugando(), 'terminadas': terminadas_desde(int(d.get('desde') or 0)),
+                return self._enviar(200, {'jugando': sesiones.jugando(), 'terminadas': terminadas_desde(int(d.get('desde') or 0)), 'descargaMod': descarga_nueva(),
                                           'ultima': _terminadas['n']})
             if ruta == '/api/cerrar':
                 threading.Timer(0.5, lambda: os._exit(0)).start()
@@ -1672,7 +1899,9 @@ class Manejador(BaseHTTPRequestHandler):
                 j = buscar(d['id'])
                 hizo = respaldo_antes_de_jugar(j)
                 pausar_fondo_para_jugar('abriendo')
-                abrir_juego(j)
+                if d.get('con') in ('se', 'exe', 'tienda') and d.get('recordar'):
+                    recordar_abrir(j, d['con'])
+                abrir_juego(j, d.get('con') if d.get('con') in ('se', 'exe', 'tienda') else None)
                 b = plataforma.bateria()
                 return self._enviar(200, {'ok': True, 'respaldo': hizo, 'bateria': b if b and not b['enchufada'] else None})
             if ruta == '/api/version/instalar':   # baja el instalador nuevo y lo abre
@@ -1878,10 +2107,24 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, widget_estado_de_la_pagina(d.get('estado')))
             if ruta == '/api/navegador/abrir':
                 return self._enviar(200, {'en': abrir_en_navegador(str(d.get('id', '')))})
+            if ruta == '/api/mods/esperar':   # se abrio Nexus desde una ficha: mirar Descargas una hora
+                j = buscar(d.get('id', ''))
+                _esperando_mod.clear()
+                _esperando_mod.update(id=j['id'], nombre=j['nombre'], desde=time.time() - 5, hasta=time.time() + 3600, vistos=set())
+                return self._enviar(200, {'ok': True})
+            if ruta == '/api/mods/plan':
+                return self._enviar(200, plan_mod(buscar(d.get('id', '')), _de_descargas(d.get('ruta'))))
+            if ruta == '/api/mods/instalar':
+                j = buscar(d.get('id', ''))
+                n = instalar_mod(j, _de_descargas(d.get('ruta')))
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True, 'archivos': n})
             if ruta == '/api/navegador/agregar':   # un juego HTML tuyo (el contenido viaja en el cuerpo)
                 return self._enviar(200, agregar_juego_html(d.get('nombre'), d.get('html')))
+            if ruta == '/api/navegador/sitio':   # un sitio tuyo (solo https)
+                return self._enviar(200, agregar_sitio(d.get('url'), d.get('titulo')))
             if ruta == '/api/navegador/quitar':
-                quitar_juego_html(d.get('id'))
+                (quitar_sitio if str(d.get('id', '')).startswith('sitio-') else quitar_juego_html)(d.get('id'))
                 return self._enviar(200, {'ok': True})
             if ruta == '/api/fusiones/abrir':   # un proyecto, una herramienta o un mod de Nexus, en el navegador
                 url = str(d.get('url', ''))
@@ -1933,6 +2176,14 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == '/api/estado-juego':   # para jugar, en curso, terminado o lo dejaste (vacio lo saca)
                 j = buscar(d['id'])
                 return self._enviar(200, {'ok': True, 'estado': personal.guardar_estado(j['id'], d.get('estado') or '')})
+            if ruta == '/api/sugerencia' and d.get('accion') in ('aceptar-todas', 'descartar-todas'):
+                for s in list(_estado['sugerencias']):
+                    if d['accion'] == 'aceptar-todas':
+                        detector.agregar_partida(s['nombre'], s['ruta'])
+                    else:
+                        detector.descartar_sugerencia(s['ruta'])
+                juegos(refrescar=True)
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/sugerencia':
                 if d['accion'] == 'aceptar':
                     detector.agregar_partida(d['nombre'], d['ruta'])

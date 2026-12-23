@@ -5,6 +5,7 @@
 async function cargar(refrescar = false, primera = false) {
   try {
     const d = await api('/api/juegos' + (refrescar ? '?refrescar=1' : ''));
+    if (d.partidasSolas?.length) aviso(d.partidasSolas.length === 1 ? `Sumé las partidas de ${d.partidasSolas[0].nombre}: encontré su carpeta.` : `Sumé ${d.partidasSolas.length} carpetas de partidas que encontré (${[...new Set(d.partidasSolas.map(x => x.nombre))].slice(0, 3).join(', ')}${d.partidasSolas.length > 3 ? '…' : ''}).`);
     Object.assign(estado, { juegos: d.juegos.filter(j => !j.oculto), ocultos: d.juegos.filter(j => j.oculto), cuentaSteam: d.cuenta_steam, disco: d.disco, discos: d.discos, sugerencias: d.sugerencias, midiendo: d.midiendo, opiniones: d.opiniones || {}, estados: d.estados || {}, ajustes: d.ajustes || estado.ajustes });
     pintar(primera);
     cargarMusica();   // tambien al Actualizar: asi aparece la musica recien bajada

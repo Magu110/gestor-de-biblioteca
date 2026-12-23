@@ -217,6 +217,8 @@ Hacé clic en una portada.
 
 - **Desactivar** un mod lo mueve a la carpeta de desactivados del mismo juego. Antes se guarda una copia `.zip`. Al lado aparece **Deshacer** por unos segundos.
 - **Nunca se borra un mod.**
+- **Mods bajados de la página:** al tocar **Ver en Nexus**, Save Room mira tu carpeta de Descargas durante una hora. Cuando termina de bajar un `.zip`, `.7z` o `.rar`, aparece un aviso con **Instalar**: muestra a dónde va cada cosa (en Skyrim, Fallout y compañía: lo de `Data` a `Data` y los `.exe`/`.dll` del lanzador a la carpeta del juego) y lo copia sin pisar nada. Si un archivo ya existe, no instala nada y te avisa. Los mods con instalador de opciones (FOMOD) se dejan para Vortex o Mod Organizer. También podés soltar el comprimido tal cual en la zona punteada.
+- **Jugar con mods:** si el juego tiene mods, **Jugar** pregunta desde dónde abrirlo: el lanzador de mods (por ejemplo `skse64_loader.exe`), el ejecutable del juego o su tienda (Steam, Xbox, Epic). Con *No volver a preguntar* se acuerda (`abrir_con` en el catálogo); Shift + clic en Jugar vuelve a preguntar.
 - **GTA San Andreas:** `modloader.asi`, `CLEO.asi` y `cleo_redux.asi` no se pueden apagar, porque sin ellos no anda ningún mod. Lo que guardaste a mano en `_mods_desactivados` aparece como *Guardados a mano*: se puede ver y abrir, pero no se mueve solo, porque no se sabe de qué carpeta salió.
 - **Minecraft:** arriba se elige **Mods**, **Shaders** o **Recursos**, y las listas van de a 6 (*Ver 6 más*). **Bajar más de Modrinth** se despliega con lo que todavía no tenés, ordenado por descargas, valoración o novedad y filtrado por categoría; **Abrir en Modrinth** abre la tienda y copia la ruta de la carpeta, para soltar ahí lo que bajes. Cada mod muestra su nombre, su versión y si **sirve** para la versión que elijas arriba (por ejemplo 26.2). También avisa si un mod está **repetido**, porque así Minecraft no arranca. Los desactivados van a `corregir_mods`.
 
@@ -236,6 +238,8 @@ El botón de la nube con el joystick. Juegos que corren en el navegador, revisad
 **Categorías (23/12):** arriba, las pestañas *Todos*, *Porteados*, *De mesa*, *Familiares* y *Tuyos*. En *Tuyos*, **Agregar un juego HTML** suma un juego de un solo archivo (.html con todo adentro, hasta 40 MB), como los de preguntas para jugar en la tele; si el juego carga sus preguntas o imágenes desde un archivo aparte, se lo das adentro del juego. Quedan solo en tu compu y no se pueden conectar a ningún lado; el tachito los manda a la Papelera.
 
 **La ventana de NetGaming (23/12)** es un navegador con candado, para que no haga falta Brave: solo se mueve por el sitio de cada juego (un enlace o una redirección a otro sitio no se abre y arriba aparece *Save Room no abrió…*), no abre ventanas emergentes, no baja archivos de internet, guarda sus cookies aparte de Save Room y, en Windows, frena las redes de publicidad y rastreo conocidas y usa la prevención de rastreo estricta de Edge. Chess.com muestra publicidad en la cuenta gratis: ahí se ve el hueco.
+
+- **Tus sitios:** en *Tuyos* podés sumar cualquier sitio de juegos con https (dirección y un nombre opcional). Se abre en la misma ventana con candado: solo ese sitio, sin ventanas emergentes ni descargas, y con la publicidad y los rastreadores cortados. El tacho lo saca de la lista.
 
 ### Tu opinión y tus estrellas
 
@@ -270,6 +274,8 @@ Guardá el archivo y recargá la página con F5. Si el archivo se rompe, borralo
 - Todo queda anotado en `Registro de cambios.csv`, en la misma carpeta de respaldos.
 
 ## Sumar o corregir un juego
+
+Las carpetas que claramente son partidas (tienen archivos de guardado y pesan poco) se suman solas y te avisa cuáles. Las dudosas aparecen en una tarjeta chica: **Sumar todas**, **Ninguna** o **Ahora no** (vuelve en 7 días), y *Revisar una por una* si querés elegir.
 
 Los juegos instalados de Steam, Xbox, GOG y Epic aparecen solos, y también tu biblioteca de Epic (con el launcher nuevo). Los que no son de ninguna tienda se suman con **Agregar un juego**. Si un juego no muestra sus partidas o sus mods, se agregan en `catalogo.json`, en esta carpeta. Las abreviaturas están explicadas al principio del archivo.
 
