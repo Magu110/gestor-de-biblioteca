@@ -40,6 +40,13 @@
     "resources": {
       "paquete/": "paquete/"
     },
+    "linux": {
+      "deb": {
+        "depends": [
+          "python3"
+        ]
+      }
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

@@ -11,8 +11,8 @@ Solo lectura. Se lee de nuevo solo si alguno de esos archivos cambio. Sin el lau
 import os, json, glob, time
 from datetime import datetime
 
-RAIZ = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'com.epicgames.eglv2')
-CACHE = os.path.join(RAIZ, 'cache', 'prod')
+RAIZ = os.path.join(os.environ['LOCALAPPDATA'], 'com.epicgames.eglv2') if os.environ.get('LOCALAPPDATA') else ''   # fuera de Windows no hay
+CACHE = os.path.join(RAIZ, 'cache', 'prod') if RAIZ else ''
 NO_SON_JUEGOS = {'addons', 'digitalextras', 'engines', 'plugins', 'software'}   # categorias de Epic que no son juegos
 _memo = {'firma': None, 'lista': []}
 
@@ -27,6 +27,8 @@ def _leer(ruta, defecto):
 
 def _cuenta():
     """La carpeta de la cuenta que uso el launcher mas hace menos (puede haber mas de una en la PC)."""
+    if not CACHE:
+        return None
     libs = glob.glob(os.path.join(CACHE, 'account', '*', 'library-cache.json'))
     return os.path.dirname(max(libs, key=os.path.getmtime)) if libs else None
 

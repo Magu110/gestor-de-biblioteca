@@ -46,7 +46,7 @@ Para correrla desde el código, seguí leyendo.
 | Sistema | Qué hace falta |
 |---|---|
 | **Windows 10/11** | Python 3.12 o más nuevo (de python.org o la Microsoft Store). Brave o Edge (Edge ya viene con Windows). |
-| **Linux** | Python 3.12 o más nuevo (`python3`) y cualquier navegador. |
+| **Linux** | Python 3.10 o más nuevo (`python3`, ya viene en Ubuntu 22.04 y casi todas las distros). Desde el código, además, cualquier navegador. |
 | Opcional | `ffmpeg` para las vistas previas de fondos en video. Node 24 solo para correr las pruebas. |
 
 No hay que instalar paquetes de Python.
@@ -72,7 +72,14 @@ Usa WebView2, que ya viene con Windows, y pesa unos 8 MB.
 4. Para armar el instalador: `armar-instalador.ps1` (necesita además Node, por `npx`). Copia solo el código que está en git,
    le suma un Python portable y deja el `-setup.exe` en `src-tauri\target\release\bundle\nsis`.
 
-**Linux**
+**Linux, como programa propio**
+
+Cada versión publicada en *Releases* trae, además del instalador de Windows, un `.deb` (Ubuntu, Debian, Mint, Pop!_OS…)
+y una AppImage (cualquier distro: `chmod +x` y doble clic). Es la misma ventana que en Windows; usa el `python3` del sistema.
+Para armarlos vos: `./armar-linux.sh` (necesita Rust, Node y las librerías de Tauri; la lista está al principio del script).
+Instalada, guarda tus datos en `~/.local/share/Save Room`.
+
+**Linux, desde el código**
 
 ```
 chmod +x iniciar.sh
@@ -87,10 +94,20 @@ Al cerrar la ventana, el servidor se apaga solo al rato.
 
 ### Qué anda en Linux
 
-El soporte para Linux **está en preparación y todavía no se probó en una PC real**. La idea:
+Se probó en Ubuntu 22.04 (Python 3.10) dentro de un contenedor, con una biblioteca de Steam de prueba; todavía no en una PC
+con juegos de verdad, así que cualquier cosa que no ande, avisá en *Issues*.
 
-- Anda: la página, la biblioteca de Steam (si está instalado), la música local, YouTube y Spotify, los mods y los respaldos.
-- No anda: **Wallpaper Engine** es solo de Windows, así que esa parte queda en gris. Tampoco Xbox/Microsoft Store ni la ventana instalada de Brave con barra propia.
+- Anda: la página y la ventana propia, la biblioteca de Steam (la normal, la de `~/.local/share/Steam` y la de Flatpak),
+  la música local, YouTube y Spotify, los mods, los respaldos y las sesiones de juego.
+- **Juegos de Windows con Proton:** Steam les arma un Windows de mentira por juego
+  (`steamapps/compatdata/<número>/pfx`). Save Room busca ahí sus partidas (Documentos, Saved Games, AppData), así que se
+  respaldan y se restauran igual que en Windows.
+- Actualizar: avisa de las versiones nuevas. Con la AppImage, la nueva reemplaza a la vieja; con el `.deb`, lo abre el
+  instalador de programas del sistema. Para desinstalar: `sudo apt remove save-room` o borrar la AppImage.
+- No anda: **Wallpaper Engine**, Xbox/Microsoft Store, Epic y GOG (sus launchers son de Windows; Heroic todavía no se lee),
+  los fondos de NVIDIA, la supercarpeta de accesos directos y la ventana de Brave con barra propia.
+- El widget de la Game Bar es de Windows. El overlay de la música y los atajos Ctrl+Alt+J / Ctrl+Alt+M dependen del
+  escritorio: en X11 andan; en Wayland los atajos globales pueden no responder.
 
 ## Tus datos
 
@@ -107,7 +124,7 @@ Todo lo personal queda en la carpeta del proyecto y **no se sube al repositorio*
 | `datos/` | La sesión de Spotify, el registro del servidor (`datos/servidor.log`) y estado de la ventana. |
 | `cache/` | Portadas, vistas previas y lo que se puede volver a generar. |
 
-Con el instalador, esos mismos archivos van a `%APPDATA%\Save Room`.
+Con el instalador, esos mismos archivos van a `%APPDATA%\Save Room` (en Linux, a `~/.local/share/Save Room`).
 
 Si vas a compartir la carpeta, no compartas esos archivos.
 

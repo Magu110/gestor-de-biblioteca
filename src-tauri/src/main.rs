@@ -88,8 +88,24 @@ fn paquete() -> Option<PathBuf> {
     if proyecto().is_some() {
         return None;
     }
-    let d = std::env::current_exe().ok()?.parent()?.join("paquete");
-    d.join("app").join("servidor.py").is_file().then_some(d)
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    // Windows (NSIS): al lado del exe. Linux (.deb y AppImage): Tauri pone los recursos en
+    // <prefijo>/lib/<producto>/ (el exe esta en <prefijo>/bin), y en una AppImage todo cuelga de $APPDIR
+    let mut lugares = vec![dir.join("paquete")];
+    if let Some(lib) = dir.parent().map(|p| p.join("lib")) {
+        lugares.push(lib.join("Save Room").join("paquete"));
+        lugares.push(lib.join("save-room").join("paquete"));
+        if let Ok(rd) = std::fs::read_dir(&lib) {
+            lugares.extend(rd.flatten().map(|e| e.path().join("paquete")));
+        }
+    }
+    if let Some(a) = std::env::var_os("APPDIR") {
+        let a = PathBuf::from(a).join("usr").join("lib");
+        lugares.push(a.join("Save Room").join("paquete"));
+        lugares.push(a.join("save-room").join("paquete"));
+    }
+    lugares.into_iter().find(|d| d.join("app").join("servidor.py").is_file())
 }
 
 /// La carpeta del proyecto (la que tiene app\servidor.py), subiendo desde el exe: target\debug o target\release
@@ -102,8 +118,19 @@ fn proyecto() -> Option<PathBuf> {
 /// si no, en la carpeta del proyecto como siempre
 fn carpeta_datos() -> PathBuf {
     if paquete().is_some() {
+        #[cfg(windows)]
         if let Some(a) = std::env::var_os("APPDATA") {
             return PathBuf::from(a).join("Save Room");
+        }
+        // Linux: $XDG_DATA_HOME/Save Room o ~/.local/share/Save Room
+        #[cfg(not(windows))]
+        {
+            let x = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).or_else(|| {
+                std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share"))
+            });
+            if let Some(x) = x {
+                return x.join("Save Room");
+            }
         }
     }
     carpeta_proyecto()
@@ -118,7 +145,23 @@ fn carpeta_proyecto() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
 }
 
+/// Linux: no hay consola que esconder ni Python propio en el paquete; el python3 del sistema
+#[cfg(not(windows))]
+fn pythonw() -> PathBuf {
+    let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
+    if let Ok(path) = std::env::var("PATH") {
+        for d in std::env::split_paths(&path) {
+            let p = d.join("python3");
+            if p.is_file() && !appdir.as_ref().is_some_and(|a| d.starts_with(a)) {
+                return p;
+            }
+        }
+    }
+    PathBuf::from("/usr/bin/python3")
+}
+
 /// pythonw (sin consola): el que trae el instalador, el del PATH, o el de la instalacion de siempre
+#[cfg(windows)]
 fn pythonw() -> PathBuf {
     if let Some(p) = paquete() {
         let x = p.join("python").join("pythonw.exe");
@@ -146,7 +189,34 @@ fn prender_servidor() -> Option<Child> {
     }
     #[cfg(windows)]
     c.creation_flags(SIN_VENTANA);
+    #[cfg(not(windows))]
+    limpiar_entorno_appimage(&mut c);
     c.spawn().ok()
+}
+
+/// En una AppImage, el lanzador apunta PYTHONHOME, PYTHONPATH, LD_LIBRARY_PATH, PATH y las de GTK adentro de la
+/// AppImage: el python3 del sistema no arranca asi ("No module named 'encodings'"), y lo que abra el servidor
+/// (juegos, xdg-open) tampoco tiene por que heredarlas. Se sacan esas rutas; APPIMAGE queda (la usan las actualizaciones)
+#[cfg(not(windows))]
+fn limpiar_entorno_appimage(c: &mut Command) {
+    let Some(appdir) = std::env::var_os("APPDIR") else { return };
+    let a = appdir.to_string_lossy().into_owned();
+    if a.is_empty() {
+        return;
+    }
+    for (k, v) in std::env::vars_os() {
+        let (k, v) = (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned());
+        if k == "APPIMAGE" || !v.contains(&a) {
+            continue;
+        }
+        let resto: Vec<&str> = v.split(':').filter(|p| !p.is_empty() && !p.contains(&a)).collect();
+        if resto.is_empty() || k.starts_with("PYTHON") || k == "APPDIR" {
+            c.env_remove(&k);
+        } else {
+            c.env(&k, resto.join(":"));
+        }
+    }
+    c.env_remove("PYTHONDONTWRITEBYTECODE");
 }
 
 /// Trae la ventana al frente (desde el icono, el atajo o al abrir el Gestor de nuevo)

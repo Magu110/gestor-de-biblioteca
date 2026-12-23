@@ -48,6 +48,18 @@ def bibliotecas():
     return [r for r in rutas if os.path.isdir(r)]
 
 
+def prefijo_proton(appid):
+    """Linux: la carpeta de usuario del Windows de mentira que Proton le arma a un juego de Windows
+    (steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser), o None si no tiene."""
+    if os.name == 'nt' or not appid:
+        return None
+    for b in bibliotecas():
+        p = os.path.join(b, 'compatdata', str(appid), 'pfx', 'drive_c', 'users', 'steamuser')
+        if os.path.isdir(p):
+            return p
+    return None
+
+
 def instalados():
     """[{appid, nombre, carpeta, bytes, ultima_vez}] de cada appmanifest."""
     res = []

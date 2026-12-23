@@ -81,3 +81,53 @@ jobs:
         run: |
           setup=$(ls src-tauri/target/release/bundle/nsis/*_${V}_x64-setup.exe)
           gh release create "v$V" "$setup" --target "$GITHUB_SHA" --title "Save Room $V" --notes-file notas.md --latest
+
+  # Linux (22/12): el .deb y la AppImage se arman al mismo tiempo que el instalador de Windows y se suman
+  # a la misma version cuando esta ya existe. Si Linux falla, la version de Windows sale igual.
+  armar-linux:
+    needs: version
+    if: needs.version.outputs.publicar == 'true'
+    runs-on: ubuntu-22.04   # la mas vieja que se banca: la AppImage anda en sistemas de esa edad para arriba
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Librerias de Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Armar el .deb y la AppImage
+        run: bash ./armar-linux.sh '${{ needs.version.outputs.version }}'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+
+  publicar-linux:
+    needs: [version, armar, armar-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: linux
+      - name: Sumar los paquetes de Linux a la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        # los nombres traen un espacio ("Save Room_...") y se partirian en dos: se pasan a punto, como el de Windows
+        run: |
+          cd linux
+          find . -type f \( -name '*.deb' -o -name '*.AppImage' \) -print0 | while IFS= read -r -d '' f; do mv "$f" "$(basename "$f" | tr ' ' '.')"; done
+          gh release upload "v$V" ./*.deb ./*.AppImage --repo "$GITHUB_REPOSITORY"

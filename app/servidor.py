@@ -568,6 +568,9 @@ def carpeta_instalada():
 def desinstalar(con_datos):
     """Abre el desinstalador de Windows. Con con_datos, cuando Save Room se cierra manda tambien sus datos
     (estrellas, opiniones, horas, ajustes) a la Papelera, de donde se recuperan. Los respaldos de partidas no se tocan."""
+    if not plataforma.ES_WINDOWS:
+        raise ValueError('En Linux se desinstala desde el gestor de paquetes (por ejemplo: sudo apt remove save-room) '
+                         'o borrando la AppImage. Tus datos quedan en ~/.local/share/Save Room.')
     raiz = carpeta_instalada()
     if not raiz:
         raise ValueError('Esta es la copia del proyecto, no la instalada: no hay nada que desinstalar.')
@@ -628,6 +631,14 @@ def _num_version(v):
     return tuple(int(x) for x in re.findall(r'\d+', v or '')[:3])
 
 
+def _instalador_propio():
+    """Como termina el archivo de la version nueva que sirve en esta PC: el instalador de Windows, la AppImage
+    (si esta copia corre desde una) o el .deb."""
+    if plataforma.ES_WINDOWS:
+        return '-setup.exe'
+    return '.appimage' if os.environ.get('APPIMAGE') else '.deb'
+
+
 def version_nueva(forzar=False):
     """{actual, ultima, url, notas, hay, puede_instalar, novedades, buscada, en_linea}. Pregunta a GitHub como mucho cada
     hora (con forzar, el boton "Buscar ahora" o al abrir el panel: como mucho cada 30 s), y solo con internet.
@@ -643,7 +654,7 @@ def version_nueva(forzar=False):
                 lista = [d for d in json.load(r) if not d.get('draft') and not d.get('prerelease')]
             versiones = []
             for d in lista:
-                exe = next((a for a in d.get('assets') or [] if str(a.get('name', '')).lower().endswith('-setup.exe')), None)
+                exe = next((a for a in d.get('assets') or [] if str(a.get('name', '')).lower().endswith(_instalador_propio())), None)
                 versiones.append({'version': (d.get('tag_name') or '').lstrip('v'), 'url': d.get('html_url'),
                                   'fecha': (d.get('published_at') or '')[:10], 'notas': (d.get('body') or '')[:4000],
                                   'instalador': exe and exe.get('browser_download_url'), 'bytes': exe and exe.get('size')})
@@ -722,7 +733,14 @@ def bajar_e_instalar():
                                  creationflags=plataforma.SIN_VENTANA | 0x00000200, close_fds=True)   # + CREATE_NEW_PROCESS_GROUP
                 _bajando['estado'] = 'instalando'
                 threading.Timer(1.0, lambda: os._exit(0)).start()
-            else:
+            elif os.environ.get('APPIMAGE') and destino.lower().endswith('.appimage') and os.path.isfile(os.environ['APPIMAGE']):
+                # Linux con AppImage: la nueva reemplaza a la vieja (queda lista para la proxima vez que se abra)
+                vieja = os.environ['APPIMAGE']
+                shutil.copyfile(destino, vieja + '.nueva')
+                os.chmod(vieja + '.nueva', 0o755)
+                os.replace(vieja + '.nueva', vieja)
+                _bajando['estado'] = 'listo'
+            else:   # el .deb: lo abre el instalador de programas del sistema
                 _bajando['estado'] = 'listo'
                 plataforma.abrir(destino)
         except Exception as e:
@@ -1089,6 +1107,8 @@ def subir_mod(j, u, nombre, datos):
 
 
 def armar_supercarpeta():
+    if not plataforma.ES_WINDOWS:
+        raise OSError('Armar la supercarpeta de accesos directos solo anda en Windows.')
     r = plataforma.powershell('-ExecutionPolicy', 'Bypass', '-File', ARMAR, timeout=300)
     salida = (r.stdout or b'').decode('utf-8', 'replace').strip().splitlines()
     if r.returncode != 0:

@@ -33,7 +33,19 @@ def normalizar(t):
     return re.sub(r'[^a-z0-9]', '', t)
 
 
-def resolver(ruta, inst=None):
+# las carpetas de usuario de Windows: en Linux, un juego de Windows con Proton las tiene adentro de su prefijo
+_DE_WINDOWS = {'{U}': '', '{D}': 'Documents', '{SG}': 'Saved Games', '{R}': os.path.join('AppData', 'Roaming'),
+               '{L}': os.path.join('AppData', 'Local'), '{LL}': os.path.join('AppData', 'LocalLow')}
+
+
+def resolver(ruta, inst=None, appid=None):
+    if appid and os.name != 'nt':   # Linux + juego de Steam: primero en su prefijo de Proton, si ahi esta
+        base = steam.prefijo_proton(appid)
+        k = next((k for k in sorted(_DE_WINDOWS, key=len, reverse=True) if ruta.startswith(k)), None)
+        if base and k:
+            p = resolver(os.path.join(base, _DE_WINDOWS[k]) + ruta[len(k):].replace('\\', os.sep), inst)
+            if p and os.path.exists(p):
+                return p
     for k, v in TOKENS.items():
         ruta = ruta.replace(k, v)
     if '{INST}' in ruta:
@@ -699,8 +711,8 @@ def _armar(nombre, c, inst, hist):
     carpeta = inst['carpeta'] if inst else None
     appid = str((inst or {}).get('steam') or c.get('steam') or '') or None
     tienda = (inst or {}).get('tienda') or c.get('tienda') or ('steam' if appid else 'otra')
-    partidas = [p for p in (resolver(r, carpeta) for r in c.get('partidas', [])) if p and os.path.exists(p)]
-    respaldo = [p for p in (resolver(r, carpeta) for r in c.get('respaldo', [])) if p and os.path.exists(p)]
+    partidas = [p for p in (resolver(r, carpeta, appid) for r in c.get('partidas', [])) if p and os.path.exists(p)]
+    respaldo = [p for p in (resolver(r, carpeta, appid) for r in c.get('respaldo', [])) if p and os.path.exists(p)]
     capturas = []
     for r in c.get('capturas', []):   # admite * para los archivos sueltos de Xbox Game Bar
         p = resolver(r, carpeta)
@@ -804,7 +816,7 @@ def _armar(nombre, c, inst, hist):
         # soloEnLinea en el catalogo manda; si no esta, detectar() lo deduce de las categorias de Steam
         'solo_en_linea': c.get('soloEnLinea') if isinstance(c.get('soloEnLinea'), bool) else None,
         'ajustes': {k: c[k] for k in ('tienda', 'abrirDirecto', 'fondo', 'portada') if c.get(k)},
-        'partidas_catalogo': [resolver(p, carpeta) for p in c.get('partidas', []) if resolver(p, carpeta)],
+        'partidas_catalogo': [resolver(p, carpeta, appid) for p in c.get('partidas', []) if resolver(p, carpeta, appid)],
         'peso_extra': [p for p in (resolver(r, carpeta) for r in c.get('pesoExtra', [])) if p and os.path.exists(p)] if inst else [],
         'restos': None,
     }

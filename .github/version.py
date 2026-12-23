@@ -63,7 +63,9 @@ def main():
     if not partes:
         partes.append('Cambios internos.')
     partes.append('## Instalar\n\nBajá `Save.Room_' + version + '_x64-setup.exe` (abajo, en *Assets*) y abrilo. '
-                  'Si ya tenías Save Room, se actualiza encima y tus datos quedan como estaban.')
+                  'Si ya tenías Save Room, se actualiza encima y tus datos quedan como estaban.\n\n'
+                  'En Linux: el `.deb` (Ubuntu, Debian, Mint) o la `.AppImage` (cualquier otra), que aparecen unos minutos después. '
+                  'Hace falta Python 3.10 o más nuevo, que casi todas traen.')
     with open('notas.md', 'w', encoding='utf-8') as f:
         f.write('\n\n'.join(partes) + '\n')
     salida(version=version, publicar='true')
