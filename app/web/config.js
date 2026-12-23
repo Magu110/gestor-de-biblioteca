@@ -36,6 +36,10 @@ function pintarConfig() {
       <div class="cf-fila"><span><b>Ocultar las funciones beta</b><small>Saca Fusión y NetGaming de la barra de arriba. Siguen ahí para cuando quieras volver a verlas.</small></span>${llave('data-sin-beta', localStorage.ocultarBeta === '1')}</div>
       ${ev ? `<div class="cf-fila"><span><b>Repetir la intro al volver</b><small>La intro entera cada vez que traés la ventana. Apagado, vuelve con una entrada corta.</small></span>${llave('data-app="intro"', app?.intro, !app)}</div>` : ''}
     </section>
+    ${ev ? `<section class="cf-seccion"><h3>Mientras jugás</h3>
+      <div class="cf-fila"><span><b>Overlay de la música</b><small>La ventanita encima del juego con lo que suena, que se abre con Ctrl + Alt + M.</small></span>${llave('data-app="overlay"', app?.overlay ?? true, !app)}</div>
+      <div class="cf-fila"><span><b>Mostrarlo solo al cambiar de tema</b><small>Si jugás y empieza otro tema, aparece unos segundos y se va.</small></span>${llave('data-overlay-auto', localStorage.overlayAuto !== '0', !app || app.overlay === false)}</div>
+    </section>` : ''}
     <section class="cf-seccion"><h3>Al prender la compu</h3>
       ${ev ? `<div class="cf-fila"><span><b>Abrir Save Room con Windows</b><small>Arranca minimizado junto al reloj, así cuenta tus horas desde el principio.</small></span>${llave('data-app="arranque"', app?.arranque, !app)}</div>`
         : '<p class="nota">Abrir con Windows se elige en la app de escritorio.</p>'}
@@ -112,6 +116,8 @@ $('#config').addEventListener('click', async e => {
     else callarSonido();
     return;
   }
+  const oa = e.target.closest('[data-overlay-auto]');
+  if (oa) { const si = oa.getAttribute('aria-checked') !== 'true'; oa.setAttribute('aria-checked', si); localStorage.overlayAuto = si ? '1' : '0'; return; }
   const ap = e.target.closest('[data-app]');
   if (ap) { const si = ap.getAttribute('aria-checked') !== 'true'; ap.setAttribute('aria-checked', si); tauriEv()?.emit('config-' + ap.dataset.app, si); return; }
   const dr = e.target.closest('[data-drive]');

@@ -41,6 +41,35 @@ fn poner_intro(app: &tauri::AppHandle, si: bool) {
     };
 }
 
+/// El overlay de la musica (Ctrl+Alt+M) se puede apagar desde la Configuracion de la pagina (23/12): ni el atajo ni
+/// el aviso al cambiar de tema lo abren. Se guarda en datos\overlay-apagado (si el archivo existe, esta apagado)
+struct OverlayApagado(AtomicBool);
+fn archivo_sin_overlay() -> PathBuf {
+    carpeta_datos().join("datos").join("overlay-apagado")
+}
+fn poner_overlay(app: &tauri::AppHandle, prendido: bool) {
+    app.state::<OverlayApagado>().0.store(!prendido, Ordering::Relaxed);
+    let f = archivo_sin_overlay();
+    let _ = if prendido {
+        std::fs::remove_file(&f)
+    } else {
+        std::fs::create_dir_all(f.parent().unwrap()).and_then(|_| std::fs::write(&f, b"1"))
+    };
+    if !prendido {
+        if let Some(v) = app.get_webview_window("overlay") {
+            let _ = v.hide();
+        }
+    }
+}
+/// Lo que la Configuracion de la pagina muestra de la app de escritorio
+fn estado_config(h: &tauri::AppHandle) -> serde_json::Value {
+    serde_json::json!({
+        "arranque": h.autolaunch().is_enabled().unwrap_or(false),
+        "intro": h.state::<IntroAlVolver>().0.load(Ordering::Relaxed),
+        "overlay": !h.state::<OverlayApagado>().0.load(Ordering::Relaxed),
+    })
+}
+
 /// El identificador de la app para Windows: el mismo que tienen los accesos directos (instalar-accesos.ps1),
 /// asi la ventana se junta con el icono fijado en la barra de tareas en vez de aparecer aparte
 pub const AUMID: &str = "Magu.GestorDeBiblioteca";
@@ -124,12 +153,17 @@ fn prender_servidor() -> Option<Child> {
 fn mostrar(app: &AppHandle) {
     if let Some(v) = app.get_webview_window("main") {
         // estaba escondida junto al reloj y la intro al volver esta prendida: la pagina la repite
-        if !v.is_visible().unwrap_or(true) && app.state::<IntroAlVolver>().0.load(Ordering::Relaxed) {
+        let escondida = !v.is_visible().unwrap_or(true);
+        if escondida && app.state::<IntroAlVolver>().0.load(Ordering::Relaxed) {
             let _ = app.emit("mostrada", ());
         }
         let _ = v.show();
         let _ = v.unminimize();
         let _ = v.set_focus();
+        // y si no, la entrada corta (WebView2 no siempre avisa a la pagina que estuvo oculta)
+        if escondida {
+            let _ = app.emit("vuelta", ());
+        }
     }
 }
 
@@ -149,9 +183,13 @@ fn alternar(app: &AppHandle) {
 /// pantalla completa sin bordes; en pantalla completa exclusiva Windows no deja dibujar encima.
 /// La pagina (web/overlay.html, servida por Python) no reproduce nada: habla con la ventana principal por eventos.
 /// `auto`: se abrio solo porque cambio el tema mientras jugas (si ya estaba a la vista, no se esconde).
-const OVERLAY_ANCHO: f64 = 470.0;
-const OVERLAY_ALTO: f64 = 140.0;
+// la ventana deja 18 px de aire alrededor de la tarjeta para la sombra (overlay.html)
+const OVERLAY_ANCHO: f64 = 490.0;
+const OVERLAY_ALTO: f64 = 164.0;
 fn overlay(app: &AppHandle, auto: bool) {
+    if app.state::<OverlayApagado>().0.load(Ordering::Relaxed) {
+        return;
+    }
     let v = match app.get_webview_window("overlay") {
         Some(v) => {
             if v.is_visible().unwrap_or(false) {
@@ -188,8 +226,8 @@ fn overlay(app: &AppHandle, auto: bool) {
     if let Ok(Some(m)) = v.primary_monitor() {
         let esc = m.scale_factor();
         let (p, t) = (m.position(), m.size());
-        let x = p.x + t.width as i32 - ((OVERLAY_ANCHO + 20.0) * esc) as i32;
-        let y = p.y + (20.0 * esc) as i32;
+        let x = p.x + t.width as i32 - ((OVERLAY_ANCHO + 2.0) * esc) as i32;
+        let y = p.y + (2.0 * esc) as i32;
         let _ = v.set_position(PhysicalPosition::new(x, y));
     }
     let _ = v.set_always_on_top(true); // de nuevo: algunos juegos sin bordes tambien se ponen encima de todo
@@ -252,6 +290,7 @@ fn main() {
         )
         .manage(Servidor(Mutex::new(prender_servidor())))
         .manage(IntroAlVolver(AtomicBool::new(archivo_intro().is_file())))
+        .manage(OverlayApagado(AtomicBool::new(archivo_sin_overlay().is_file())))
         .setup(move |app| {
             // Ctrl+Alt+J: trae el Gestor desde cualquier lado (o lo esconde si ya esta al frente)
             // dos toques en la X de la ventana: la pagina avisa "salir" y se sale del todo, como "Salir" en el menu
@@ -309,9 +348,12 @@ fn main() {
             // cambia; el menu del icono se tilda igual. Eventos y no comandos, como "salir" (ver arriba)
             let h = app.handle().clone();
             app.listen_any("config-pedir", move |_| {
-                let arranque = h.autolaunch().is_enabled().unwrap_or(false);
-                let intro = h.state::<IntroAlVolver>().0.load(Ordering::Relaxed);
-                let _ = h.emit("config-estado", serde_json::json!({ "arranque": arranque, "intro": intro }));
+                let _ = h.emit("config-estado", estado_config(&h));
+            });
+            let h = app.handle().clone();
+            app.listen_any("config-overlay", move |ev| {
+                poner_overlay(&h, ev.payload().trim() == "true");
+                let _ = h.emit("config-estado", estado_config(&h));
             });
             let (h, item) = (app.handle().clone(), arranque.clone());
             app.listen_any("config-arranque", move |ev| {
@@ -321,8 +363,7 @@ fn main() {
                 let ahora = al.is_enabled().unwrap_or(si);
                 let item = item.clone();
                 let _ = h.run_on_main_thread(move || { let _ = item.set_checked(ahora); });
-                let intro = h.state::<IntroAlVolver>().0.load(Ordering::Relaxed);
-                let _ = h.emit("config-estado", serde_json::json!({ "arranque": ahora, "intro": intro }));
+                let _ = h.emit("config-estado", estado_config(&h));
             });
             let (h, item) = (app.handle().clone(), intro.clone());
             app.listen_any("config-intro", move |ev| {
@@ -330,8 +371,7 @@ fn main() {
                 poner_intro(&h, si);
                 let item = item.clone();
                 let _ = h.run_on_main_thread(move || { let _ = item.set_checked(si); });
-                let arranque = h.autolaunch().is_enabled().unwrap_or(false);
-                let _ = h.emit("config-estado", serde_json::json!({ "arranque": arranque, "intro": si }));
+                let _ = h.emit("config-estado", estado_config(&h));
             });
             TrayIconBuilder::with_id("gestor")
                 .icon(app.default_window_icon().unwrap().clone())

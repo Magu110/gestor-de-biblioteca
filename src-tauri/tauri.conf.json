@@ -16,7 +16,8 @@
         "height": 950,
         "decorations": false,
         "maximized": true,
-        "backgroundColor": "#0d1630"
+        "backgroundColor": "#0d1630",
+        "shadow": false
       }
     ],
     "security": {

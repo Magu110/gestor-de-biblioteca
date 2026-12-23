@@ -9,42 +9,50 @@
      el evento "overlay-pedir", lo recibe en "musica-estado" y le manda los botones en "overlay-control".
      Se esconde sola a los 5 s (4 s si se abrió sola al cambiar de tema), salvo con el mouse encima. -->
 <style>
-  @font-face { font-family: Unbounded; src: url('/web/fuentes/unbounded.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: Unbounded; src: url('/web/fuentes/unbounded.woff2') format('woff2'); font-weight: 500 800; font-display: swap; }
+  /* 23/12: mas prolijo. La ventana deja 18 px de margen para que la sombra entre entera (antes se cortaba en el borde
+     y quedaba una mancha oscura en la esquina), el encabezado es chico y tenue, y el atajo se ve solo con el mouse encima */
   :root { --acento: #a78bfa; --texto: #eef3ff; --tenue: #9fb1d8; color-scheme: dark; }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-  body { font: 13px/1.25 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto); display: flex; align-items: flex-start; justify-content: flex-end; padding: 10px; box-sizing: border-box; }
+  body { font: 13px/1.25 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto); display: flex; align-items: flex-start; justify-content: flex-end; padding: 18px; box-sizing: border-box; }
   body.spotify { --acento: #1ed760; } body.youtube { --acento: #ff4e45; }
-  .tarjeta { position: relative; width: 100%; display: grid; grid-template-columns: 76px 1fr; gap: 4px 14px; padding: 12px 16px 12px 12px; box-sizing: border-box; border-radius: 18px;
-    background: rgba(12, 20, 44, .9); border: 1px solid color-mix(in srgb, var(--acento) 40%, rgba(255,255,255,.08)); box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  .tarjeta { position: relative; width: 100%; display: grid; grid-template-columns: 80px 1fr; gap: 0 14px; padding: 12px 14px 11px 12px; box-sizing: border-box; border-radius: 18px;
+    background: linear-gradient(100deg, rgba(10, 16, 36, .96), rgba(14, 22, 48, .9));
+    box-shadow: 0 10px 22px -8px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .07) inset;
     transform-origin: top right; animation: entra .35s cubic-bezier(.2,.8,.2,1) both; overflow: hidden; }
+  .tarjeta::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acento) 70%, transparent), transparent); opacity: .8; }
   body.saliendo .tarjeta { animation: sale .25s ease-in both; }
   @keyframes entra { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
   @keyframes sale { to { opacity: 0; transform: translateY(-8px) scale(.97); } }
-  .fondo { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(22px) saturate(1.3); opacity: .28; pointer-events: none; }
-  .tapa { position: relative; grid-row: 1 / 4; width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: #1b2a52 center / cover; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .fondo { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(26px) saturate(1.4); opacity: .3; pointer-events: none;
+    -webkit-mask: linear-gradient(90deg, #000 20%, transparent 85%); mask: linear-gradient(90deg, #000 20%, transparent 85%); }
+  .tapa { position: relative; grid-row: 1 / 4; align-self: center; width: 80px; height: 80px; border-radius: 12px; overflow: hidden; background: #1b2a52 center / cover; box-shadow: 0 6px 16px -4px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
   .tapa.sin::after { content: "♪"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: var(--tenue); }
-  .info { position: relative; min-width: 0; align-self: end; }
-  .de { font: 700 10.5px/1 Unbounded, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--acento); display: flex; align-items: center; gap: 6px; }
-  .de i { width: 7px; height: 7px; border-radius: 50%; background: var(--acento); }
-  body:not(.pausado) .de i { animation: latir 1.6s ease-out infinite; }
-  @keyframes latir { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 70%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
-  .tema { margin: 5px 0 1px; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .quien { color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .controles { position: relative; display: flex; align-items: center; gap: 6px; }
-  button { appearance: none; border: 0; background: transparent; color: var(--texto); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
-  button:hover { background: rgba(255,255,255,.1); }
-  button svg { width: 18px; height: 18px; }
-  button.play { width: 38px; height: 38px; background: var(--acento); color: #0c142c; }
+  .info { position: relative; min-width: 0; padding-right: 4px; }
+  .de { font-size: 11px; font-weight: 600; color: var(--tenue); display: flex; align-items: center; gap: 6px; }
+  .de b { font-weight: 600; color: var(--acento); }
+  .de i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--acento); }
+  body.pausado .de i { background: var(--tenue); }
+  body:not(.pausado) .de i { animation: latir 1.8s ease-out infinite; }
+  @keyframes latir { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 60%, transparent); } 100% { box-shadow: 0 0 0 5px transparent; } }
+  .tema { margin: 4px 0 1px; font: 700 15px/1.2 Unbounded, "Segoe UI", sans-serif; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quien { color: var(--tenue); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .controles { position: relative; display: flex; align-items: center; gap: 4px; margin: 6px 0 2px -6px; }
+  button { appearance: none; border: 0; background: transparent; color: var(--texto); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; opacity: .85; transition: background .15s, opacity .15s; }
+  button:hover { background: rgba(255,255,255,.1); opacity: 1; }
+  button svg { width: 17px; height: 17px; }
+  button.play { width: 34px; height: 34px; background: var(--acento); color: #0a1128; opacity: 1; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--acento) 80%, transparent); }
   button.play:hover { filter: brightness(1.1); background: var(--acento); }
-  button.play svg { width: 20px; height: 20px; }
+  button.play svg { width: 18px; height: 18px; }
   .vol { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--tenue); }
-  .vol svg { width: 16px; height: 16px; }
-  input[type=range] { -webkit-appearance: none; appearance: none; width: 84px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--acento) var(--v, 50%), rgba(255,255,255,.18) var(--v, 50%)); outline: none; cursor: pointer; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
-  .avance { position: relative; grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--tenue); font-variant-numeric: tabular-nums; }
-  .barra { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
-  .barra i { display: block; height: 100%; width: 100%; background: var(--acento); transform-origin: left; transform: scaleX(var(--p, 0)); }
-  .atajo { position: absolute; right: 12px; top: 10px; font-size: 10px; color: rgba(159,177,216,.55); }
+  .vol svg { width: 15px; height: 15px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 76px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--acento) var(--v, 50%), rgba(255,255,255,.16) var(--v, 50%)); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .avance { position: relative; grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .barra { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--acento); transform-origin: left; transform: scaleX(var(--p, 0)); }
+  .atajo { position: absolute; right: 14px; top: 11px; font-size: 10px; color: rgba(159,177,216,.6); opacity: 0; transition: opacity .2s; }
+  .tarjeta:hover .atajo { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { .tarjeta, body.saliendo .tarjeta, .de i { animation: none !important; } }
 </style>
 </head>
@@ -77,6 +85,7 @@
 'use strict';
 const T = window.__TAURI__;
 const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let est = null, tEsconder = null, encima = false, cuanto = 5000;
 
@@ -86,7 +95,7 @@ function pintar(e) {
   document.body.classList.toggle('spotify', e?.fuente === 'spotify');
   document.body.classList.toggle('youtube', e?.fuente === 'youtube');
   $('play').innerHTML = `<svg><use href="#i-${e && !e.pausado ? 'pausa' : 'jugar'}"/></svg>`;
-  $('de').textContent = e ? (e.pausado ? 'En pausa' : 'Sonando') + (e.desde ? ' · ' + e.desde : '') : 'Save Room';
+  $('de').innerHTML = e ? (e.pausado ? 'En pausa' : 'Sonando') + (e.desde ? ` · <b>${esc(e.desde)}</b>` : '') : 'Save Room';
   $('tema').textContent = e?.tema || 'No suena nada';
   $('quien').textContent = e ? (e.quien || '') : 'Tocá play para escuchar tu lista de fondo';
   const tapa = $('tapa');

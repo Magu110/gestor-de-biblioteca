@@ -242,7 +242,7 @@ if (window.__TAURI__) (() => {
     if (q === 'min') v.minimize(); else if (q === 'max') v.toggleMaximize();
     else if (q === 'cerrar') {
       if (toqueCerrar) { clearTimeout(toqueCerrar); toqueCerrar = null; despedirse(true).then(() => window.__TAURI__.event.emit('salir')); }
-      else toqueCerrar = setTimeout(() => { toqueCerrar = null; despedirse(false).then(() => { v.close(); setTimeout(reencender, 350); }); }, 280);
+      else toqueCerrar = setTimeout(() => { toqueCerrar = null; despedirse(false).then(() => { estabaEscondida = true; v.close(); setTimeout(reencender, 350); }); }, 280);
     }
   });
   // arrastrar desde lo libre del encabezado (no desde botones, buscador ni menus); doble clic maximiza
@@ -385,7 +385,7 @@ if (window.__TAURI__?.event) (() => {
     ultimo = JSON.stringify([e?.tema, e?.pausado, Math.round(e?.dura || 0)]);
     ev.emit('musica-estado', e);
     // cambió el tema mientras jugás (el juego al frente): el overlay aparece solo
-    if (e && !e.pausado && ultimoTema && e.tema !== ultimoTema && estado.jugando?.length && !document.hasFocus()) ev.emit('overlay-auto');
+    if (e && !e.pausado && ultimoTema && e.tema !== ultimoTema && estado.jugando?.length && !document.hasFocus() && localStorage.overlayAuto !== '0') ev.emit('overlay-auto');
     if (e) ultimoTema = e.tema;
   }
   ev.listen('overlay-pedir', mandar);
@@ -478,10 +478,11 @@ const reencender = () => { document.documentElement.classList.remove('chau-suave
 // la entrada corta (23/12): el par de la despedida corta. Cuando la ventana vuelve de estar escondida (la X, el icono
 // junto al reloj o Ctrl+Alt+J; no al volver de minimizada) se prende en 0,35 s con un destello del logo. Si en
 // Configuracion esta "Repetir la intro al volver", la intro entera la reemplaza (Tauri avisa "mostrada" antes de mostrar)
-let estabaEscondida = false;
+let estabaEscondida = false, ultimoHola = 0;
 function holaSuave() {
   const h = document.documentElement;
-  if (MENOS_MOVIMIENTO || $('#intro') || $('#despedida')) return;
+  if (MENOS_MOVIMIENTO || $('#intro') || $('#despedida') || performance.now() - ultimoHola < 1500) return;
+  ultimoHola = performance.now();
   h.classList.remove('hola-suave'); void h.offsetWidth; h.classList.add('hola-suave');
   sonidoHola();
   setTimeout(() => h.classList.remove('hola-suave'), 800);
@@ -489,15 +490,21 @@ function holaSuave() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     const v = window.__TAURI__?.window?.getCurrentWindow?.();
-    if (v) v.isMinimized().then(m => { estabaEscondida = !m; }).catch(() => { });
+    if (v) v.isMinimized().then(m => { if (!m) estabaEscondida = true; }).catch(() => { });
     return;
   }
+  volvio();
+});
+// 23/12: WebView2 no siempre avisa que la ventana se escondio. Por eso tambien la marca la X (justo antes de
+// esconderla) y Rust avisa "vuelta" al traerla; el foco al volver la dispara aunque no llegue nada mas
+function volvio() {
   reencender();
   if (estabaEscondida) { estabaEscondida = false; setTimeout(holaSuave, 60); }   // un instante: si llego la intro entera, gana ella
-});
-addEventListener('focus', reencender);
+}
+addEventListener('focus', volvio);
 if (window.__TAURI__?.event) {
   window.__TAURI__.event.listen('mostrada', reencender);
+  window.__TAURI__.event.listen('vuelta', () => { estabaEscondida = true; volvio(); });
   // "Salir" del icono junto al reloj: la despedida larga y despues se sale (si la pagina no contesta, sale igual)
   window.__TAURI__.event.listen('despedir', () => despedirse(true).then(() => window.__TAURI__.event.emit('salir')));
 }
