@@ -308,11 +308,21 @@ fn overlay(app: &AppHandle, auto: bool) {
 /// NetGaming: un juego web en una ventana propia de Save Room, maximizada. La pagina avisa con el evento
 /// "netgaming-abrir" y {url, titulo}; solo se aceptan direcciones https. La ventana no figura en capabilities, asi que
 /// la pagina del juego no puede llamar a nada de Tauri. Si ya estaba abierta, cambia de juego en la misma.
-fn netgaming(app: &AppHandle, url: &str, titulo: &str) {
+fn netgaming(app: &AppHandle, url: &str, titulo: &str, dominios: &[String]) {
     let Ok(url) = url.parse::<tauri::Url>() else { return };
-    if url.scheme() != "https" {
+    let local = es_juego_html(&url);
+    if url.scheme() != "https" && !local {
         return;
     }
+    // a donde puede ir: el sitio del juego (sin "www.") y los dominios que trae navegador.json, con sus subdominios
+    let mut permitidos: Vec<String> = dominios.iter().map(|d| d.trim().trim_start_matches('.').to_ascii_lowercase()).filter(|d| d.contains('.')).collect();
+    if let Some(h) = url.host_str() {
+        permitidos.push(h.trim_start_matches("www.").to_ascii_lowercase());
+    }
+    if let Ok(mut d) = NG_DOMINIOS.lock() {
+        *d = permitidos;
+    }
+    NG_LOCAL.store(local, Ordering::Relaxed);
     let titulo = format!("NetGaming · {}", titulo.chars().take(80).collect::<String>());
     if let Some(v) = app.get_webview_window("netgaming") {
         let _ = v.navigate(url);
@@ -322,14 +332,147 @@ fn netgaming(app: &AppHandle, url: &str, titulo: &str) {
         let _ = v.set_focus();
         return;
     }
-    let _ = WebviewWindowBuilder::new(app, "netgaming", WebviewUrl::External(url))
+    let h_nueva = app.clone();
+    let h_nav = app.clone();
+    let v = WebviewWindowBuilder::new(app, "netgaming", WebviewUrl::External(url))
         .title(&titulo)
         .inner_size(1280.0, 800.0)
         .min_inner_size(640.0, 400.0)
         .center()
         .maximized(true)
         .focused(true)
+        // sus cookies y datos aparte de los de Save Room (y se borran juntos si hace falta)
+        .data_directory(carpeta_datos().join("datos").join("netgaming-web"))
+        // solo navega dentro del sitio del juego: un enlace o una redireccion a otro lado no se sigue
+        .on_navigation(move |u| {
+            let ok = ng_permitida(u);
+            if !ok {
+                ng_avisar(&h_nav, u);
+            }
+            ok
+        })
+        // ventanas emergentes: nunca. Si es del mismo sitio (un enlace con target=_blank), se abre en la misma ventana
+        .on_new_window(move |u, _| {
+            if ng_permitida(&u) {
+                let h = h_nueva.clone();
+                let _ = h_nueva.run_on_main_thread(move || {
+                    if let Some(v) = h.get_webview_window("netgaming") {
+                        let _ = v.navigate(u);
+                    }
+                });
+            } else {
+                ng_avisar(&h_nueva, &u);
+            }
+            tauri::webview::NewWindowResponse::Deny
+        })
+        // descargas: solo las que arma un juego HTML tuyo (guardar la partida o la configuracion); de internet, ninguna
+        .on_download(|_, ev| match ev {
+            tauri::webview::DownloadEvent::Requested { url, .. } => NG_LOCAL.load(Ordering::Relaxed) && (url.scheme() == "blob" || url.scheme() == "data" || es_juego_html(&url)),
+            _ => true,
+        })
         .build();
+    #[cfg(windows)]
+    if let Ok(v) = v {
+        blindar_webview2(&v);
+    }
+    #[cfg(not(windows))]
+    let _ = v;
+}
+
+/// NetGaming (23/12): la ventana se arma como un navegador con candado, para quien no tiene Brave
+/// - solo navega por el sitio del juego (NG_DOMINIOS), sin ventanas emergentes ni descargas de internet;
+/// - en Windows, ademas: prevencion de rastreo estricta de WebView2, publicidad y rastreadores conocidos cortados
+///   antes de bajarse (PUBLICIDAD) y sin herramientas de desarrollo.
+static NG_DOMINIOS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static NG_LOCAL: AtomicBool = AtomicBool::new(false);
+/// el servidor aparte de los juegos HTML tuyos (servidor.py, ServidorHtml: el puerto de la pagina + 1)
+const PUERTO_HTML: u16 = 47821;
+
+fn es_juego_html(u: &tauri::Url) -> bool {
+    u.scheme() == "http" && u.host_str() == Some("127.0.0.1") && u.port() == Some(PUERTO_HTML)
+}
+
+fn ng_permitida(u: &tauri::Url) -> bool {
+    match u.scheme() {
+        "about" => return u.as_str() == "about:blank",
+        "blob" => return true,
+        "http" => return es_juego_html(u),
+        "https" => {}
+        _ => return false,
+    }
+    let Some(h) = u.host_str() else { return false };
+    let h = h.trim_end_matches('.').to_ascii_lowercase();
+    NG_DOMINIOS.lock().map(|d| d.iter().any(|x| h == *x || h.ends_with(&format!(".{x}")))).unwrap_or(false)
+}
+
+/// un cartelito arriba de la pagina del juego: "Save Room no abrió <sitio>"
+fn ng_avisar(app: &AppHandle, u: &tauri::Url) {
+    let sitio = u.host_str().unwrap_or(u.scheme()).to_string();
+    let texto = serde_json::to_string(&format!("Save Room no abrió {sitio}: es de otro sitio.")).unwrap_or_default();
+    let h = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(v) = h.get_webview_window("netgaming") {
+            let _ = v.eval(format!(
+                "(()=>{{const d=document.createElement('div');d.textContent={texto};d.style.cssText='position:fixed;z-index:2147483647;top:14px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:10px;background:#0d1630;color:#eef3ff;font:600 13px Segoe UI,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5);pointer-events:none';document.documentElement.append(d);setTimeout(()=>d.remove(),3500)}})()"
+            ));
+        }
+    });
+}
+
+/// redes de publicidad y rastreo conocidas (y sus subdominios). Se cortan en la ventana de NetGaming
+const PUBLICIDAD: &[&str] = &[
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "google-analytics.com",
+    "googletagmanager.com", "googletagservices.com", "imasdk.googleapis.com", "fundingchoicesmessages.google.com",
+    "amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "pubmatic.com", "rubiconproject.com", "openx.net",
+    "casalemedia.com", "indexww.com", "taboola.com", "outbrain.com", "scorecardresearch.com", "quantserve.com",
+    "quantcount.com", "moatads.com", "adsrvr.org", "adform.net", "smartadserver.com", "yieldmo.com", "sharethrough.com",
+    "teads.tv", "33across.com", "media.net", "bidswitch.net", "lijit.com", "sovrn.com", "contextweb.com", "gumgum.com",
+    "triplelift.com", "3lift.com", "spotxchange.com", "springserve.com", "adsterra.com", "propellerads.com", "popads.net",
+    "popcash.net", "exoclick.com", "juicyads.com", "hilltopads.net", "mgid.com", "revcontent.com", "adinplay.com",
+    "venatus.com", "venatusmedia.com", "nitropay.com", "playwire.com", "cpmstar.com", "freestar.com", "ezoic.net",
+    "mediavine.com", "adsafeprotected.com", "doubleverify.com", "hotjar.com", "hotjar.io", "mouseflow.com",
+    "fullstory.com", "clarity.ms", "connect.facebook.net", "analytics.tiktok.com", "ads-twitter.com", "bat.bing.com",
+    "ads.linkedin.com", "snap.licdn.com", "lkgp.pro",
+];
+
+fn es_publicidad(uri: &str) -> bool {
+    let Ok(u) = uri.parse::<tauri::Url>() else { return false };
+    let Some(h) = u.host_str() else { return false };
+    let h = h.trim_end_matches('.').to_ascii_lowercase();
+    PUBLICIDAD.iter().any(|x| h == *x || h.ends_with(&format!(".{x}")))
+}
+
+#[cfg(windows)]
+fn blindar_webview2(v: &tauri::WebviewWindow) {
+    let _ = v.with_webview(|w| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        use webview2_com::{take_pwstr, WebResourceRequestedEventHandler};
+        use windows_core::{Interface, HSTRING, PWSTR};
+        let Ok(core) = w.controller().CoreWebView2() else { return };
+        if let Ok(s) = core.Settings() {
+            let _ = s.SetAreDevToolsEnabled(false);
+            let _ = s.SetIsStatusBarEnabled(false);
+        }
+        if let Ok(p) = core.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()).and_then(|p| p.cast::<ICoreWebView2Profile3>()) {
+            let _ = p.SetPreferredTrackingPreventionLevel(COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT);
+        }
+        let Ok(env) = core.cast::<ICoreWebView2_2>().and_then(|c| c.Environment()) else { return };
+        let _ = core.AddWebResourceRequestedFilter(&HSTRING::from("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        let mut marca = 0i64;
+        let _ = core.add_WebResourceRequested(
+            &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut uri = PWSTR::null();
+                args.Request()?.Uri(&mut uri)?;
+                if es_publicidad(&take_pwstr(uri)) {
+                    let r = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Bloqueado por Save Room"), &HSTRING::new())?;
+                    args.SetResponse(&r)?;
+                }
+                Ok(())
+            })),
+            &mut marca,
+        );
+    });
 }
 
 fn main() {
@@ -389,8 +532,9 @@ fn main() {
                 let Ok(d) = serde_json::from_str::<serde_json::Value>(ev.payload()) else { return };
                 let url = d["url"].as_str().unwrap_or("").to_string();
                 let titulo = d["titulo"].as_str().unwrap_or("").to_string();
+                let dominios: Vec<String> = d["dominios"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).take(20).collect()).unwrap_or_default();
                 let h2 = h.clone();
-                let _ = h.run_on_main_thread(move || netgaming(&h2, &url, &titulo));
+                let _ = h.run_on_main_thread(move || netgaming(&h2, &url, &titulo, &dominios));
             });
 
             // el icono junto al reloj, con su menu

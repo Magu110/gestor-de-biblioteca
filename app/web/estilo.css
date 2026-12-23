@@ -3472,3 +3472,13 @@ html.liviano #destacado.entrando :is(.motivo, .logo, .titulo-juego, .dato, .acci
 html.liviano .portada-juego .logo { filter: none; }
 html.liviano .neblina { display: none; }
 @keyframes liviano-fundido { from { opacity: 0; } }
+
+/* NetGaming (23/12): pestañas por categoría y "Tuyos" (juegos HTML que agregás vos) */
+#nube .nube-cats { margin: 4px 0 6px; }
+#nube .nube-cats button small { margin-left: 3px; font-size: 11px; opacity: .7; }
+#nube .nube-cats button[aria-checked=true] { background: var(--fc); color: #061428; }
+#nube .nube-desc { margin: 0 0 14px; }
+.nube-agregar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 18px; padding: 14px 16px; border: 1px dashed color-mix(in srgb, var(--fc) 45%, var(--linea)); border-radius: 14px; }
+.nube-agregar small { flex: 1 1 260px; color: var(--tenue); font-size: 13px; line-height: 1.4; }
+.nube-tarjeta[data-tipo="tuyo"] .nube-sello:first-of-type { background: color-mix(in srgb, #7cf0b0 18%, transparent); color: #7cf0b0; }
+html.claro .nube-tarjeta[data-tipo="tuyo"] .nube-sello:first-of-type { color: #1d7a4c; }

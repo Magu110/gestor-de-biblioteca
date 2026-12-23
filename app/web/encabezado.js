@@ -499,7 +499,9 @@ document.addEventListener('visibilitychange', () => {
 // esconderla) y Rust avisa "vuelta" al traerla; el foco al volver la dispara aunque no llegue nada mas
 function volvio() {
   reencender();
-  if (estabaEscondida) { estabaEscondida = false; setTimeout(holaSuave, 60); }   // un instante: si llego la intro entera, gana ella
+  // 23/12: la entrada corta quedo en pausa (al volver se veia trabada): la ventana vuelve tal cual. holaSuave() queda
+  // escrita para retomarla; para prenderla de nuevo, llamarla aca con setTimeout(holaSuave, 60)
+  estabaEscondida = false;
 }
 addEventListener('focus', volvio);
 if (window.__TAURI__?.event) {

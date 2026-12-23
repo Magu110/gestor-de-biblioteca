@@ -329,7 +329,8 @@ def juegos_navegador():
     try:
         lista = json.load(open(NAVEGADOR, encoding='utf-8')).get('juegos') or []
     except (OSError, ValueError):
-        return []
+        lista = []
+    lista = [{**x, 'categoria': x.get('categoria') or 'porteados'} for x in lista] + juegos_html()
     tuyos = [(detector.normalizar(j['nombre']), j) for j in juegos()]
     res = []
     for x in lista:
@@ -337,6 +338,146 @@ def juegos_navegador():
         mios = [{'id': j['id'], 'nombre': j['nombre']} for k, j in tuyos if any(k == c or k.startswith(c) for c in claves)]
         res.append({**x, 'tuyos': mios})
     return res
+
+
+# ---------- NetGaming (23/12): tus juegos HTML ----------
+# Juegos de una sola pagina (un .html con todo adentro) que agregas vos: se guardan en datos/netgaming/<id>/index.html,
+# solo en esta compu (datos/ no se sube), y se sirven desde OTRO puerto (PUERTO + 1, ver ServidorHtml): asi quedan en
+# otro origen y no pueden leer el token de esta pagina ni llamar a la API. Ademas van con una CSP que no les deja
+# conectarse a ningun lado (solo las tipografias de Google e imagenes): nada raro entra ni sale.
+JUEGOS_HTML = os.path.join(detector.DATOS, 'netgaming')
+LISTA_HTML = os.path.join(JUEGOS_HTML, 'lista.json')
+HTML_MAX = 40 * 2**20   # 40 MB: los que traen imagenes y audio adentro pesan bastante
+
+
+def puerto_html():
+    return PUERTO + 1
+
+
+def _lista_html():
+    try:
+        return [x for x in json.load(open(LISTA_HTML, encoding='utf-8')) if isinstance(x, dict) and x.get('id')]
+    except (OSError, ValueError):
+        return []
+
+
+def _guardar_lista_html(lista):
+    os.makedirs(JUEGOS_HTML, exist_ok=True)
+    tmp = LISTA_HTML + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(lista, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, LISTA_HTML)
+
+
+def juegos_html():
+    res = []
+    for x in _lista_html():
+        if not os.path.isfile(os.path.join(JUEGOS_HTML, x['id'], 'index.html')):
+            continue
+        res.append({'id': 'html-' + x['id'], 'titulo': x.get('titulo') or 'Juego sin nombre', 'url': f"http://127.0.0.1:{puerto_html()}/{x['id']}/",
+                    'tipo': 'tuyo', 'categoria': 'tuyos', 'local': True, 'multijugador': False, 'juegos': [],
+                    'como': x.get('como') or 'Un juego HTML que agregaste vos. Vive solo en esta compu y no se conecta a ningún lado.'})
+    return res
+
+
+def agregar_juego_html(nombre, contenido):
+    """Guarda un juego HTML de un solo archivo. nombre: el del archivo (para el titulo si la pagina no trae <title>)."""
+    if not isinstance(contenido, str) or not contenido.strip():
+        raise ValueError('El archivo está vacío.')
+    datos = contenido.encode('utf-8')
+    if len(datos) > HTML_MAX:
+        raise ValueError('Pesa más de 40 MB: por ahora solo entran juegos de un solo archivo más livianos.')
+    cabeza = contenido[:4000].lower()
+    if '<html' not in cabeza and '<!doctype' not in cabeza:
+        raise ValueError('No parece una página HTML.')
+    m = re.search(r'<title[^>]*>([^<]{1,120})</title>', contenido, re.I)
+    titulo = (html.unescape(m.group(1)).strip() if m else '') or os.path.splitext(os.path.basename(str(nombre or '')))[0] or 'Juego sin nombre'
+    jid = (re.sub(r'[^a-z0-9]+', '-', detector.normalizar(titulo) or 'juego').strip('-')[:40] or 'juego') + '-' + secrets.token_hex(3)
+    carpeta = os.path.join(JUEGOS_HTML, jid)
+    os.makedirs(carpeta, exist_ok=True)
+    with open(os.path.join(carpeta, 'index.html'), 'wb') as f:
+        f.write(datos)
+    lista = _lista_html()
+    lista.append({'id': jid, 'titulo': titulo[:120], 'archivo': os.path.basename(str(nombre or ''))[:200], 'agregado': time.strftime('%Y-%m-%d')})
+    _guardar_lista_html(lista)
+    return {'id': 'html-' + jid, 'titulo': titulo}
+
+
+def quitar_juego_html(jid):
+    """Saca un juego HTML tuyo: la carpeta va a la Papelera (de ahi se recupera)."""
+    jid = str(jid or '').removeprefix('html-')
+    lista = _lista_html()
+    if not re.fullmatch(r'[a-z0-9-]{1,60}', jid) or not any(x['id'] == jid for x in lista):
+        raise LookupError('No conozco ese juego.')
+    carpeta = os.path.join(JUEGOS_HTML, jid)
+    if os.path.isdir(carpeta):
+        plataforma.a_la_papelera(carpeta)
+    _guardar_lista_html([x for x in lista if x['id'] != jid])
+
+
+# lo que un juego HTML tuyo puede usar: lo suyo, lo que trae adentro (data: y blob:), las tipografias de Google e
+# imagenes o audio de https. No puede mandar datos a ningun lado (connect-src y form-action), ni meterse en marcos ajenos
+CSP_HTML = ("default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob:; "
+            "frame-src 'self' data: blob:; worker-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'")
+
+
+class ManejadorHtml(BaseHTTPRequestHandler):
+    """El servidor aparte de tus juegos HTML: solo lee archivos de datos/netgaming/<id>/, nada mas."""
+    server_version = 'SaveRoomJuegos/1'
+
+    def log_message(self, *a):
+        pass
+
+    def _no(self, codigo=404):
+        self.send_response(codigo)
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
+    def do_GET(self):
+        if self.headers.get('Host', '') not in (f'127.0.0.1:{puerto_html()}', f'localhost:{puerto_html()}'):
+            return self._no(403)   # otra direccion que apunta aca (rebinding de DNS): no
+        partes = urllib.parse.unquote(urllib.parse.urlparse(self.path).path).strip('/').split('/')
+        if not partes or not re.fullmatch(r'[a-z0-9-]{1,60}', partes[0]):
+            return self._no()
+        if len(partes) == 1 and not self.path.split('?')[0].endswith('/'):
+            self.send_response(301)
+            self.send_header('Location', f'/{partes[0]}/')
+            self.send_header('Content-Length', '0')
+            return self.end_headers()
+        resto = '/'.join(partes[1:]) or 'index.html'
+        base = os.path.realpath(os.path.join(JUEGOS_HTML, partes[0]))
+        ruta = os.path.realpath(os.path.join(base, resto))
+        if not ruta.startswith(base + os.sep) or not os.path.isfile(ruta):
+            return self._no()
+        tipo = mimetypes.guess_type(ruta)[0] or 'application/octet-stream'
+        if tipo.startswith('text/') or tipo in ('application/javascript', 'application/json'):
+            tipo += '; charset=utf-8'
+        try:
+            with open(ruta, 'rb') as f:
+                cuerpo = f.read()
+        except OSError:
+            return self._no()
+        self.send_response(200)
+        self.send_header('Content-Type', tipo)
+        self.send_header('Content-Length', str(len(cuerpo)))
+        self.send_header('Content-Security-Policy', CSP_HTML)
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Cache-Control', 'no-cache')
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+
+def servir_juegos_html():
+    try:
+        srv = Servidor(('127.0.0.1', puerto_html()), ManejadorHtml)
+    except OSError:
+        log(f'no pude abrir el puerto {puerto_html()} para los juegos HTML')
+        return
+    srv.serve_forever()
 
 
 def abrir_en_navegador(jid):
@@ -1737,6 +1878,11 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, widget_estado_de_la_pagina(d.get('estado')))
             if ruta == '/api/navegador/abrir':
                 return self._enviar(200, {'en': abrir_en_navegador(str(d.get('id', '')))})
+            if ruta == '/api/navegador/agregar':   # un juego HTML tuyo (el contenido viaja en el cuerpo)
+                return self._enviar(200, agregar_juego_html(d.get('nombre'), d.get('html')))
+            if ruta == '/api/navegador/quitar':
+                quitar_juego_html(d.get('id'))
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/fusiones/abrir':   # un proyecto, una herramienta o un mod de Nexus, en el navegador
                 url = str(d.get('url', ''))
                 if not enlace_permitido(url):
@@ -1892,6 +2038,7 @@ def main():
             abrir_ventana(url)
         return
     threading.Thread(target=juegos, daemon=True).start()   # empieza a detectar mientras abre la ventana
+    threading.Thread(target=servir_juegos_html, daemon=True).start()   # tus juegos HTML, en su propio puerto
     if '--puerto' not in sys.argv:   # las pruebas usan otro puerto: ahi no se anotan sesiones
         # la lista que ya esta en memoria: la vigia no dispara la deteccion (esa corre cuando la pagina la pide)
         threading.Thread(target=sesiones.vigilar, args=(lambda: _estado['juegos'], _al_empezar, _al_terminar, _cada_vuelta, log), daemon=True).start()

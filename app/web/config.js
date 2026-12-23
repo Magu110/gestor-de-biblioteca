@@ -34,7 +34,7 @@ function pintarConfig() {
       <div class="cf-fila"><span><b>Modo liviano</b><small>Para PCs con pocos recursos: el panel grande cambia de juego cada 15 s y con un fundido simple, y el logo brilla menos.${LIVIANO_SOLO ? ' Esta PC lo prende sola.' : ''}</small></span>${llave('data-liviano', LIVIANO)}</div>
       <div class="cf-fila"><span><b>Sonidos de la intro</b><small>Muy bajitos, al prenderse y al apagarse Save Room.</small></span>${llave('data-sonidos', localStorage.sonidosIntro !== '0')}</div>
       <div class="cf-fila"><span><b>Ocultar las funciones beta</b><small>Saca Fusión y NetGaming de la barra de arriba. Siguen ahí para cuando quieras volver a verlas.</small></span>${llave('data-sin-beta', localStorage.ocultarBeta === '1')}</div>
-      ${ev ? `<div class="cf-fila"><span><b>Repetir la intro al volver</b><small>La intro entera cada vez que traés la ventana. Apagado, vuelve con una entrada corta.</small></span>${llave('data-app="intro"', app?.intro, !app)}</div>` : ''}
+      ${ev ? `<div class="cf-fila"><span><b>Repetir la intro al volver</b><small>La intro entera cada vez que traés la ventana. Apagado, vuelve tal como la dejaste.</small></span>${llave('data-app="intro"', app?.intro, !app)}</div>` : ''}
     </section>
     ${ev ? `<section class="cf-seccion"><h3>Mientras jugás</h3>
       <div class="cf-fila"><span><b>Overlay de la música</b><small>La ventanita encima del juego con lo que suena, que se abre con Ctrl + Alt + M.</small></span>${llave('data-app="overlay"', app?.overlay ?? true, !app)}</div>

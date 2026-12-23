@@ -11,7 +11,7 @@ no pide cuenta ni manda tus datos a ningún lado.
 - **Junta las tiendas.** Encuentra solos los juegos instalados y los que jugaste en cada tienda, aunque ya no estén en la PC, con sus horas y la última vez que los abriste.
 - **Cuida tus partidas.** Hace un respaldo antes de jugar y otro al cerrar, y los restaura con un clic.
 - **Maneja mods** sin romper nada: prender y apagar con copia de seguridad, compatibilidad por versión en Minecraft, búsqueda en Modrinth y la tienda de Nexus Mods de cualquier juego.
-- **NetGaming:** una lista revisada de juegos y ports que corren en el navegador (Quake, Halo CE con tu copia, Half-Life, Diablo…), marcados si los tenés en tu biblioteca. En la app de escritorio se juegan en una ventana de Save Room; si no, en tu navegador predeterminado (se recomienda Brave).
+- **NetGaming:** juegos que corren en el navegador, revisados uno por uno y por categoría: porteados (Quake, Halo CE con tu copia, Half-Life, Diablo…), de mesa (Board Game Arena, Chess.com, Lichess, PlayingCards.io), familiares (Codenames, Richup.io) y los tuyos (juegos HTML de un solo archivo que agregás vos). En la app de escritorio se juegan en una ventana de Save Room que solo se mueve por el sitio del juego y frena publicidad, rastreadores y ventanas emergentes; si no, en tu navegador predeterminado (se recomienda Brave).
 - **Fusión:** muestra los proyectos que meten un juego adentro de otro (Minecraft en Skyrim, Mario 64 en Garry's Mod…), con lo que te falta comprobado en tu PC y los crossovers que ya hay en Nexus. Abajo, con qué motor está hecho cada juego tuyo.
 - **Pone música mientras jugás:** las bandas sonoras que bajaste con Steam, Spotify, YouTube y YouTube Music en un mismo reproductor, con un overlay (Ctrl + Alt + M) para manejarla sin salir del juego y un widget para la Xbox Game Bar (Win + G), que se ve también en pantalla completa.
 - **Lleva tu historia:** opiniones con estrellas, el estado de cada juego, "Tus números" por año y un modo histórico con lo que más jugaste.
@@ -232,6 +232,10 @@ El botón de las dos tapas con el rayo, arriba.
 ### NetGaming
 
 El botón de la nube con el joystick. Juegos que corren en el navegador, revisados uno por uno (sin publicidad y sin copias de juegos ajenos; la lista y lo descartado están en `app/navegador.json`). Cada tarjeta dice si es gratis, una demo oficial, si pide tu copia o si es de fans, y si lo tenés en tu biblioteca. **Jugar** lo abre en una ventana de Save Room (en la app de escritorio) o en tu navegador; el botón de la flechita lo abre siempre en tu navegador predeterminado. Para eso se recomienda Brave, que frena publicidad y rastreadores. En la ficha de un juego que tiene versión web aparece la línea *También se juega en NetGaming*.
+
+**Categorías (23/12):** arriba, las pestañas *Todos*, *Porteados*, *De mesa*, *Familiares* y *Tuyos*. En *Tuyos*, **Agregar un juego HTML** suma un juego de un solo archivo (.html con todo adentro, hasta 40 MB), como los de preguntas para jugar en la tele; si el juego carga sus preguntas o imágenes desde un archivo aparte, se lo das adentro del juego. Quedan solo en tu compu y no se pueden conectar a ningún lado; el tachito los manda a la Papelera.
+
+**La ventana de NetGaming (23/12)** es un navegador con candado, para que no haga falta Brave: solo se mueve por el sitio de cada juego (un enlace o una redirección a otro sitio no se abre y arriba aparece *Save Room no abrió…*), no abre ventanas emergentes, no baja archivos de internet, guarda sus cookies aparte de Save Room y, en Windows, frena las redes de publicidad y rastreo conocidas y usa la prevención de rastreo estricta de Edge. Chess.com muestra publicidad en la cuenta gratis: ahí se ve el hueco.
 
 ### Tu opinión y tus estrellas
 
