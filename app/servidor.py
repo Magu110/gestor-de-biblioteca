@@ -10,7 +10,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import sesiones, espacio, datos_personales, ytmusica, xboxlive
 import detector, steam, mods, minecraft, respaldos, personal, arte, musica, modrinth, fondos, youtube, spotify, plataforma
-import fusiones, nexus, motores, instalar_mods
+import fusiones, nexus, motores, instalar_mods, vortex
 
 PUERTO = 47820
 WEB = os.path.join(AQUI, 'web')
@@ -75,7 +75,7 @@ def juegos(refrescar=False):
         return _estado['juegos']
     with _lock:
         if refrescar or not _estado['juegos'] or time.time() - _estado['t'] > 120:
-            lista = detector.detectar()
+            lista = vortex.marcar(detector.detectar())
             # lo ya medido (cache) se completa al instante; lo demas, en segundo plano
             pendientes = []
             for j in lista:
@@ -589,6 +589,9 @@ def rutas_permitidas():
             ok.add(os.path.normcase(u['ruta']))
             if u.get('desactivados'):
                 ok.add(os.path.normcase(u['desactivados']))
+        if j.get('vortex'):   # sus mods y lo que bajo, en %APPDATA%\Vortex (solo para mostrarlos en la carpeta)
+            ok.add(os.path.normcase(os.path.join(vortex.carpeta(), j['vortex'])))
+            ok.add(os.path.normcase(os.path.join(vortex.carpeta(), 'downloads', j['vortex'])))
     for d in musica.discos():
         ok.add(os.path.normcase(d['carpeta']))
     ok.add(os.path.normcase(musica.MUSICA))
@@ -1030,12 +1033,14 @@ def opciones_abrir(j):
         ops.append({'id': 'se', 'nombre': 'Con el Script Extender', 'detalle': f'{os.path.basename(se)}: lo necesitan los mods que lo usan'})
     if exe and tienda:   # sin tienda, el .exe es la unica forma: no hace falta preguntar
         ops.append({'id': 'exe', 'nombre': 'El juego directo', 'detalle': f'{os.path.basename(exe)}, sin pasar por {tienda}'})
+    if j.get('vortex'):
+        ops.append({'id': 'vortex', 'nombre': 'Con Vortex', 'detalle': 'Abre Vortex en este juego: desde ahí lo lanzás con tus mods y su orden'})
     if tienda:
         ops.append({'id': 'tienda', 'nombre': f'Desde {tienda}', 'detalle': 'Como siempre: la tienda lo abre (y lo actualiza si hace falta)'})
     cat = detector.leer_catalogo()
     c = detector.entrada_de(cat, j, crear=False) or {}
     elegido = c.get('abrir_con') if c.get('abrir_con') in {o['id'] for o in ops} else None
-    return {'conMods': bool(se) or hay_mods_activos(j), 'opciones': ops, 'recordado': elegido}
+    return {'conMods': bool(se) or bool(j.get('vortex')) or hay_mods_activos(j), 'opciones': ops, 'recordado': elegido}
 
 
 def recordar_abrir(j, con):
@@ -1054,6 +1059,9 @@ def abrir_juego(j, con=None):
     if con is None:   # sin elegir (el icono junto al reloj, la Game Bar...): lo recordado, o el Script Extender si esta
         o = opciones_abrir(j)
         con = o['recordado'] or ('se' if se else None)
+    if con == 'vortex' and j.get('vortex'):
+        vortex.abrir(j['vortex'])
+        return
     if con == 'se' and se:   # con el Script Extender instalado, abrir por Steam lo saltearia
         subprocess.Popen([se], cwd=os.path.dirname(se))
         return
@@ -1331,6 +1339,12 @@ def detalle(j):
         except OSError as e:
             items, u = [], {**u, 'error': str(e)}
         ubics.append({**u, 'items': items})
+    if j.get('vortex'):   # lo que puso Vortex en la carpeta del juego (segun su vortex.deployment.json)
+        de_vortex = vortex.desplegados(j)
+        for u in ubics:
+            for i in u['items']:
+                if i['nombre'].lower() in de_vortex:
+                    i['vortex'] = True
     for n, (des, items) in enumerate(mods.guardados_a_mano(j['mods'])):
         ubics.append({'id': f'a-mano-{n}', 'nombre': 'Guardados a mano', 'ruta': des, 'existe': True, 'soloVer': True, 'items': items,
                       'nota': 'Cosas que guardaste vos en la carpeta de desactivados (mods viejos, archivos originales, paquetes). '
@@ -1340,6 +1354,7 @@ def detalle(j):
         'mods': ubics,
         'respaldos': respaldos.listar(j['nombre']),
         'respaldos_mods': respaldos.listar(j['nombre'], 'Mods')[:30],
+        'vortex': vortex.lista_mods(j, nexus.POR_STEAM.get(str(j.get('steam') or '')) or j.get('nexus')) if j.get('vortex') else None,
         'registro': respaldos.leer_registro(j['nombre'], 30),
         'carpeta_respaldos': os.path.join(respaldos.RAIZ, 'Partidas', respaldos._seguro(j['nombre'])),
         'capturas': personal.resumen_capturas(j) if j.get('capturas') else None,
@@ -1391,6 +1406,8 @@ def ubicacion_principal(j):
     for u in j.get('mods') or []:
         if u.get('existe') and not u.get('soloVer') and u.get('id') != 'workshop':
             return u
+    if j.get('vortex'):
+        raise ValueError(f'Los mods de {j["nombre"]} los administra Vortex: instalalo desde ahí (arrastrá el archivo a Vortex o bajalo con «Mod Manager Download»).')
     raise ValueError(f'Todavía no sé dónde van los mods de {j["nombre"]}: seguí las instrucciones de la página del mod.')
 
 
@@ -2107,8 +2124,13 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._enviar(200, widget_estado_de_la_pagina(d.get('estado')))
             if ruta == '/api/navegador/abrir':
                 return self._enviar(200, {'en': abrir_en_navegador(str(d.get('id', '')))})
+            if ruta == '/api/vortex/abrir':   # Administrar en Vortex
+                vortex.abrir(buscar(d.get('id', '')).get('vortex'))
+                return self._enviar(200, {'ok': True})
             if ruta == '/api/mods/esperar':   # se abrio Nexus desde una ficha: mirar Descargas una hora
                 j = buscar(d.get('id', ''))
+                if j.get('vortex'):   # lo baja Vortex (Mod Manager Download): no hace falta mirar Descargas
+                    return self._enviar(200, {'ok': True, 'vortex': True})
                 _esperando_mod.clear()
                 _esperando_mod.update(id=j['id'], nombre=j['nombre'], desde=time.time() - 5, hasta=time.time() + 3600, vistos=set())
                 return self._enviar(200, {'ok': True})

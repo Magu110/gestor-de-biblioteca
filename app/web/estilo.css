@@ -3489,7 +3489,9 @@ html.claro .nube-tarjeta[data-tipo="tuyo"] .nube-sello:first-of-type { color: #1
 .sugerencias details[open] summary { color: var(--texto); }
 
 /* desde donde abrir un juego con mods (23/12) */
-.abrir-con { width: min(480px, calc(100vw - 32px)); }
+.abrir-con { width: min(480px, calc(100vw - 32px)); padding: 26px; max-height: calc(100dvh - 32px); overflow: auto; }
+.abrir-con h3 { margin: 0; }
+.abrir-con > p { margin: 8px 0 16px; }
 .abrir-opciones { display: grid; gap: 8px; margin: 12px 0; }
 .abrir-opcion { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linea); background: var(--noche-2); color: var(--texto); cursor: pointer; font: inherit; }
 .abrir-opcion small { color: var(--tenue); font-size: 13px; }
@@ -3502,3 +3504,8 @@ html.claro .nube-tarjeta[data-tipo="tuyo"] .nube-sello:first-of-type { color: #1
 .nube-sitio input { flex: 1 1 220px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--linea); background: rgba(255,255,255,.04); color: var(--texto); font: inherit; }
 .nube-sitio input[name=titulo] { flex: 0 1 200px; }
 .nube-sitio small { flex-basis: 100%; }
+
+.mods-vortex { margin: 4px 0 10px; }
+.mod.mod-vortex { grid-template-columns: 1fr auto auto; }
+.mod-vortex .mod-meta small { line-height: 1.5; text-align: right; display: block; }
+.mod-vortex .acciones { display: flex; gap: 4px; }

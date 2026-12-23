@@ -914,9 +914,21 @@ def sugerencias(lista):
                 continue
             if any(nc.startswith(k + os.sep) or k.startswith(nc + os.sep) for k in conocidas):
                 continue
-            if normalizar(os.path.basename(cand)) in claves:
+            if normalizar(os.path.basename(cand)) in claves and not solo_orden_de_mods(cand):
                 res.append({'juego': j['id'], 'nombre': j['nombre'], 'ruta': cand, 'seguro': parece_partida(cand)})
     return res
+
+
+# la carpeta de AppData\Local que solo guarda el orden de los plugins (la usan el juego, Vortex y Mod Organizer): no son partidas
+ORDEN_MODS = {'plugins.txt', 'loadorder.txt', 'dlclist.txt'}
+
+
+def solo_orden_de_mods(ruta):
+    try:
+        nombres = {n.lower() for n in os.listdir(ruta)}
+    except OSError:
+        return False
+    return bool(nombres) and nombres <= ORDEN_MODS
 
 
 # 23/12: una carpeta "segura" (tiene archivos de partida de verdad y no es enorme) se suma sola; las otras se preguntan

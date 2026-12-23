@@ -379,6 +379,8 @@ async function recorrido(base) {
   // ficha del juego del destacado y todas sus pestañas
   const fichas = [['ficha', '#destacado .acciones [data-ficha]']];
   if (await ev(`estado.juegos.some(j => j.id === 'minecraft')`)) fichas.push(['ficha-minecraft', 'minecraft']);
+  const conVortex = await ev(`estado.juegos.find(j => j.vortex)?.id || ''`);   // 23/12: un juego que administra Vortex (si hay)
+  if (conVortex) fichas.push(['ficha-vortex', conVortex]);
   for (const [nombre, como] of fichas) {
     if (como.startsWith('#')) await clic(como); else await ev(`(abrirFicha(${JSON.stringify(como)}), true)`);
     await esperar(`!document.querySelector('#ficha').hidden && !!document.querySelector('#ficha .pestanas [data-pestana]')`, 15000, 'ficha');

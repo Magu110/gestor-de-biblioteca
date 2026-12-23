@@ -170,9 +170,9 @@ function panelPartidas() {
 
 function panelMods() {
   const { juego: j, mods } = estado.ficha;
-  const intro = `<p class="ayuda">Dónde están los mods de ${esc(j.nombre)} y dónde se ponen los nuevos. Al desactivar un mod se mueve a la carpeta de desactivados del mismo juego, y antes se guarda una copia .zip. No se borra nada.</p>`;
+  const intro = j.vortex ? `<p class="ayuda">Los mods de ${esc(j.nombre)} los administra Vortex: acá ves cuáles tenés, cuándo se bajaron y dónde quedaron. Save Room no los mueve.</p>` : `<p class="ayuda">Dónde están los mods de ${esc(j.nombre)} y dónde se ponen los nuevos. Al desactivar un mod se mueve a la carpeta de desactivados del mismo juego, y antes se guarda una copia .zip. No se borra nada.</p>`;
   if (j.id !== 'minecraft') return (mods.length ? intro : `<p class="ayuda">Todavía no sé dónde van los mods de ${esc(j.nombre)}. Abajo están los de Nexus y las herramientas para su motor; lo que bajes se instala siguiendo las instrucciones de cada mod.</p>`)
-    + mods.map(bloqueMods).join('') + '<section class="bloque modrinth nexus-tienda" id="nexus-tienda" data-necesita-red="Sin conexión: Nexus vuelve cuando haya internet. Tus mods se pueden activar y desactivar igual."></section>';
+    + bloqueVortex() + mods.map(bloqueMods).join('') + '<section class="bloque modrinth nexus-tienda" id="nexus-tienda" data-necesita-red="Sin conexión: Nexus vuelve cuando haya internet. Tus mods se pueden activar y desactivar igual."></section>';
   // Minecraft: arriba se elige que ver (mods, shaders o paquetes de recursos); debajo, lo que tenes y lo que podes bajar de Modrinth
   const sec = estado.mcSeccion || 'mods';
   const tabs = MC_SECCIONES.map(s => {
@@ -182,6 +182,22 @@ function panelMods() {
   const u = mods.find(MC_SECCIONES.find(s => s.id === sec).es);
   const cuerpo = !u ? '' : u.minecraft ? `<section class="bloque" id="mc-bloque"><div class="cargando">${icono('recargar').replace('<svg', '<svg class="girar"')}</div></section>` : bloqueMods(u);
   return intro + `<div class="segmentos mc-secciones" role="tablist" aria-label="Qué ver">${tabs}</div>` + cuerpo + '<section class="bloque modrinth" id="modrinth" data-necesita-red="Sin conexión: Modrinth vuelve cuando haya internet. Tus mods se pueden activar y desactivar igual."></section>';
+}
+// 23/12: los mods que bajó e instaló Vortex (cuándo y dónde), si Vortex administra el juego
+function bloqueVortex() {
+  const v = estado.ficha.vortex; if (!v) return '';
+  const fila = m => `<li class="mod mod-vortex${m.activo ? '' : ' apagado-mod'}">
+      <span class="mod-nombre">${esc(m.nombre)}${m.version ? `<small>v${esc(m.version)}${m.activo ? '' : ' · desactivado en Vortex'}</small>` : ''}</span>
+      <span class="mod-meta"><small>${m.bajado ? `Bajado el ${esc(fechaLarga(m.bajado))}${m.bytes ? ` · ${peso(m.bytes)}` : ''}` : 'Sin el archivo bajado'}<br>Instalado el ${esc(fechaLarga(m.instalado))}</small></span>
+      <span class="acciones">${m.nexus ? `<button type="button" class="icono-boton" data-nx-url="${esc(m.nexus)}" title="Ver en Nexus" aria-label="Ver ${esc(m.nombre)} en Nexus">${icono('externo')}</button>` : ''}
+        <button type="button" class="icono-boton" data-carpeta="${esc(m.archivo || m.carpeta)}" data-seleccionar title="${m.archivo ? 'Mostrar el archivo bajado' : 'Mostrar su carpeta en Vortex'}" aria-label="Mostrar en la carpeta">${icono('carpeta')}</button></span>
+    </li>`;
+  const rutas = [v.descargas && filaRuta('Bajados', v.descargas, 'los comprimidos que bajó Vortex'), v.staging && filaRuta('Instalados', v.staging, 'una carpeta por mod; Vortex los enlaza al juego')].filter(Boolean);
+  return `<section class="bloque"><div class="bloque-cabeza"><h3>Mods de Vortex</h3><span class="estado">${v.mods.filter(m => m.activo).length} activos de ${v.mods.length}</span></div>
+    <p class="nota">Lo más nuevo primero. Se activan, desactivan y ordenan en Vortex.</p>
+    <p class="mods-vortex"><button type="button" class="boton" data-vortex-abrir>${icono('externo')} Administrar en Vortex</button></p>
+    <div class="rutas">${rutas.join('')}</div>
+    ${v.mods.length ? deASeis('vortex', v.mods, fila) : '<p class="vacio-mods">Vortex todavía no tiene mods para este juego.</p>'}</section>`;
 }
 const MC_SECCIONES = [
   { id: 'mods', titulo: 'Mods', tipo: 'mod', es: u => u.minecraft },
@@ -222,7 +238,7 @@ function filaMod(u, i, extra = {}) {
   const interruptor = u.soloVer ? '<span></span>' : `<label class="interruptor" title="${i.protegido ? 'Necesario para que funcionen los demás mods' : i.activo ? 'Desactivar' : 'Activar'}">
       <input type="checkbox" ${i.activo ? 'checked' : ''} ${i.protegido ? 'disabled' : ''} data-mod="${esc(i.nombre)}" data-ubic="${u.id}" aria-label="${esc((i.activo ? 'Desactivar ' : 'Activar ') + i.nombre)}"><span></span></label>`;
   const iconoMod = extra.icono || `<span class="mod-icono">${icono(i.carpeta ? 'carpeta' : 'caja')}</span>`;
-  const nombre = extra.nombre || `${esc(i.nombre)}${i.pack ? `<small>${esc(i.pack)}</small>` : ''}${i.sin_origen ? '<small>Lo desactivaste a mano: al activarlo vuelve a esta carpeta.</small>' : ''}${i.protegido ? '<small>Necesario para los demás mods</small>' : ''}`;
+  const nombre = extra.nombre || `${esc(i.nombre)}${i.pack ? `<small>${esc(i.pack)}</small>` : ''}${i.sin_origen ? '<small>Lo desactivaste a mano: al activarlo vuelve a esta carpeta.</small>' : ''}${i.protegido ? '<small>Necesario para los demás mods</small>' : ''}${i.vortex ? '<small>De Vortex</small>' : ''}`;
   const tacho = u.soloVer || i.protegido ? '<span></span>' : `<button class="icono-boton mod-tacho" data-mod-papelera="${esc(i.nombre)}" data-ubic="${u.id}" data-activo="${i.activo ? 1 : 0}" title="Mandar a la Papelera" aria-label="Mandar ${esc(i.nombre)} a la Papelera">${icono('papelera')}</button>`;
   return `<li class="mod${i.activo ? '' : ' apagado-mod'}">${iconoMod}<span class="mod-nombre">${nombre}</span><span class="mod-meta">${meta}</span>${interruptor}${tacho}${extra.avisos || ''}</li>`;
 }
@@ -906,7 +922,9 @@ document.addEventListener('click', ev => {
   if ('nxMas' in t.dataset) return buscarNexus(false);
   const j = estado.ficha?.juego;
   api('/api/fusiones/abrir', { url: t.dataset.nxUrl }).then(() => {
-    if (j && /nexusmods\.com/.test(t.dataset.nxUrl)) {   // 23/12: lo que bajes de ahi, Save Room lo ve en tus Descargas
+    if (j?.vortex && /nexusmods\.com/.test(t.dataset.nxUrl)) {   // con Vortex: que lo baje Vortex
+      aviso(`Lo abrí en el navegador. Como ${j.nombre} lo administra Vortex, bajá el mod con el botón «Mod Manager Download»: va directo a Vortex.`, { ms: 10000 });
+    } else if (j && /nexusmods\.com/.test(t.dataset.nxUrl)) {   // 23/12: lo que bajes de ahi, Save Room lo ve en tus Descargas
       api('/api/mods/esperar', { id: j.id }).catch(() => { });
       aviso(`Lo abrí en el navegador. Bajá el mod como siempre: cuando aparezca en tus Descargas, te ofrezco instalarlo en ${j.nombre}.`, { ms: 9000 });
     } else aviso('Lo abrí en el navegador.');
@@ -921,3 +939,9 @@ document.addEventListener('change', ev => {
 });
 
 document.addEventListener('toggle', ev => { if (ev.target.matches?.('.ficha-logs')) estado.logsAbiertos = ev.target.open; }, true);
+
+// 23/12: Vortex (opcional: solo aparece si esta instalado y administra el juego)
+document.addEventListener('click', ev => {
+  const t = ev.target.closest?.('[data-vortex-abrir]'); if (!t || !estado.ficha) return;
+  ocupado(t, () => api('/api/vortex/abrir', { id: estado.ficha.juego.id }).then(() => aviso('Abrí Vortex en este juego.')));
+});
